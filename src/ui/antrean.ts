@@ -9,10 +9,10 @@ export function susunTunggu(r: Rekaman, dari: 'antre-checkin' | 'antre-keamanan'
   const a = r.waktu[dari], b = r.waktu[sampai], i = Array.from({ length: r.jumlah }, (_, k) => k).filter((k) => a[k]! >= 0 && b[k]! >= 0).sort((x, y) => a[x]! - a[y]!)
   return { masuk: Float64Array.from(i, (k) => a[k]!), lama: Float64Array.from(i, (k) => b[k]! - a[k]!) }
 }
-/** Menit: tunggu paling lama (sampai dilayani) di antara orang yang sedang mengantre; 0 bila antreannya kosong. */
+/** Menit: paling lama menunggu sampai saat ini di antara orang yang sedang mengantre, sama dengan warna bajunya; 0 bila antreannya kosong. */
 export function tungguTerlama(q: Tunggu, t: number): number {
   let m = 0
-  for (let k = cacah(q.masuk, t) - 1; k >= 0; k--) if (q.masuk[k]! + q.lama[k]! > t) m = Math.max(m, q.lama[k]!)
+  for (let k = cacah(q.masuk, t) - 1; k >= 0; k--) if (q.masuk[k]! + q.lama[k]! > t) m = Math.max(m, t - q.masuk[k]!)
   return m / 60
 }
 /** Orang yang sedang mengantre pada tiap menit sepanjang pagi. */

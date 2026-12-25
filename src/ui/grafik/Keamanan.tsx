@@ -21,8 +21,8 @@ const LANGKAH = [
 ] as const
 const PALING = Math.max(...Object.values(KEADAAN).flatMap((k) => LANGKAH.map((s) => k.kap[s.id])))
 
-export function Keamanan() {
-  const [id, setId] = useState<Id>('awal')
+export function Keamanan({ pilih }: { pilih?: string | undefined }) {
+  const [id, setId] = useState<Id>(PILIHAN.find((p) => p.id === pilih)?.id ?? 'awal')
   const k = KEADAAN[id]
   const lebarPipa = gunakanLuncur([...LANGKAH.map((s) => k.kap[s.id]), k.lewat])
   const sempit = LANGKAH.reduce((a, s, i) => (k.kap[s.id] < k.kap[LANGKAH[a]!.id] ? i : a), 0)

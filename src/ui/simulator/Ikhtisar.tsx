@@ -1,13 +1,13 @@
 /** Halaman depan simulator: satu angka hasil, papan enam pos, lalu titik mulainya. */
 import { gunakanKeadaan, mulaiDari, naskah, urungkan } from '../../keadaan'
 import { URUTAN } from '../../konten/naskah'
-import { sebab, STATUS, tersendat, UKURAN } from '../../konten/papan'
-import { halangan, kendaliTantangan, PRESET, presetCocok, TANTANGAN, teksSimulator, type Tantangan } from '../../konten/simulator'
-import { JUMLAH_VARIASI } from '../../mesin/tetapan'
+import { sebab, STATUS, teksJamPetugas, tersendat, UKURAN } from '../../konten/papan'
+import { kendaliTantangan, PRESET, presetCocok, TANTANGAN, teksSimulator, type Tantangan } from '../../konten/simulator'
 import { KENDALI_AWAL, type Kendali } from '../../mesin/tipe'
 import { gunakanFokusJudul, Lembar } from '../Lembar'
 import { alamatPos, bagikan } from '../tautan'
 import { AwalKini, Gagal, gunakanBanding, gunakanTunda, TandaStatus, type Banding } from './bagian'
+import { nilai, posTantangan } from './tantangan'
 
 export function Ikhtisar() {
   const k = gunakanKeadaan((s) => s.kendali)
@@ -36,6 +36,7 @@ export function IsiIkhtisar({ k, b }: { k: Kendali; b: Banding }) {
         <h2>Penumpang terlambat</h2>
         <p className="angka-besar">{awal && kini ? <AwalKini awal={awal.terlambat} kini={kini.terlambat} satuan="orang" berubah={b.berubah} /> : <span aria-hidden="true">–</span>}</p>
         <p aria-live="polite" className="sebab">{b.gagal ? null : awal && kini && !redup ? sebab(awal, kini, k, b.berubah) : teksSimulator.menghitung}</p>
+        {kini ? <p className="kecil">{teksJamPetugas(k, redup ? null : kini)}</p> : null}
       </section>
       {b.gagal ? <Gagal adaHasil={!!awal} /> : null}
       <Papan b={b} redup={redup} />
@@ -91,8 +92,6 @@ function Papan({ b, redup }: { b: Banding; redup: boolean }) {
   )
 }
 
-/** undefined = belum bisa dinilai: hitungannya usang, atau baru dari sebagian pagi. */
-const nilai = (t: Tantangan, k: Kendali, b: Banding) => (b.kini && !b.usang && b.kini.jumlahVariasi >= JUMLAH_VARIASI ? halangan(t, k, b.kini) : undefined)
 const Centang = ({ sudah }: { sudah: boolean }) => (
   <svg className="centang-bulat" data-sudah={sudah ? '' : undefined} viewBox="0 0 20 20" width="22" height="22" aria-hidden="true">
     <circle cx="10" cy="10" r="8.6" />
@@ -102,19 +101,22 @@ const Centang = ({ sudah }: { sudah: boolean }) => (
 
 function KartuTantangan({ t, k, b }: { t: Tantangan; k: Kendali; b: Banding }) {
   const aktif = gunakanKeadaan((s) => s.tantangan === t.id)
-  const kurang = nilai(t, k, b)
-  const sudah = kurang === null
+  const pernah = gunakanKeadaan((s) => s.selesai.includes(t.id))
+  const kurang = aktif ? nilai(t, k, b.kini, b.usang) : undefined
+  const sudah = kurang === null || pernah
+  const buka = aktif && kurang !== null && b.kini ? posTantangan(t, k, b.kini) : null
   return (
-    <li data-aktif={aktif ? '' : undefined}>
+    <li data-aktif={aktif ? '' : undefined} aria-current={aktif ? 'true' : undefined}>
       <Centang sudah={sudah} />
       <div>
         <strong>{t.nama}</strong>
         <p>{t.tujuan}</p>
-        {sudah ? <p className="berhasil"><b>Berhasil.</b> {t.pelajaran}</p> : aktif && kurang ? <p className="kecil">Sekarang: {kurang}.</p> : null}
+        {kurang === null || (pernah && !aktif) ? <p className="berhasil"><b>Berhasil.</b> {t.pelajaran}</p> : kurang ? <p>Sekarang: {kurang}.</p> : null}
       </div>
-      {aktif || sudah ? null : (
-        <button type="button" className="tombol" aria-label={`Coba tantangan ${t.nama}`} onClick={() => mulaiDari(kendaliTantangan(t), t.id)}>Coba</button>
+      {aktif ? null : (
+        <button type="button" className="tombol" aria-label={`${pernah ? 'Ulangi' : 'Coba'} tantangan ${t.nama}`} onClick={() => mulaiDari(kendaliTantangan(t), t.id)}>{pernah ? 'Ulangi' : 'Coba'}</button>
       )}
+      {buka ? <a className="tombol utama" href={alamatPos(buka)}>Buka {naskah.pos[buka].nama}</a> : null}
     </li>
   )
 }
@@ -126,7 +128,7 @@ export function BarisTantangan() {
   const b = gunakanBanding()
   const t = TANTANGAN.find((x) => x.id === id)
   if (!t) return null
-  const kurang = nilai(t, k, b)
+  const kurang = nilai(t, k, b.kini, b.usang)
   return (
     <a className="baris-tantangan" href={alamatPos('ringkasan')} aria-live="polite">
       <Centang sudah={kurang === null} />

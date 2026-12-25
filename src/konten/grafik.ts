@@ -21,7 +21,7 @@ export function buatTeksGrafik(t: Temuan): Record<PosTur, TeksGrafik> {
     datang: {
       judul: 'Dua kelompok jam terbang membuat dua puncak',
       baca: [
-        'Tiap batang adalah orang yang masuk terminal dalam setengah jam. Garis putus-putus adalah rata-ratanya.',
+        'Tiap batang mewakili setengah jam: makin tinggi, makin banyak orang yang masuk terminal. Garis putus-putus adalah rata-rata sepagi.',
         'Pilih satu pesawat. Penumpangnya datang jauh sebelum berangkat, dan bertumpuk dengan penumpang pesawat lain yang jamnya berdekatan.',
         'Petugas yang disiapkan menurut rata-rata akan kewalahan di kedua puncak itu.',
       ],
@@ -71,7 +71,7 @@ export function buatTeksGrafik(t: Temuan): Record<PosTur, TeksGrafik> {
         `Tempat baki tambahan dianggap tidak butuh petugas baru. Bila petugasnya diambil dari loket, yang terlambat menjadi ${orang(T5.nilai.kepekaanPetugasBaki.satuPetugasUntukDuaJalur.rata)}.`,
       ],
       peka: [
-        'Lama check-in dan waktu datang di sini asumsi. Pilih satu untuk melihat apa yang terjadi bila asumsinya meleset.',
+        'Lama check-in diambil dari satu penelitian, waktu datang asumsi. Pilih satu untuk melihat apa yang terjadi bila nilainya meleset.',
         'Batang adalah rata-ratanya. Garis di dalamnya menunjukkan pagi terbaik sampai pagi terburuk.',
         'Jadwal petugasnya tidak disusun ulang untuk asumsi yang baru. Bandara sungguhan bisa menyesuaikannya.',
       ],

@@ -11,6 +11,11 @@ export type Halaman = 'tur' | 'simulator' | 'metodologi'
 export type Mode3d = 'memuat' | 'siap' | 'gagal' | 'denah'
 export type StatusMesin = 'siap' | 'menghitung' | 'gagal'
 export type SisiSimulator = 'awal' | 'rancangan'
+/** Satu langkah Urungkan: rancangan beserta tantangan yang sedang dikerjakan saat itu. */
+export interface Langkah {
+  kendali: Kendali
+  tantangan: string | null
+}
 
 export interface Keadaan {
   halaman: Halaman
@@ -31,9 +36,11 @@ export interface Keadaan {
 
   /** rancangan pengunjung; bertahan saat berpindah mode, pos, dan halaman */
   kendali: Kendali
-  riwayat: Kendali[]
+  riwayat: Langkah[]
   /** tantangan yang sedang dikerjakan */
   tantangan: string | null
+  /** tantangan yang pernah berhasil; diingat juga pada kunjungan berikutnya */
+  selesai: readonly string[]
   /** kondisi mana yang diputar adegan di simulator */
   sisi: SisiSimulator
   hasilAwal: Hasil | null
@@ -50,6 +57,8 @@ export interface Keadaan {
   /** detik sejak 04.00, diperbarui sekitar 10 kali per detik; adegan membaca `jamAdegan` yang tepat tiap bingkai */
   jam: number
   jeda: boolean
+  /** jam sebelum pos koper atau ruang tunggu memindahkannya; dipulihkan di pos lain. null = jamnya pilihan pengunjung */
+  jamLalu: number | null
   /** pos yang jamnya menunggu dipindahkan ke momen pembukanya; diselesaikan src/ui/bukti.ts begitu rekamannya siap */
   bukti: PosTur | null
   gerakDikurangi: boolean
@@ -64,6 +73,15 @@ export interface Keadaan {
 const gerakDikurangi = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
 const JAM_PEMBUKA = 6600 // 05.50, saat paling ramai
 
+const KUNCI_SELESAI = 'antrelogi-tantangan'
+function bacaSelesai(): string[] {
+  try {
+    const isi: unknown = JSON.parse(localStorage.getItem(KUNCI_SELESAI) ?? '[]')
+    return Array.isArray(isi) ? isi.filter((x): x is string => typeof x === 'string') : []
+  } catch {
+    return []
+  }
+}
 const KUNCI_MUSIM = 'antrelogi-musim'
 function bacaMusim(): Musim {
   try {
@@ -75,8 +93,8 @@ function bacaMusim(): Musim {
 
 export const keadaanAwal: Keadaan = {
   halaman: 'tur', bagian: null, terminal: 'tur', pos: 'ringkasan', posTur: 'ringkasan', lantai: 'keduanya', musim: bacaMusim(), tebakan: null, sakelar: {},
-  kendali: KENDALI_AWAL, riwayat: [], tantangan: null, sisi: 'awal', hasilAwal: null, hasil: null, hasilUntuk: null, statusHasil: 'siap',
-  rekaman: null, statusRekaman: 'siap', rekamanAwal: null, jam: JAM_PEMBUKA, jeda: gerakDikurangi, bukti: null, gerakDikurangi,
+  kendali: KENDALI_AWAL, riwayat: [], tantangan: null, selesai: bacaSelesai(), sisi: 'awal', hasilAwal: null, hasil: null, hasilUntuk: null, statusHasil: 'siap',
+  rekaman: null, statusRekaman: 'siap', rekamanAwal: null, jam: JAM_PEMBUKA, jeda: gerakDikurangi, jamLalu: null, bukti: null, gerakDikurangi,
   mode3d: 'memuat', pintasan: true, pesan: null,
 }
 
@@ -108,6 +126,9 @@ export const kendaliOpsi = (o: OpsiSakelar): Kendali => ({ ...o.kendali, ...o.co
 
 const lantaiPos = (pos: PosId): Lantai => (pos === 'ringkasan' ? 'keduanya' : naskah.pos[pos].lantai)
 
+/** Kejadian di kedua pos ini baru terkumpul menjelang akhir pagi; pukul 05.50 zonanya masih kosong. */
+const punyaSaat = (pos: PosId) => pos === 'koper' || pos === 'gate'
+
 /** Membuka satu pos TUR. */
 export function bukaPos(pos: PosId) {
   const { halaman, terminal, pos: lama, gerakDikurangi: jeda } = baca()
@@ -115,19 +136,25 @@ export function bukaPos(pos: PosId) {
   const dasar = { halaman: 'tur', terminal: 'tur', pos, posTur: pos, bagian: null } as const
   // Kembali dari metodologi ke pos yang sama memulihkan keadaannya
   if (lama === pos && terminal === 'tur') atur(dasar)
-  else if (pos === 'ringkasan') atur({ ...dasar, lantai: 'keduanya', bukti: null, jam: JAM_PEMBUKA, jeda })
-  else atur({ ...dasar, lantai: lantaiPos(pos), bukti: pos, jeda })
+  else if (pos === 'ringkasan') atur({ ...dasar, lantai: 'keduanya', bukti: null, jamLalu: null, jam: JAM_PEMBUKA, jeda })
+  else atur({ ...dasar, lantai: lantaiPos(pos), bukti: pos, jamLalu: punyaSaat(pos) ? JAM_PEMBUKA : null, jeda })
 }
-/** Membuka ikhtisar atau satu pos SIMULATOR. Jamnya tetap, supaya akibat pengaturan dibandingkan pada saat yang sama. */
+/** Jam saat pindah pos di simulator: koper dan ruang tunggu dibuka pada momennya, pos lain kembali ke jam sebelumnya. */
+function jamPos(s: Keadaan, pos: PosId): Partial<Keadaan> {
+  if (s.pos === pos) return s.bukti && s.bukti !== pos ? { bukti: null } : {}
+  if (punyaSaat(pos)) return { bukti: pos as PosTur, jamLalu: s.jamLalu ?? s.jam }
+  return { bukti: null, jamLalu: null, ...(s.jamLalu === null ? {} : { jam: s.jamLalu }) }
+}
+/** Membuka ikhtisar atau satu pos SIMULATOR. Mengubah tuas tidak menggeser jam, supaya akibatnya dibandingkan pada saat yang sama. */
 export function bukaSimulator(pos: PosId = 'ringkasan', kendali?: Kendali) {
   const s = baca()
   const ganti = kendali && !samaKendali(kendali, s.kendali)
   const k = ganti ? kendali : s.kendali
   atur({
-    halaman: 'simulator', terminal: 'simulator', pos, bagian: null, bukti: null,
+    halaman: 'simulator', terminal: 'simulator', pos, bagian: null, ...jamPos(s, pos),
     ...(s.pos === pos ? {} : { lantai: lantaiPos(pos) }),
     ...(ganti || s.terminal !== 'simulator' ? { sisi: kendaliAwal(k) ? 'awal' : 'rancangan' } as const : {}),
-    ...(ganti ? { kendali, riwayat: [...s.riwayat.slice(-49), s.kendali] } : {}),
+    ...(ganti ? { kendali, tantangan: null, riwayat: catat(s) } : {}),
   })
   if (ganti && !kendaliAwal(s.kendali)) beriPesan('Rancangan sebelumnya bisa dikembalikan dengan Urungkan.')
 }
@@ -139,7 +166,7 @@ export const putarBukti = (pos: PosTur) => atur({ bukti: pos })
 /** Jamnya tetap, supaya kondisi yang berbeda dibandingkan pada saat yang sama. Koper diikuti lagi dari awal; pilihan saat memindahkan jamnya. */
 export function aturSakelar(pos: PosTur, id: string) {
   const saat = naskah.pos[pos].coba.sakelar.find((o) => o.id === id)?.jam
-  atur((s) => ({ sakelar: { ...s.sakelar, [pos]: id }, ...(saat === undefined ? {} : { jam: saat, bukti: null }), ...(pos === 'koper' ? { bukti: pos } : {}) }))
+  atur((s) => ({ sakelar: { ...s.sakelar, [pos]: id }, ...(saat === undefined ? {} : { jam: saat, bukti: null, jamLalu: null }), ...(pos === 'koper' ? { bukti: pos } : {}) }))
 }
 export const aturLantai = (lantai: Lantai) => atur({ lantai })
 export function aturMusim(musim: Musim) {
@@ -151,38 +178,55 @@ export function aturMusim(musim: Musim) {
   }
 }
 
+const catat = ({ riwayat, kendali, tantangan }: Keadaan): Langkah[] => [...riwayat.slice(-49), { kendali, tantangan }]
 const sisiUntuk = (k: Kendali): SisiSimulator => (kendaliAwal(k) ? 'awal' : 'rancangan')
 let gerakan = { nama: '', saat: 0 }
 /** Perubahan beruntun dengan `gerak` yang sama (satu tarikan) menjadi satu langkah Urungkan. */
 export function ubahKendali(ubah: Partial<Kendali>, gerak = '') {
-  const { kendali, riwayat } = baca()
+  const s = baca()
+  const { kendali, riwayat } = s
   const baru = { ...kendali, ...ubah }
   if (samaKendali(baru, kendali)) return
   const kini = performance.now()
   const lanjut = gerak !== '' && gerakan.nama === gerak && kini - gerakan.saat < 1200 && riwayat.length > 0
   gerakan = { nama: gerak, saat: kini }
-  atur({ kendali: baru, riwayat: lanjut ? riwayat : [...riwayat.slice(-49), kendali], sisi: sisiUntuk(baru) })
+  atur({ kendali: baru, riwayat: lanjut ? riwayat : catat(s), sisi: sisiUntuk(baru) })
 }
 export function urungkan() {
   const { riwayat } = baca()
-  const kendali = riwayat.at(-1)
+  const lama = riwayat.at(-1)
   gerakan.nama = ''
-  if (kendali) atur({ kendali, riwayat: riwayat.slice(0, -1), sisi: sisiUntuk(kendali) })
+  if (lama) atur({ ...lama, riwayat: riwayat.slice(0, -1), sisi: sisiUntuk(lama.kendali) })
 }
 /** Mengganti seluruh rancangan. Yang lama masuk riwayat Urungkan. */
 export function mulaiDari(kendali: Kendali, tantangan: string | null = null) {
-  atur({ tantangan })
-  ubahKendali({ xray: 1, ban: 1, datangAwal: 0, ...kendali })
+  const s = baca()
+  const baru: Kendali = { xray: 1, ban: 1, datangAwal: 0, ...kendali }
+  gerakan.nama = ''
+  if (samaKendali(baru, s.kendali) && tantangan === s.tantangan) return
+  atur({ kendali: baru, tantangan, riwayat: catat(s), sisi: sisiUntuk(baru) })
+}
+/** Menandai tantangan yang berhasil. */
+export function catatSelesai(id: string) {
+  const { selesai } = baca()
+  if (selesai.includes(id)) return
+  const baru = [...selesai, id]
+  atur({ selesai: baru })
+  try {
+    localStorage.setItem(KUNCI_SELESAI, JSON.stringify(baru))
+  } catch {
+    /* penyimpanan diblokir: hanya diingat selama halaman terbuka */
+  }
 }
 export const aturSisi = (sisi: SisiSimulator) => atur({ sisi })
 
 /** aktif selama penunjuk jam dipegang: adegan ikut langsung, tanpa memudar di tiap langkah */
 export const seret = { aktif: false }
 /** Pindah ke jam lain. */
-export const geserJam = (jam: number) => atur({ jam, bukti: null })
+export const geserJam = (jam: number) => atur({ jam, bukti: null, jamLalu: null })
 export function jedaAtauPutar() {
   const { jeda, jam, rekaman } = baca()
-  atur(jeda && jam >= akhirJam(rekaman) ? { jeda: false, jam: 0 } : { jeda: !jeda })
+  atur(jeda && jam >= akhirJam(rekaman) ? { jeda: false, jam: 0, jamLalu: null } : { jeda: !jeda })
 }
 /** Pukul 10.00, atau lebih bila antreannya belum habis. */
 export const akhirJam = (r: Rekaman | null) => Math.max(21600, Math.ceil((r?.akhir ?? 0) / 60) * 60)

@@ -31,8 +31,8 @@ export function pasangan(o: OrangAntre[]): [number, number] {
   return [k - 1, k]
 }
 
-export function Checkin({ data }: { data: DataCheckin }) {
-  const [bentuk, setBentuk] = useState<Bentuk>('banyak')
+export function Checkin({ data, pilih }: { data: DataCheckin; pilih?: string | undefined }) {
+  const [bentuk, setBentuk] = useState<Bentuk>(pilih === 'satu' ? 'satu' : 'banyak')
   const { orang: o, beda } = data
   const [a, b] = useMemo(() => pasangan(o), [o])
   const ujung = Math.ceil(Math.max(...o.map((p) => p.masuk)) / 60) * 60

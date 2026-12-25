@@ -73,7 +73,7 @@ function perabot(p: Penyusun) {
 
 /** Tiang bendera di pulau bundaran (dari pusatnya) dan kantong angin di tepi apron. */
 export const TIANG_BENDERA = [[-1.5, 0.5, 7.6, '#2F8FCB', '#FFFFFF'], [0, -0.35, 8.6, '#FFFFFF', '#6EC6F0'], [1.5, 0.5, 7.6, '#6EC6F0', '#FFFFFF']] as const
-export const KANTONG_ANGIN = { x: 87.8, z: 33, tinggi: 6.2 } as const
+export const KANTONG_ANGIN = { x: 57.6, z: 57.6, tinggi: 6.2 } as const
 export const KAWANAN = [9, 6] as const
 
 function bendera(w: string, garis: string): BufferGeometry {
@@ -139,7 +139,7 @@ export const buatBendaMaket = rakit('maket.benda', (): BufferGeometry => {
     for (let i = -3; i <= 3; i++) q.kotak('#C3CED4', i * 0.42 - 0.02, i * 0.42 + 0.02, 0.02, 0.58, 0.25, 0.27)
     pasang(q.jadi(), [JENIS.putar, 1.15, 0, 0], [x, y, z]); lampu('#E4543C', x, b.h + 0.18, z, 0.24, 2.2, 0)
   }
-  // lampu badan dan ujung sayap kedua pesawat yang parkir; ikut mundur bersama pesawatnya
+  // lampu badan dan ujung sayap kedua pesawat yang parkir; ikut bergerak bersama pesawatnya
   denah.pesawat.z.forEach((z, g) => { const X = denah.pesawat.hidung, s = denah.pesawat.bentang / 2 - 0.2; lampu('#E4543C', X + 12.5, 5.98, z, 0.19, 1.6, g * 0.4, JENIS.lampuPesawat, g); lampu('#E4543C', X + 22.5, 4.6, z + s, 0.13, 1.6, g * 0.4 + 0.5, JENIS.lampuPesawat, g); lampu('#5CC58B', X + 22.5, 4.6, z - s, 0.13, 1.6, g * 0.4 + 0.5, JENIS.lampuPesawat, g) })
   KAWANAN.forEach((n, k) => { for (let i = 0; i < n; i++) pasang(burung(), [JENIS.burung, i, k, 0]) })
   const w = pesawatKecil(); pasang(w.badan, [JENIS.terbang, 0, 0, 0]); pasang(w.baling, [JENIS.baling, 0, 0, 0], [3.12, -0.1, 0])
@@ -157,7 +157,7 @@ export const buatBendaMaket = rakit('maket.benda', (): BufferGeometry => {
 
 const KEPALA = /* glsl */ `
 attribute vec4 aGerak; attribute vec3 aPoros;
-uniform float uAngin; uniform mat4 uTerbang; uniform vec4 uParkir;
+uniform float uAngin; uniform mat4 uTerbang; uniform vec4 uParkir[ 2 ];
 vec3 gP; mat3 gR; float gNyala;
 mat3 putarY( float a ) { float c = cos( a ), s = sin( a ); return mat3( c, 0., -s, 0., 1., 0., s, 0., c ); }
 // lintasan kawanan: dua putaran bertumpuk supaya tidak pernah persis berulang di layar
@@ -194,13 +194,16 @@ void gerakkan() {
   else {
     float f = fract( t / aGerak.y + aGerak.z ); gNyala = smoothstep( 0., .05, f ) * ( 1. - smoothstep( .1, .34, f ) );
     q = aPoros + q * ( .6 + .85 * gNyala );
-    if ( j == 8 ) { vec2 g = aGerak.w < .5 ? uParkir.xy : uParkir.zw; q = aPoros + ( q - aPoros ) * g.y; q.x += g.x; }
+    if ( j == 8 ) {
+      vec4 g = aGerak.w < .5 ? uParkir[ 0 ] : uParkir[ 1 ]; vec3 o = putarY( g.z ) * ( aPoros - vec3( ${denah.pesawat.hidung.toFixed(1)}, 0., aGerak.w < .5 ? ${denah.pesawat.z[0]!.toFixed(1)} : ${denah.pesawat.z[1]!.toFixed(1)} ) ) + vec3( g.x, 0., g.y );
+      q = o + ( q - aPoros ) * g.w * step( abs( o.z ), ${(ALAS.z1 + 1).toFixed(1)} );
+    }
     else if ( j == 9 ) { gR = mat3( uTerbang ); q = ( uTerbang * vec4( q, 1. ) ).xyz; }
     gP = q;
   }
 }
 `
-export interface UniformMaket { uAngin: { value: number }; uTerbang: { value: Matrix4 }; uParkir: { value: [number, number, number, number] } }
+export interface UniformMaket { uAngin: { value: number }; uTerbang: { value: Matrix4 }; /** tiap pesawat: x dan z hidung, putaran, ada */ uParkir: { value: Float32Array } }
 /** Bahan benda luar yang sama, ditambah gerak di atas. */
 export function bahanMaket(asal: Material, u: UniformMaket): Material {
   const m = asal.clone(), kunci = asal.customProgramCacheKey()

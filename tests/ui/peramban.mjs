@@ -144,6 +144,42 @@ async function alur() {
   await p.getByRole('link', { name: 'Buka lagi' }).click()
   await p.waitForTimeout(200)
   di('/jadwal', 'petugas=676661')
+  // A1: koper dan ruang tunggu dibuka pada momennya, tuas tidak menggeser jamnya, pos lain kembali ke jam semula
+  const jam = () => p.locator('.waktu output').innerText()
+  const menit = async () => { const [a, b] = (await jam()).split('.').map(Number); return a * 60 + b }
+  await p.getByRole('button', { name: 'Jeda', exact: true }).click()
+  const semula = await jam()
+  for (const [pos, nama] of [['/koper', 'Koper'], ['/gate', 'Ruang tunggu']]) {
+    await p.getByRole('navigation', { name: 'Pos simulator' }).getByRole('link', { name: nama }).click()
+    await p.waitForFunction(() => Number(document.querySelector('.waktu output').textContent.slice(0, 2)) >= 9, null, { timeout: 30000 }).catch(() => masalah.push(`alur: ${pos} tidak dibuka pada momennya`))
+    di(pos, 'petugas=676661')
+    const saat = await menit()
+    if (pos === '/koper') { await p.getByRole('button', { name: 'Dua kali lebih cepat' }).click(); await angka() }
+    cek((await menit()) === saat, `alur: tuas di ${pos} menggeser jam`)
+  }
+  await p.getByRole('navigation', { name: 'Pos simulator' }).getByRole('link', { name: 'Check-in' }).click()
+  await p.waitForTimeout(300)
+  cek((await jam()) === semula, `alur: jam check-in ${await jam()}, seharusnya kembali ke ${semula}`)
+  // A4: akhir tur dan "Ubah sendiri" tidak menimpa rancangan; Urungkan bertahan setelah muat ulang
+  await p.goto(`${alamat}#gate`)
+  await p.locator('.navigasi-pos').getByRole('link', { name: /Simulator/ }).click()
+  await p.waitForTimeout(200)
+  di('', 'petugas=676661')
+  await p.goto(`${alamat}#jadwal`)
+  await p.getByRole('link', { name: 'Ubah sendiri' }).click()
+  await p.getByRole('link', { name: 'Lanjutkan rancanganku' }).click()
+  await p.waitForTimeout(200)
+  di('/jadwal', 'petugas=676661')
+  await p.goto(`${alamat}#jadwal`)
+  await p.getByRole('link', { name: 'Ubah sendiri' }).click()
+  await p.getByRole('link', { name: 'Pakai contoh ini' }).click()
+  await p.waitForTimeout(200)
+  cek(!p.url().includes('petugas='), 'alur: contoh tidak terpasang')
+  await p.reload()
+  await hasil(p)
+  await p.getByRole('button', { name: 'Urungkan' }).click()
+  await p.waitForTimeout(200)
+  di('/jadwal', 'petugas=676661')
   await konteks.close()
 }
 

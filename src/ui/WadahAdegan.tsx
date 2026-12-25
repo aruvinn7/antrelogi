@@ -1,9 +1,10 @@
-import { Component, lazy, Suspense, useEffect, useRef, useState, type ComponentType, type KeyboardEvent, type ReactNode } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState, type ComponentType, type KeyboardEvent } from 'react'
 import type { PropsAdegan, Tampilan } from '../adegan/tipe'
 import { adeganGagal, aturMode3d, gunakanKeadaan, jamAdegan, naskah, seret } from '../keadaan'
 import type { Lantai, PosId } from '../konten/naskah'
 import { Denah2D } from './Denah2D'
 import { Kerangka } from './Kerangka'
+import { PenangkapGalat } from './PenangkapGalat'
 import { alamatMode, menuju } from './tautan'
 import './penanda.css'
 
@@ -12,7 +13,6 @@ import './penanda.css'
  * Selama berkas itu belum ada, belum siap, atau WebGL tidak tersedia, denah 2D yang tampil.
  */
 const muatAdegan = Object.values(import.meta.glob<{ default: ComponentType<PropsAdegan> }>('../adegan/Panggung.tsx'))[0]
-const Panggung = muatAdegan ? lazy(muatAdegan) : null
 const BATAS_LAMA = 8000
 const TAMPILAN: Record<Lantai, Tampilan> = { keduanya: 'keduanya', l2: 'lantai2', l1: 'lantai1' }
 
@@ -43,7 +43,9 @@ const TOMBOL_KAMERA: { gerak: Gerak; nama: string; d: string }[] = [
 ]
 
 const KUNCI_PANDUAN = 'giliran-panduan'
-/** Tiga gerakan kamera, sekali saja untuk pengunjung baru. Hilang begitu adegan disentuh. */
+/** detik */
+const LAMA_PANDUAN = 8
+/** Tiga gerakan kamera, sekali saja untuk pengunjung baru. Hilang begitu adegan disentuh, posnya berganti, atau sudah cukup lama terlihat. */
 function Panduan() {
   const [buka, setBuka] = useState(() => {
     try {
@@ -52,6 +54,8 @@ function Panduan() {
       return true
     }
   })
+  const pos = gunakanKeadaan((s) => s.pos)
+  const posAwal = useRef(pos)
   useEffect(() => {
     if (!buka) return
     const tutup = () => {
@@ -62,9 +66,18 @@ function Panduan() {
         /* penyimpanan diblokir: tampil lagi lain kali */
       }
     }
+    if (pos !== posAwal.current) return tutup()
     addEventListener('giliran:disentuh', tutup)
-    return () => removeEventListener('giliran:disentuh', tutup)
-  }, [buka])
+    // Hanya detik yang benar-benar terlihat yang dihitung
+    let sisa = LAMA_PANDUAN
+    const detak = setInterval(() => {
+      if (!document.hidden && --sisa <= 0) tutup()
+    }, 1000)
+    return () => {
+      removeEventListener('giliran:disentuh', tutup)
+      clearInterval(detak)
+    }
+  }, [buka, pos])
   if (!buka) return null
   const sentuh = matchMedia('(pointer: coarse)').matches
   const isi = sentuh ? [['1 jari', 'geser'], ['2 jari', 'perbesar, putar']] : [['Seret', 'geser'], ['Gulir', 'perbesar'], ['Klik kanan + seret', 'putar']]
@@ -85,24 +98,19 @@ function Panduan() {
   )
 }
 
-class PenangkapGalat extends Component<{ children: ReactNode }, { galat: boolean }> {
-  override state = { galat: false }
-  static getDerivedStateFromError() {
-    return { galat: true }
-  }
-  override componentDidCatch() {
-    adeganGagal('muat')
-  }
-  override render() {
-    return this.state.galat ? null : this.props.children
-  }
-}
-
 export function WadahAdegan() {
   const mode = gunakanKeadaan((s) => s.mode3d)
   const ringkasan = gunakanKeadaan((s) => (s.pos === 'ringkasan' ? naskah.pembuka.adegan : naskah.pos[s.pos].adegan))
   const [mulai, setMulai] = useState(false)
   const [lama, setLama] = useState(false)
+  // React mengingat pemuatan yang gagal, jadi percobaan baru memakai pembungkus baru
+  const [{ Panggung }, setPemuat] = useState(() => ({ Panggung: muatAdegan ? lazy(muatAdegan) : null }))
+  const [percobaan, setPercobaan] = useState(0)
+  const cobaLagi = () => {
+    setPemuat({ Panggung: lazy(muatAdegan!) })
+    setPercobaan((n) => n + 1)
+    gunakanKeadaan.setState({ mode3d: 'memuat', pesan: null })
+  }
   const [kerangka, setKerangka] = useState(true)
   const adegan = useRef<HTMLDivElement>(null)
 
@@ -123,7 +131,7 @@ export function WadahAdegan() {
   )
 
   useEffect(() => {
-    if (!Panggung) return aturMode3d('denah')
+    if (!muatAdegan) return aturMode3d('denah')
     // Teks dan kerangka tampil dulu, baru berkas 3D diunduh
     const t = setTimeout(() => setMulai(true), 200)
     const l = setTimeout(() => setLama(true), BATAS_LAMA)
@@ -131,7 +139,7 @@ export function WadahAdegan() {
       clearTimeout(t)
       clearTimeout(l)
     }
-  }, [])
+  }, [percobaan])
 
   return (
     <div className="wadah-adegan" data-mode={mode}>
@@ -144,12 +152,17 @@ export function WadahAdegan() {
       )}
       {Panggung && mulai && (mode === 'memuat' || mode === 'siap') ? (
         <div className="adegan" ref={adegan} {...(mode === 'siap' ? FOKUS : null)}>
-          <PenangkapGalat>
+          <PenangkapGalat key={percobaan} ganti={() => null} onGalat={() => adeganGagal('muat')}>
             <Suspense fallback={null}>
               <Adegan Panggung={Panggung} />
             </Suspense>
           </PenangkapGalat>
         </div>
+      ) : null}
+      {(mode === 'gagal' || mode === 'denah') && Panggung ? (
+        <button type="button" className="tombol coba-3d" aria-label="Coba 3D lagi" onClick={cobaLagi}>
+          <span><span className="hanya-lebar">Coba </span>3D lagi</span>
+        </button>
       ) : null}
       {mode === 'siap' ? (
         <>

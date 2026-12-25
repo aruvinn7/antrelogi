@@ -3,10 +3,12 @@ import { keParameter, type Parameter } from './data'
 import { DETIK_BLOK, jamPetugas, JUMLAH_BLOK } from './jadwal'
 import { jalankan, type Pagi, type Perjalanan } from './simulasi'
 import { JUMLAH_VARIASI } from './tetapan'
+import { aliranKeamanan } from './turunan'
 import type { Hasil, HasilPos, Kendali } from './tipe'
 
 const LANGKAH_GRAFIK = 5
 const MENIT_TUTUP = 360
+const DETIK_TUTUP = JUMLAH_BLOK * DETIK_BLOK
 
 /** Satu pagi. Waktu dalam menit. */
 export interface NilaiPagi {
@@ -112,6 +114,9 @@ class PengumpulPos {
   /** detik loket bekerja selama jam bukanya */
   private kerjaLoket = 0
   private lewat = 0
+  private tibaKeamanan = Array<number>(JUMLAH_BLOK).fill(0)
+  /** detik loket bekerja sesudah pukul 10.00 */
+  private lembur = 0
   private dikerjakan = 0
   private koper = 0
   private penumpang: number[]
@@ -135,8 +140,11 @@ class PengumpulPos {
       this.semua[blok]++
       const blokLewat = Math.floor(o.selesaiAmbil / DETIK_BLOK)
       if (blokLewat < JUMLAH_BLOK) lewat[blokLewat]++
+      const blokTiba = Math.floor(o.antreKeamanan / DETIK_BLOK)
+      if (blokTiba < JUMLAH_BLOK) this.tibaKeamanan[blokTiba]++
       if (s.koper) {
         this.berkoper[blok]++
+        this.lembur += Math.max(0, o.turun - Math.max(DETIK_TUTUP, o.mulaiCheckin))
         koper++
         dikerjakan += o.tibaKereta - o.mulaiCheckin
         for (let b = Math.floor(o.mulaiCheckin / DETIK_BLOK); b < JUMLAH_BLOK && b * DETIK_BLOK < o.turun; b++)
@@ -156,6 +164,12 @@ class PengumpulPos {
     this.dikerjakan += koper ? dikerjakan / koper : 0
   }
 
+  /** Lembur di bawah setengah jam dianggap tidak ada. */
+  jamLembur(): number {
+    const jam = this.lembur / this.pagi / 3600
+    return jam < 0.5 ? 0 : jam
+  }
+
   hasil(r: (kunci: keyof NilaiPagi) => number): HasilPos {
     const { p, pagi } = this
     const perPagi = (a: number[]) => a.map((x) => x / pagi)
@@ -169,8 +183,8 @@ class PengumpulPos {
         terpakai: this.kerjaLoket / pagi / (jamPetugas(p.meja) * 3600),
         tungguMaks: r('tungguCheckinMaks'),
       },
-      keamanan: { sanggup: sanggupKeamanan(p), lewat: this.lewat / pagi, tungguP95: r('tungguKeamananP95') },
-      koper: { menunggu: r('tungguCheckin'), dikerjakan: this.dikerjakan / pagi / 60, jumlah: this.koper / pagi },
+      keamanan: { sanggup: sanggupKeamanan(p), aliran: aliranKeamanan(p), lewat: this.lewat / pagi, tiba: perPagi(this.tibaKeamanan), tungguP95: r('tungguKeamananP95') },
+      koper: { menunggu: r('tungguCheckin'), dikerjakan: this.dikerjakan / pagi / 60, keKereta: r('koperKeKereta'), jumlah: this.koper / pagi },
       gate: p.terbang.map((terbang, i) => ({ terbang, penumpang: this.penumpang[i] / pagi, terlambat: this.terlambat[i] / pagi })),
       sebabTerlambat: { checkin: perOrang(this.antreTerlambat.checkin), keamanan: perOrang(this.antreTerlambat.keamanan) },
     }
@@ -218,6 +232,7 @@ export class PengumpulHasil {
       koperTertinggal: r('koperTertinggal'),
       masihMengantre: r('masihMengantre'),
       jamPetugas: jamPetugas(this.parameter.meja),
+      jamLembur: this.pos.jamLembur(),
       grafik: Array.from({ length: titik }, (_, i) => ({
         menit: i * LANGKAH_GRAFIK,
         checkin: (this.checkin[i] ?? 0) / pagi.length,

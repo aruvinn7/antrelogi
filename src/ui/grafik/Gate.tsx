@@ -7,6 +7,8 @@ import type { DataGate } from './hitung'
 type Perbaikan = 'jadwal' | 'baki' | 'satu'
 const NAMA: Record<Perbaikan, string> = { jadwal: 'Jadwal petugas', baki: 'Tempat baki', satu: 'Satu antrean' }
 const SEMUA = Object.keys(NAMA) as Perbaikan[]
+/** Pilihan di kartu tur sebagai perbaikan yang terpasang. */
+const PASANGAN: Record<string, Perbaikan[]> = { awal: [], jadwal: ['jadwal'], baki: ['jadwal', 'baki'] }
 const v = temuan.T5.nilai
 
 /** Yang masih terlambat bila perbaikan ini terpasang. Urutannya tidak berpengaruh. */
@@ -19,8 +21,8 @@ export function terlambatDengan(pasang: readonly Perbaikan[], d: DataGate): numb
   return j ? v.hanyaJadwal.rata : b ? v.hanyaTempatBaki.rata : s ? v.hanyaSatuAntrean.rata : v.awal.rata
 }
 
-export function Gate({ data }: { data: DataGate }) {
-  const [pasang, setPasang] = useState<Perbaikan[]>(['jadwal', 'baki'])
+export function Gate({ data, pilih }: { data: DataGate; pilih?: string | undefined }) {
+  const [pasang, setPasang] = useState<Perbaikan[]>(PASANGAN[pilih ?? 'baki'] ?? [])
   const nilai = [[], ...pasang.map((_, i) => pasang.slice(0, i + 1))].map((p) => terlambatDengan(p, data))
   // Selalu empat tempat, supaya batang tidak melompat saat langkahnya bertambah
   const tampil = gunakanLuncur(Array.from({ length: SEMUA.length + 1 }, (_, i) => nilai[i] ?? 0))

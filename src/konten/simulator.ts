@@ -75,8 +75,8 @@ export interface Tantangan {
 }
 export const TANTANGAN: Tantangan[] = [
   { id: 'biasa', nama: 'Pagi biasa', tujuan: 'Di bawah 5 terlambat, petugas tetap 36 jam', penumpangPersen: 100, terlambat: 4, jam: 36, pelajaran: 'Satu perbaikan tidak cukup: setelah loketnya lancar, antreannya pindah ke keamanan.' },
-  { id: 'mudik', nama: 'Musim mudik', tujuan: 'Di bawah 50 terlambat, paling banyak 44 jam', penumpangPersen: 130, terlambat: 49, jam: 44, pelajaran: 'Saat sangat ramai, menambah loket saja hampir tidak menolong. Keamanannya perlu dibuka juga.' },
-  { id: 'hemat', nama: 'Pagi hemat', tujuan: 'Tetap paling banyak 28 terlambat, cukup 32 jam', penumpangPersen: 100, terlambat: 28, jam: 32, pelajaran: 'Jam petugas bisa dihemat bila loketnya dibuka tepat saat ramai.' },
+  { id: 'mudik', nama: 'Musim mudik', tujuan: 'Di bawah 50 terlambat, paling banyak 44 jam', penumpangPersen: 130, terlambat: 49, jam: 44, pelajaran: 'Saat sangat ramai, menambah loket saja hanya sedikit menolong. Keamanannya perlu dibuka juga.' },
+  { id: 'hemat', nama: 'Pagi hemat', tujuan: 'Tetap paling banyak 28 terlambat, cukup 32 jam', penumpangPersen: 100, terlambat: 28, jam: 32, pelajaran: 'Menghemat jam loket butuh kelonggaran di keamanan. Tanpa itu, jadwal terbaik yang kami temukan masih melewati batas.' },
 ]
 export const kendaliTantangan = (t: Tantangan): Kendali => ({ ...KENDALI_AWAL, penumpangPersen: t.penumpangPersen })
 /** Yang masih menghalangi; null berarti tercapai. */

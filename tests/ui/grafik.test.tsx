@@ -1,5 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeAll, describe, expect, it } from 'vitest'
+import { lajuDatang } from '../../src/konten/asumsi'
+import { orang } from '../../src/konten/format'
 import { URUTAN } from '../../src/konten/naskah'
 import { temuan } from '../../src/konten/temuan'
 import { BAWAAN, buatPenumpang, keParameter } from '../../src/mesin/data'
@@ -72,6 +74,24 @@ describe('data grafik', () => {
 })
 
 describe('tampilan grafik', () => {
+  it('kedatangan memakai satuan dan angka yang sama dengan tur: orang per jam', () => {
+    const { puncak, rata } = lajuDatang(temuan)
+    const h = renderToStaticMarkup(<Gambar pos="datang" data={d.datang} />)
+    expect(h).toContain(`<strong>${orang(puncak)} orang per jam</strong>, padahal rata-ratanya ${orang(rata)}.`)
+    const blok = d.datang.perPesawat[0]!.map((_, b) => 2 * jumlah(d.datang.perPesawat.map((p) => p[b]!)))
+    expect(orang(Math.max(...blok))).toBe(orang(puncak))
+    expect(orang(jumlah(blok) / 12)).toBe(orang(rata))
+  })
+  it('terbuka pada pilihan yang sedang dipilih di kartu', () => {
+    const buka = (pos: (typeof URUTAN)[number], pilih: string) => renderToStaticMarkup(<Gambar {...({ pos, data: d[pos], pilih } as Parameters<typeof Gambar>[0])} />)
+    const ditekan = (h: string) => [...h.matchAll(/aria-pressed="true"[^>]*>(.*?)<\/button>/g)].map((m) => m[1]!.replace(/<svg.*?<\/svg>|<[^>]+>|^\d/g, '').replace(/^\d/, ''))
+    expect(ditekan(buka('checkin', 'satu'))).toEqual(['Satu antrean'])
+    expect(ditekan(buka('jadwal', 'gelombang'))).toEqual(['Mengikuti keramaian'])
+    expect(ditekan(buka('keamanan', 'baki'))).toEqual(['Tambah tempat baki'])
+    expect(ditekan(buka('koper', 'jadwal'))).toEqual(['Loket mengikuti keramaian'])
+    expect(ditekan(buka('gate', 'jadwal'))).toEqual(['Jadwal petugas'])
+    expect(ditekan(buka('gate', 'awal'))).toEqual([])
+  })
   it.each(URUTAN)('%s punya tabel angka tanpa isi rusak', (pos) => {
     const h = renderToStaticMarkup(<Gambar {...({ pos, data: d[pos] } as Parameters<typeof Gambar>[0])} />)
     expect(h).toContain('Lihat angkanya')

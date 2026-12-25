@@ -1,5 +1,5 @@
 import { acak, type Acak } from '../../mesin/acak'
-import { ARAH_SURYA } from '../cahaya'
+import { SURYA_KE } from '../surya'
 import { denah } from '../denah'
 import { mulus, simplex } from './kebisingan'
 import { lukisGugus, type Tingkat } from './lukis-daun'
@@ -177,9 +177,9 @@ function kisi(c: C, x: number, z: number, w: number, d: number) {
   c.fillStyle = '#8E9BA4'; c.fillRect(x, z, w, d); c.fillStyle = 'rgba(46,58,68,.75)'
   if (w > d) for (let u = 0.04; u < w - 0.04; u += 0.11) c.fillRect(x + u, z + 0.05, 0.055, d - 0.1); else for (let u = 0.04; u < d - 0.04; u += 0.11) c.fillRect(x + 0.05, z + u, w - 0.1, 0.055)
 }
-/** Bayangan tiang tipis yang tidak ada di peta cahaya; arah sama dengan ARAH_SURYA. */
+/** Bayangan tiang tipis yang tidak ada di peta cahaya; arahnya SURYA_KE. */
 function bayangTiang(c: C, x: number, z: number, tinggi: number, dx: number, dz: number, lebar = 0.16) {
-  const g = (y: number, px = x, pz = z) => [px - ARAH_SURYA.x * y, pz - ARAH_SURYA.z * y] as const, a = g(0), b = g(tinggi), e = g(tinggi, x + dx * 1.9, z + dz * 1.9)
+  const g = (y: number, px = x, pz = z) => [px - SURYA_KE.x * y, pz - SURYA_KE.z * y] as const, a = g(0), b = g(tinggi), e = g(tinggi, x + dx * 1.9, z + dz * 1.9)
   c.strokeStyle = `rgba(${GELAP},.2)`; c.lineWidth = lebar; c.lineCap = 'round'; c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); c.lineTo(e[0], e[1]); c.stroke(); c.lineWidth = 0.42; c.beginPath(); c.moveTo(e[0], e[1]); c.lineTo(e[0] + dx * 0.5, e[1] + dz * 0.5); c.stroke()
 }
 

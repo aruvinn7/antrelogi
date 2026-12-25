@@ -8,6 +8,7 @@ import { jawabanCheckin, judulPengganti, syarat } from '../konten/syarat'
 import { temuan } from '../konten/temuan'
 import { DialogGrafik, siapkanGrafik } from './Dialog'
 import { bukaDialog } from './dialogKeadaan'
+import { akanTertimpa, DialogUbah } from './DialogUbah'
 import { gunakanFokusJudul, Lembar } from './Lembar'
 import { alamatPos, bagikan, tulisTautan } from './tautan'
 import { Batang, Kemajuan, Panah, Teks } from './Teks'
@@ -82,6 +83,7 @@ export function KartuTur({ pos }: { pos: PosTur }) {
         {bertanya ? <TebakDulu n={n} /> : <IsiPos pos={pos} n={n} tebakan={n.pilihan ? tebakan : null} />}
       </Lembar>
       <DialogGrafik />
+      <DialogUbah pos={pos} />
     </>
   )
 }
@@ -151,7 +153,15 @@ export function IsiPos({ pos, n, tebakan }: { pos: PosTur; n: Naskah; tebakan: n
       <section className="coba" aria-labelledby={`coba-${pos}`}>
         <div className="coba-kepala">
           <h2 id={`coba-${pos}`}>{coba.ajakan}</h2>
-          <a className="tombol" href={tulisTautan(pos, kendaliOpsi(opsi))}>
+          <a
+            className="tombol"
+            href={tulisTautan(pos, kendaliOpsi(opsi))}
+            onClick={(e) => {
+              if (!akanTertimpa(pos)) return
+              e.preventDefault()
+              bukaDialog({ jenis: 'ubah' })
+            }}
+          >
             Ubah sendiri
           </a>
         </div>
@@ -220,8 +230,9 @@ function KakiTur({ pos, bertanya }: { pos: PosTur; bertanya: boolean }) {
   const dipilih = gunakanKeadaan((s) => s.sakelar[pos] !== undefined)
   const awal = temuan.T5.nilai.awal.rata
   const { sakelar } = naskah.pos[pos].coba
-  // Akhir tur membawa perbaikannya: yang dipilih di sini, atau semuanya bila belum memilih
-  const akhir = tulisTautan('ringkasan', kendaliOpsi(dipilih ? opsi : sakelar.at(-1)!))
+  const punya = gunakanKeadaan((s) => !kendaliAwal(s.kendali))
+  // Akhir tur membuka rancangan yang sudah ada. Bila belum ada, perbaikannya dibawa: yang dipilih di sini, atau semuanya bila belum memilih
+  const akhir = punya ? alamatPos('ringkasan') : tulisTautan('ringkasan', kendaliOpsi(dipilih ? opsi : sakelar.at(-1)!))
   return (
     <>
       <RancanganTersimpan />

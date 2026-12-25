@@ -1,6 +1,8 @@
 import { gunakanKeadaan, jedaAtauPutar } from '../keadaan'
-import { jam } from '../konten/format'
+import { jam, orang } from '../konten/format'
 import { adaPembuat } from '../konten/identitas'
+import { kendaliAwal, samaKendali } from '../konten/simulator'
+import { Teks } from './Teks'
 import { GrafikJam } from './GrafikJam'
 
 export function BilahBawah() {
@@ -10,13 +12,31 @@ export function BilahBawah() {
       <SkalaWarna />
       <p className="keterangan-data">
         <strong>Data simulasi.</strong>{' '}
-        <span className="hanya-lebar">
+        <PagiContoh />
+        <span className="hanya-lebar fiktif">
           Bandara dan maskapai fiktif.
           {adaPembuat ? <a href="#metodologi/pembuat"> Tentang pembuat</a> : null}
         </span>
       </p>
     </div>
   )
+}
+
+/** Yang diputar satu pagi, sedangkan angka panelnya rata-rata: bedanya disebut bila lebih dari sepersepuluh. */
+export function tulisPagiContoh(sepagi: number, rata: number | null): string {
+  const beda = rata !== null && Math.round(rata) !== sepagi && Math.abs(sepagi - rata) > 0.1 * rata
+  return beda ? `Satu pagi contoh: ${orang(sepagi)} terlambat, rata-ratanya ${orang(rata)}.` : 'Satu pagi contoh.'
+}
+function PagiContoh() {
+  const teks = gunakanKeadaan((s) => {
+    if (s.terminal !== 'simulator' || !s.rekaman) return null
+    const awal = kendaliAwal(s.rekaman.kendali)
+    const hasil = awal ? s.hasilAwal : s.hasilUntuk && samaKendali(s.hasilUntuk, s.rekaman.kendali) ? s.hasil : null
+    return tulisPagiContoh(s.rekaman.terlambat.reduce((a, b) => a + b, 0), hasil?.terlambat ?? null)
+  })
+  if (!teks) return null
+  const [nama, rinci] = teks.split(/(?=:)/)
+  return <>{nama}{rinci ? <span className="pagi-rinci"><Teks>{rinci}</Teks></span> : null}</>
 }
 
 function PengaturWaktu() {

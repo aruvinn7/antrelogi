@@ -15,7 +15,7 @@ import { mulus } from '../prosedural/kebisingan'
 import { ALAS } from '../prosedural/terrain'
 import { rakit } from '../rakit'
 import type { Bingkai, PembuatBagian } from '../tipe'
-import { letakPesawat, type LetakPesawat } from './apron'
+import { letakPesawat, type LetakPesawat } from '../prosedural/gerak-apron'
 import { bahanMaket, buatBendaMaket, DUDUKAN, type UniformMaket } from './maket-benda'
 import { letakOrang, orangLuar, type Keadaan } from './maket-orang'
 import { KEPALA_ORANG, LETAK_ORANG, sisipkanOrang } from './orang'
@@ -126,7 +126,7 @@ export const buatMaket: PembuatBagian = (alat) => {
   const luar = pinjamBahanLuar(alat), milik = new Set<BufferGeometry>(), bahan: Material[] = []
   let mutu = alat.mutu, hidup = true
 
-  const uTerbang = new Matrix4().makeScale(0, 0, 0), u: UniformMaket = { uAngin: { value: 0 }, uTerbang: { value: uTerbang }, uParkir: { value: [0, 1, 0, 1] } }
+  const uTerbang = new Matrix4().makeScale(0, 0, 0), u: UniformMaket = { uAngin: { value: 0 }, uTerbang: { value: uTerbang }, uParkir: { value: new Float32Array(8) } }
   const mBenda = bahanMaket(luar.benda, u), benda = new Mesh(buatBendaMaket(), mBenda); benda.name = 'maket-benda'; benda.frustumCulled = false; benda.matrixAutoUpdate = false; akar.add(benda); milik.add(benda.geometry); bahan.push(mBenda)
   const meja = bayanganMeja(); akar.add(meja); milik.add(meja.geometry); bahan.push(meja.material as Material)
 
@@ -191,7 +191,7 @@ export const buatMaket: PembuatBagian = (alat) => {
     for (const [m, s] of [[orang, badan], [bayang, gelap]] as const) { m.visible = !!s && z >= 0; if (s && z >= 0) { m.geometry = s.g; s.g.setDrawRange(s.awal[a]!, s.awal[z + 1]! - s.awal[a]!) } }
     if (campuran.berpindah()) alat.hamparan.dispatchEvent(ACARA)
   }
-  const P: LetakPesawat = { geser: 0, larut: 0 }, pandang = new Vector3(), S = ARAH_SURYA
+  const P: LetakPesawat = { x: 0, z: 0, arah: 0, parkir: true, ada: true }, pandang = new Vector3(), S = ARAH_SURYA
   /** Jarak di layar (meter) dari terminal ke titik ini menurut arah pandang, diukur dari lantai 2 sampai puncak atap. */
   const dariTerminal = (x: number, y: number, z: number) => {
     let d = Infinity
@@ -218,7 +218,7 @@ export const buatMaket: PembuatBagian = (alat) => {
     mutu(m) { mutu = m },
     perbarui(b) {
       u.uAngin.value = b.angin
-      for (let g = 0; g < 2; g++) { letakPesawat(g, b.t, P); u.uParkir.value[g * 2] = P.geser; u.uParkir.value[g * 2 + 1] = P.larut > 0.4 ? 0 : 1 }
+      for (let g = 0; g < 2; g++) { letakPesawat(g, b.t, P); const v = u.uParkir.value, i = g * 4; v[i] = P.x; v[i + 1] = P.z; v[i + 2] = P.arah; v[i + 3] = P.ada ? 1 : 0 }
       perbaruiAwan(b); perbaruiOrang(b)
     },
     buang() { hidup = false; for (const g of milik) g.dispose(); for (const m of bahan) m.dispose(); tIsi.dispose(); if (uGerak.value !== pengganti) uGerak.value.dispose(); pengganti.dispose(); luar.lepas(); akar.clear() },

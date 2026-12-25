@@ -1,14 +1,17 @@
 import { lazy, Suspense, useDeferredValue, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
-import { gunakanKeadaan, naskah } from '../keadaan'
+import { gunakanKeadaan, naskah, opsiTur } from '../keadaan'
 import { adaPembuat } from '../konten/identitas'
 import { cariIstilah, KETERANGAN_CONTOH, saringIstilah, type Istilah } from '../konten/glosarium'
 import { teksGrafik } from '../konten/grafik'
+import type { PosTur } from '../konten/naskah'
 import { NAVIGASI } from './BilahAtas'
 import { bukaDialog, gunakanDialog, tutupDialog } from './dialogKeadaan'
+import { PenangkapGalat } from './PenangkapGalat'
 import { DAFTAR_TOMBOL, simpanPintasan } from './pintasan'
+import { alamatNavigasi } from './tautan'
 
 /** <dialog> bawaan: fokus terkurung, Esc menutup, dan fokus kembali ke pemicunya. */
-function Kotak({ buka, kelas, label, gaya, children }: { buka: boolean; kelas: string; label: string; gaya?: CSSProperties; children: ReactNode }) {
+export function Kotak({ buka, kelas, label, gaya, children }: { buka: boolean; kelas: string; label: string; gaya?: CSSProperties; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null)
   useEffect(() => {
     const d = ref.current
@@ -23,7 +26,7 @@ function Kotak({ buka, kelas, label, gaya, children }: { buka: boolean; kelas: s
   )
 }
 
-const Kepala = ({ judul, atas }: { judul: string; atas?: string }) => (
+export const Kepala = ({ judul, atas }: { judul: string; atas?: string }) => (
   <header className="dialog-kepala">
     <div>
       <h2>{judul}</h2>
@@ -38,9 +41,23 @@ const Kepala = ({ judul, atas }: { judul: string; atas?: string }) => (
 )
 
 const muatPanel = () => import('./grafik/PanelGrafik')
-const PanelGrafik = lazy(muatPanel)
 /** Dipanggil saat tombolnya disentuh, supaya grafiknya sudah siap ketika dialog terbuka. */
 export const siapkanGrafik = () => void muatPanel().catch(() => undefined)
+
+export const GrafikGagal = ({ ulang, kedua }: { ulang: () => void; kedua: boolean }) => (
+  <div className="g-gagal" role="alert">
+    <p>Grafiknya gagal dimuat.</p>
+    {kedua ? <p className="kecil">Bila tetap gagal, muat ulang halamannya. Rancanganmu tidak hilang.</p> : null}
+    <div className="aksi">
+      <button type="button" className="tombol utama" onClick={ulang}>Coba lagi</button>
+      {kedua ? <button type="button" className="tombol" onClick={() => location.reload()}>Muat ulang</button> : null}
+    </div>
+  </div>
+)
+/** React mengingat pemuatan yang gagal, jadi tiap percobaan memakai pembungkus baru. */
+let Panel = lazy(muatPanel)
+let gagalMuat = 0
+const muatLagi = () => { gagalMuat++; Panel = lazy(muatPanel) }
 
 export function DialogGrafik() {
   const pos = gunakanDialog((s) => (s.dialog?.jenis === 'grafik' ? s.dialog.pos : null))
@@ -49,12 +66,22 @@ export function DialogGrafik() {
       {pos ? (
         <>
           <Kepala judul={teksGrafik[pos].judul} atas={naskah.pos[pos].pelajaran.konsep} />
-          <Suspense fallback={<p className="kecil" role="status">Menyiapkan grafik</p>}>
-            <PanelGrafik key={pos} pos={pos} />
-          </Suspense>
+          <PenangkapGalat key={pos} onGalat={muatLagi} ganti={(ulang) => <GrafikGagal ulang={ulang} kedua={gagalMuat > 1} />}>
+            <MuatPanel pos={pos} />
+          </PenangkapGalat>
         </>
       ) : null}
     </Kotak>
+  )
+}
+
+/** Terbuka pada pilihan yang sedang ditekan di kartunya. */
+function MuatPanel({ pos }: { pos: PosTur }) {
+  const Isi = Panel
+  return (
+    <Suspense fallback={<p className="kecil" role="status">Menyiapkan grafik</p>}>
+      <Isi pos={pos} pilih={opsiTur(gunakanKeadaan.getState(), pos)!.id} />
+    </Suspense>
   )
 }
 
@@ -148,12 +175,13 @@ export function DialogPintasan() {
 
 export function DialogMenu() {
   const buka = gunakanDialog((s) => s.dialog?.jenis === 'menu')
+  const s = gunakanKeadaan.getState()
   return (
     <Kotak buka={buka} kelas="dialog-samping" label="Menu">
       <Kepala judul="Menu" />
       <nav className="menu" aria-label="Menu">
         {NAVIGASI.map((n) => (
-          <a key={n.hash} href={n.hash} onClick={tutupDialog}>
+          <a key={n.halaman} href={alamatNavigasi(n.halaman)(s)} aria-current={n.halaman === s.halaman ? 'page' : undefined} onClick={tutupDialog}>
             {n.nama}
           </a>
         ))}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { denah } from '../../src/adegan/denah'
-import { cariRencana, letakForklift, TEMPAT, type LetakForklift, alurKarusel, HALANG, isiOrangTiba, isiPetugasTiba, jarakHalang, LANGSUNG, KARUSEL, KELILING_KARUSEL, MAKS_ID_TIBA, N, ORANG_TIBA, PUTARAN, rencana, tiapKereta, tiapKoperTiba, type KoperTiba } from '../../src/adegan/gerak-tiba'
+import { cariRencana, letakForklift, TEMPAT, type LetakForklift, alurKarusel, HALANG, isiOrangTiba, isiPetugasTiba, jarakHalang, LANGSUNG, KARUSEL, KELILING_KARUSEL, MAKS_ID_TIBA, N, ORANG_TIBA, PINTU_BUS, PUTARAN, rencana, tiapKereta, tiapKoperTiba, type KoperTiba } from '../../src/adegan/gerak-tiba'
 import { buatPosisi } from '../../src/adegan/posisi'
 
 const DT = 0.2
@@ -28,7 +28,7 @@ describe('bagasi datang', () => {
         if (l) { if (Math.hypot(x - l[0], z - l[1]) >= 1.4 * DT) throw new Error(`orang ${id} melompat pada ${t}`) } else if (t > 5000 && o.larut[i]! > 0.35) throw new Error(`orang ${id} muncul mendadak ${o.larut[i]}`)
         kini.set(id, [x, z])
       }
-      for (const id of lalu.keys()) if (!kini.has(id)) { const q = lalu.get(id)!; expect(q[1], 'menghilang di pelataran').toBeGreaterThan(16) }
+      for (const id of lalu.keys()) if (!kini.has(id)) { const q = lalu.get(id)!; expect(q[1] > PINTU_BUS.zKulit || q[0] < denah.benda('jalan-layang').x1 - 4, `menghilang di ${q}, bukan di dalam bus atau di kolong`).toBe(true) }
       lalu.clear(); for (const [a, b] of kini) lalu.set(a, b)
     }
     expect(dekat).toBeGreaterThan(0.5)

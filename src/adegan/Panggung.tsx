@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Color, Group, NoToneMapping, OrthographicCamera, SRGBColorSpace, Scene, WebGLRenderer, type Object3D } from 'three'
+import { Color, Group, InstancedMesh, NoToneMapping, OrthographicCamera, SRGBColorSpace, Scene, WebGLRenderer, type Mesh, type Object3D } from 'three'
 import { buatAset, unduhAwal } from './aset'
 import { perjalananRekaman, RUTE } from './bagian/apron'
 import { buatBahan } from './bahan'
@@ -12,7 +12,8 @@ import { buatGelung, type Gelung } from './gelung'
 import { KameraAdegan, pilihLod } from './kamera'
 import { jadwalKoper } from './gerak-koper'
 import { ikutiKoper } from './klip'
-import { layarKecil, PengawasMutu, persentil, pilihTangga, TANGGA, TANGGA_UJI } from './mutu'
+import { LuarPandang } from './luar-pandang'
+import { layarKecil, PengawasMutu, persentil, pilihTangga, puncakTangga, rasioHp, TANGGA, TANGGA_UJI } from './mutu'
 import { jadwalSiap, mintaJadwal } from './mulai-posisi'
 import { mulaiRakit } from './mulai-rakit'
 import { pasangSentuh } from './sentuh'
@@ -71,12 +72,13 @@ function pasang(wadah: HTMLElement, hamparan: HTMLElement, props: { current: Pro
 
   const p0 = props.current
   const hp = layarKecil()
-  const rasioMaks = hp ? 1.5 : 2
+  const luas = () => wadah.clientWidth * wadah.clientHeight
+  const rasioMaks = () => (hp ? rasioHp(luas()) : 2)
   const tetap = p0.mutuTetap
   const pengawas = new PengawasMutu(tetap ? { tinggi: 0, sedang: 3, rendah: 5 }[tetap] : TANGGA_UJI)
   const tangga = () => TANGGA[pengawas.tangga]!
   /** Di laptop boleh melebihi rasio layar: gambar dikecilkan peramban. Kanvas dibatasi 9 juta piksel. Mutu tetap (halaman uji) mengikuti layar. */
-  const rasio = () => Math.min(hp || tetap ? devicePixelRatio : 2, rasioMaks, tangga().rasio, Math.sqrt(9e6 / Math.max(1, wadah.clientWidth * wadah.clientHeight)))
+  const rasio = () => Math.min(hp || tetap ? devicePixelRatio : 2, rasioMaks(), tangga().rasio, Math.sqrt(9e6 / Math.max(1, luas())))
 
   const adegan = new Scene(); const latar = LATAR[props.current.musim ?? 'semi'].clone(); adegan.background = latar
   const kamera3 = new OrthographicCamera(), kamera = new KameraAdegan()
@@ -184,10 +186,12 @@ function pasang(wadah: HTMLElement, hamparan: HTMLElement, props: { current: Pro
   let bingkaiDiam = 0
   const rusak = new Set<string>()
   const perbaruiSatu = (nama: string, x: Bagian) => { try { x.perbarui?.(b) } catch (e) { if (!rusak.has(nama)) { rusak.add(nama); console.error(`perbarui ${nama}`, e) } } }
+  let luarPandang: LuarPandang | undefined
   const lukis = () => {
     L1.visible = b.lihatL1 > 0; L2.visible = b.lihatL2 > 0
     kamera.terapkan(kamera3); aturLod()
     for (const [nama, x] of bagian) perbaruiSatu(nama, x)
+    luarPandang?.terap(kamera3)
     renderer.render(adegan, kamera3)
     bingkaiDiam = 0; penghalus.ulang()
   }
@@ -236,10 +240,25 @@ function pasang(wadah: HTMLElement, hamparan: HTMLElement, props: { current: Pro
   /** Tiap langkah dalam tugasnya sendiri; false bila adegan sudah dibuang. */
   const lanjut = async () => { await jeda(); return !dibuang }
   const LAPIS_TUNDA = 31
+  /**
+   * Boleh dipanaskan: yang tersembunyi hanya bila geometri sungguhannya sudah terpasang. Pengganti kosong tanpa normal membuat three menyusun shader tanpa vNormal, dan
+   * gagal dikompilasi; yang tersembunyi seperti itu dibiarkan tersembunyi.
+   */
+  const terisi = (x: Object3D) => { const a = (x as Mesh).geometry.attributes; return !!a.position && (x.visible || !!a.normal) }
+  /** Mesh dan bahan yang sudah pernah digambar hangatkan(). */
+  const sudahHangat = new Map<Object3D, unknown>()
   /** Mengirim geometri, tekstur, dan program ke GPU beberapa mesh sekali gambar, ke sudut kanvas yang masih tertutup kerangka. */
   const hangatkan = async () => {
-    const semua: { x: Object3D; lapis: number; saring: boolean }[] = []
-    adegan.traverse((x) => { if ('geometry' in x && 'material' in x) semua.push({ x, lapis: x.layers.mask, saring: x.frustumCulled }) })
+    const semua: { x: Object3D; lapis: number; saring: boolean }[] = [], tertunda: { x: Object3D; lapis: number }[] = []
+    adegan.traverse((x) => {
+      if (!('geometry' in x && 'material' in x) || !terisi(x)) return
+      if (sudahHangat.get(x) === x.material) tertunda.push({ x, lapis: x.layers.mask })
+      else { semua.push({ x, lapis: x.layers.mask, saring: x.frustumCulled }); sudahHangat.set(x, x.material) }
+    })
+    for (const { x } of tertunda) x.layers.set(LAPIS_TUNDA)
+    // Yang sedang tersembunyi atau berjumlah nol tidak akan digambar, jadi tidak ikut hangat: ditampilkan dan diberi satu isi dulu
+    const tersembunyi: Object3D[] = [], kosong: InstancedMesh[] = []
+    adegan.traverse((x) => { if (!x.visible && (!('geometry' in x) || terisi(x))) { x.visible = true; tersembunyi.push(x) } if (x instanceof InstancedMesh && !x.count) { x.count = 1; kosong.push(x) } })
     for (const { x } of semua) { x.layers.set(LAPIS_TUNDA); x.frustumCulled = false }
     const kembali = (i: number) => { const { x, lapis, saring } = semua[i]!; x.layers.mask = lapis; x.frustumCulled = saring }
     let i = 0, banyak = 2
@@ -254,14 +273,14 @@ function pasang(wadah: HTMLElement, hamparan: HTMLElement, props: { current: Pro
         await tungguGpu()
         if (!await lanjut()) return
       }
-    } finally { for (let k = 0; k < semua.length; k++) kembali(k); if (!dibuang) ukuran() }
+    } finally { for (const x of tersembunyi) x.visible = false; for (const x of kosong) x.count = 0; for (const { x, lapis } of tertunda) x.layers.mask = lapis; for (let k = 0; k < semua.length; k++) kembali(k); if (!dibuang) ukuran() }
   }
 
   if (p0.rekaman) void mintaJadwal(p0.rekaman)
   void (async () => {
     try {
       // Pembuka yang dekat butuh LOD0 sejak awal; dihitung pada kerapatan piksel tertinggi yang mungkin dipilih kalibrasi
-      const perluRinci = !hp && pilihLod(kamera.ppm(Math.min(devicePixelRatio, rasioMaks)), 2) === 0
+      const perluRinci = !hp && pilihLod(kamera.ppm(Math.min(devicePixelRatio, rasioMaks())), 2) === 0
       if (perluRinci) bukaRinci()
       await huruf
       for (const d of p0.daftar ?? await daftarBawaan) {
@@ -298,6 +317,11 @@ function pasang(wadah: HTMLElement, hamparan: HTMLElement, props: { current: Pro
       performance.measure('tunggu aset', { start: mulaiTunggu })
       if (!await lanjut()) return
       periksa(0); kamera.terapkan(kamera3); aturLod()
+      // Dipanaskan dalam dua keadaan: semua lantai utuh, lalu setengah larut. Kameranya melihat seluruh maket, karena bagian yang menyaring isinya
+      // sendiri (orang luar) baru memasang geometrinya bila terlihat. Jadi pos pembuka mana pun tidak meninggalkan shader untuk nanti.
+      const { lihatL1, lihatL2, atap: atapKini } = b, lebar = kamera3.clone()
+      lebar.zoom /= 30; lebar.updateProjectionMatrix()
+      b.kamera = lebar; b.lihatL1 = b.lihatL2 = b.atap = 1
       // Warna instance dan jumlah benda baru terisi di sini; keduanya menentukan varian shader
       for (const [nama, x] of bagian) {
         if (!await lanjut()) return
@@ -312,13 +336,26 @@ function pasang(wadah: HTMLElement, hamparan: HTMLElement, props: { current: Pro
       performance.mark('hangat')
       await hangatkan()
       if (dibuang) return
+      // Sekali lagi dengan bahan larutnya. Mengompilasi program saja tidak cukup: Direct3D menyusun ulang shader saat pertama kali dipakai bersama
+      // jenis atribut benda aslinya, dan itu membekukan kunjungan pertama ke pos koper.
+      b.lihatL1 = b.lihatL2 = b.atap = 0.5
+      for (const [nama, x] of bagian) perbaruiSatu(nama, x)
+      await hangatkan()
+      if (dibuang) return
+      b.lihatL1 = lihatL1; b.lihatL2 = lihatL2; b.atap = atapKini; b.kamera = kamera3
+      for (const [nama, x] of bagian) perbaruiSatu(nama, x)
+      sudahHangat.clear()
       performance.mark('kalibrasi')
+      // orang.ts menaruh orangnya sendiri di shader
+      luarPandang = new LuarPandang([...bagian].flatMap(([nama, x]) => (nama === 'orang' ? [] : [x.akar])))
       gambarTunggu(); await tungguGpu()
       if (!tetap) {
         const catatan: number[] = [], selesai = performance.now() + (hp ? 120 : 400)
         while (catatan.length < 30 && (catatan.length < (hp ? 5 : 8) || performance.now() < selesai)) { if (!await lanjut()) return; catatan.push(gambarTunggu()) }
         // Seperempat tercepat: mesin masih sibuk sehabis memuat, dan itu bukan beban adegan
-        pengawas.puncak = Math.min(TANGGA_UJI, pengawas.tangga = pilihTangga(persentil(catatan, 0.25), hp ? Math.min(devicePixelRatio, rasioMaks) : rasioMaks))
+        const maks = hp ? Math.min(devicePixelRatio, rasioMaks()) : rasioMaks()
+        pengawas.tangga = pilihTangga(persentil(catatan, 0.25), maks, luas(), devicePixelRatio)
+        pengawas.puncak = Math.min(pengawas.tangga, puncakTangga(devicePixelRatio, maks, luas()))
         turunMutu()
       }
       if (!await lanjut()) return

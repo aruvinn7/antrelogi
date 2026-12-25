@@ -1,10 +1,10 @@
 /** Papan pos dan kalimat "Kenapa begini". Semuanya dihitung dari Hasil dan Kendali yang sedang berlaku. */
 import { DETIK_BLOK } from '../mesin/jadwal'
-import { jamPetugasKendali, kebutuhanLoket } from '../mesin/turunan'
-import type { Hasil, Kendali } from '../mesin/tipe'
+import { aliranKeamanan, jamPetugasKendali, kebutuhanLoket } from '../mesin/turunan'
+import { KENDALI_AWAL, type Hasil, type Kendali } from '../mesin/tipe'
 import { angka, angkaMenit, hampirSamaJumlah, hampirSamaMenit, jam, orang, selisihBulat } from './format'
 import type { PosTur } from './naskah'
-import { jamPetugasAwal, LOKET_JAM } from './simulator'
+import { BATAS, jamPetugasAwal, LOKET_JAM } from './simulator'
 
 export type Status = 'lancar' | 'padat' | 'macet'
 export const NAMA_STATUS: Record<Status, string> = { lancar: 'Lancar', padat: 'Padat', macet: 'Macet' }
@@ -60,8 +60,8 @@ export const UKURAN: Record<PosTur, [Ukuran, ...Ukuran[]]> = {
   keamanan: [
     { nama: 'menit menunggu', satuan: 'menit', ambil: (h) => h.tungguKeamanan },
     { nama: 'menit, 5 dari 100 lebih lama', satuan: 'menit', ambil: (h) => h.pos.keamanan.tungguP95 },
-    // Jam tersibuk bisa sedikit melampaui rata-rata kesanggupannya karena keacakan; yang tampil dibatasi supaya tidak terbaca salah hitung
-    { nama: 'orang lewat per jam, sekitar', satuan: 'orang', ambil: (h) => Math.min(h.pos.keamanan.lewat, h.pos.keamanan.sanggup[langkahTersempit(h).id]) },
+    // Jam tersibuk bisa sedikit melampaui aliran terbesarnya karena keacakan; yang tampil dibatasi supaya tidak terbaca salah hitung
+    { nama: 'orang lewat per jam, sekitar', satuan: 'orang', ambil: (h) => Math.min(h.pos.keamanan.lewat, h.pos.keamanan.aliran) },
   ],
   koper: [
     { nama: 'koper tertinggal', satuan: 'orang', ambil: (h) => h.koperTertinggal },
@@ -84,33 +84,100 @@ export const STATUS: Record<PosTur, (h: Hasil) => Status> = {
   gate: (h) => tingkat(h.terlambat / h.penumpang, 0.005, 0.0125),
 }
 
-/** Tempat orang paling lama mengantre; null bila keduanya lancar. */
-export function tersendat(h: Hasil): 'checkin' | 'keamanan' | null {
-  const p = h.tungguKeamanan > h.tungguCheckin ? 'keamanan' : 'checkin'
+type Titik = 'checkin' | 'keamanan'
+/**
+ * Titik yang paling menahan. Satu-satunya penentu untuk kalimat sebab, tanda "Paling tersendat", dan saran Ruang tunggu, supaya ketiganya tidak bertentangan.
+ * Dilihat dari antrean orang yang terlambat; bila tidak ada yang terlambat atau keduanya sama lama, dari tunggu semua orang.
+ */
+export function titikUtama(h: Hasil): Titik {
+  const s = h.pos.sebabTerlambat
+  const dariTerlambat = Math.round(h.terlambat) > 0 && !hampirSamaMenit(s.checkin, s.keamanan)
+  const [c, k] = dariTerlambat ? [s.checkin, s.keamanan] : [h.tungguCheckin, h.tungguKeamanan]
+  return k > c ? 'keamanan' : 'checkin'
+}
+/** Titik yang ditandai di papan; null bila antreannya lancar. */
+export function tersendat(h: Hasil): Titik | null {
+  const p = titikUtama(h)
   return STATUS[p](h) === 'lancar' ? null : p
 }
 
 const NAMA_TITIK = { checkin: 'check-in', keamanan: 'keamanan' } as const
 const menitKe = (a: number, b: number) => `dari ${tulis('menit', a)} menjadi ${tulis('menit', b)} menit`
+const menitAntre = (n: number) => (n < 1 ? '<1' : orang(n))
+const nihil = (h: Hasil) => (h.terlambat === 0 ? 'Tidak ada yang terlambat di semua pagi simulasi.' : 'Hampir tidak ada yang terlambat.')
 
 /** Kalimat di bawah angka utama: apa yang berubah, dan sebabnya. */
 export function sebab(awal: Hasil, baru: Hasil, k: Kendali, berubah: boolean): string {
-  const utama = baru.pos.sebabTerlambat.checkin >= baru.pos.sebabTerlambat.keamanan ? 'checkin' : 'keamanan'
-  if (Math.round(baru.terlambat) === 0) return 'Tidak ada yang terlambat. Semua antrean selesai sebelum gate ditutup.'
-  const tertahan = `Rata-rata mereka mengantre ${orang(baru.pos.sebabTerlambat[utama])} menit di ${NAMA_TITIK[utama]}.`
+  if (Math.round(baru.terlambat) === 0) return nihil(baru)
+  const utama = titikUtama(baru)
+  const tertahan = `Yang terlambat mengantre rata-rata ${menitAntre(baru.pos.sebabTerlambat[utama])} menit di ${NAMA_TITIK[utama]}.`
   if (!berubah) return tertahan
   if (hampirSamaJumlah(awal.terlambat, baru.terlambat)) return `Hampir sama dengan kondisi awal. ${tertahan}`
   const turun = baru.terlambat < awal.terlambat
   const n = orang(selisihBulat(awal.terlambat, baru.terlambat))
-  const hasil = turun ? `${n} orang tertolong` : `${n} orang lagi terlambat`
-  // Titik yang tunggunya paling banyak berubah searah dengan hasilnya
-  const beda = (['checkin', 'keamanan'] as const)
-    .map((p) => ({ p, a: p === 'checkin' ? awal.tungguCheckin : awal.tungguKeamanan, b: p === 'checkin' ? baru.tungguCheckin : baru.tungguKeamanan }))
-    .filter((x) => x.b < x.a === turun && !hampirSamaMenit(x.a, x.b))
+  // "Tertolong" hanya bila orangnya sama banyak
+  const beban = turun && k.penumpangPersen !== 100
+  const hasil = !turun ? `${n} orang lagi terlambat` : beban ? `${n} orang lebih sedikit, dengan penumpang ${k.penumpangPersen}%` : `${n} orang tertolong`
+  const geser = k.datangAwal ?? 0
+  const datang = geser !== 0 && geser > 0 === turun ? `datang lebih ${turun ? 'awal' : 'mepet'}` : null
+  const beda = (['checkin', 'keamanan'] as const).map((p) => (p === 'checkin' ? { p, a: awal.tungguCheckin, b: baru.tungguCheckin } : { p, a: awal.tungguKeamanan, b: baru.tungguKeamanan }))
+  // Bila membaik: antrean yang paling banyak berkurang. Bila memburuk: antrean yang menahan orang terlambat
+  const penyebab = beda
+    .filter((x) => x.b < x.a === turun && !hampirSamaMenit(x.a, x.b) && (turun || x.p === utama))
     .sort((x, y) => Math.abs(y.b - y.a) - Math.abs(x.b - x.a))[0]
-  if (!beda) return (k.datangAwal ?? 0) !== 0 ? `${hasil}, karena penumpang datang lebih ${turun ? 'awal' : 'mepet'}. Antreannya sendiri hampir sama.` : `${hasil}. ${tertahan}`
-  const lain = beda.p === 'checkin' && turun && baru.tungguKeamanan > awal.tungguKeamanan && !hampirSamaMenit(awal.tungguKeamanan, baru.tungguKeamanan)
-  return `${hasil}: tunggu ${NAMA_TITIK[beda.p]} ${menitKe(beda.a, beda.b)}.${lain ? ' Sebagian antreannya pindah ke keamanan.' : ''}`
+  if (!penyebab) {
+    if (!datang) return `${hasil}. ${tertahan}`
+    const tetap = beda.every((x) => hampirSamaMenit(x.a, x.b))
+    return `${hasil}${beban ? ' dan' : ', karena penumpang'} ${datang}.${tetap ? ' Antreannya sendiri hampir sama.' : ''}`
+  }
+  const pindah = turun && penyebab.p === 'checkin' && baru.tungguKeamanan > awal.tungguKeamanan && !hampirSamaMenit(awal.tungguKeamanan, baru.tungguKeamanan)
+  const sisa = pindah ? ' Sebagian antreannya pindah ke keamanan.' : penyebab.p !== utama ? ` Sisanya tertahan di ${NAMA_TITIK[utama]}.` : ''
+  return `${hasil}: tunggu ${NAMA_TITIK[penyebab.p]} ${menitKe(penyebab.a, penyebab.b)}${datang ? `, dan penumpang ${datang}` : ''}.${sisa}`
+}
+
+const daftar = (a: string[]) => (a.length < 3 ? a.join(' dan ') : `${a.slice(0, -1).join(', ')}, dan ${a.at(-1)}`)
+/** Alat keamanan tambahan tampak gratis; kalimat ini mengakuinya. null bila tidak ada yang ditambah. */
+export function catatanBiaya(k: Kendali): string | null {
+  const tambah = [k.jalur > KENDALI_AWAL.jalur && 'jalur', k.baki > KENDALI_AWAL.baki && 'tempat baki', (k.xray ?? 1) > 1 && 'X-ray'].filter((x) => x !== false)
+  if (!tambah.length) return null
+  const isi = daftar(tambah)
+  return `${isi[0]!.toUpperCase()}${isi.slice(1)} tambahan dianggap tidak butuh petugas baru, jadi biayanya belum terhitung.`
+}
+/** "36 jam petugas", ditambah lemburnya bila ada. `hasil` null selama masih dihitung. */
+export function teksJamPetugas(k: Kendali, hasil: Hasil | null): string {
+  const jam = `${angka(jamPetugasKendali(k))} jam petugas`
+  return hasil?.jamLembur ? `${jam} + ${angka(hasil.jamLembur, 1)} jam lembur` : jam
+}
+
+/** Kapan antrean check-in terpanjang, dan sejak blok mana ia menumpuk karena yang datang melebihi kesanggupan; null bila tidak pernah melebihi. */
+export function antreanCheckin(h: Hasil) {
+  const tertinggi = h.grafik.reduce((a, b) => (b.checkin > a.checkin ? b : a))
+  // Antrean yang sekarang dimulai sesudah terakhir kali hampir habis
+  const kosong = h.grafik.filter((g) => g.menit < tertinggi.menit && g.checkin <= tertinggi.checkin * 0.1).at(-1)?.menit ?? 0
+  const { berkoper } = datangPerJam(h)
+  const sampai = Math.floor(tertinggi.menit / 30)
+  let sejak: number | null = null
+  for (let b = Math.floor(kosong / 30); b <= sampai && b < berkoper.length && sejak === null; b++) if (berkoper[b]! > h.pos.checkin.sanggup[b]!) sejak = b
+  // Kelompok kecil bisa lebih dulu mengantre; saat itu kelebihannya bukan awal antreannya
+  const saatSejak = sejak === null ? undefined : h.grafik.find((g) => g.menit === sejak! * 30)
+  return { sejak, sudahPanjang: !!saatSejak && saatSejak.checkin >= tertinggi.checkin / 2, terpanjang: tertinggi.checkin, puncak: tertinggi.menit * 60 }
+}
+
+/** Alat yang ditambah satu lagi: berapa naiknya menurut tabel ALIRAN_JENUH. Di bawah 3% disebut hampir tidak menambah. */
+export function saranKeamanan(k: Kendali): string {
+  const xray = k.xray ?? 1
+  const kini = aliranKeamanan({ ...k, xray })
+  const alat = [
+    ...(k.baki < BATAS.baki.maks ? [{ nama: 'satu tempat baki lagi', isi: aliranKeamanan({ ...k, xray, baki: k.baki + 1 }), sebab: ' karena bannya sering penuh' }] : []),
+    ...(xray < 2 ? [{ nama: 'X-ray kedua', isi: aliranKeamanan({ ...k, xray: 2 }), sebab: '' }] : []),
+  ]
+  const kalimat = [
+    ...alat.filter((a) => a.isi / kini >= 1.03).map((a) => `${a.nama} menaikkannya menjadi ${orang(a.isi)}`),
+    ...alat.filter((a) => a.isi / kini < 1.03).map((a) => `${a.nama} hampir tidak menambahnya${a.sebab}`),
+  ]
+  if (!kalimat.length) kalimat.push(k.jalur < BATAS.jalur.maks ? 'yang masih bisa ditambah hanya jalurnya' : 'semua alatnya sudah terpasang')
+  const isi = kalimat.join(', ')
+  return `${isi[0]!.toUpperCase()}${isi.slice(1)}.`
 }
 
 /** "Kenapa begini": satu atau dua kalimat dari keadaan yang sedang berlaku. */
@@ -121,43 +188,52 @@ export const KENAPA: Record<PosTur, (h: Hasil, k: Kendali) => string> = {
     const i = puncak(datang.map((d, b) => d - sanggup[b]!))
     if (datang[i]! > sanggup[i]!) return `Pukul ${jamBlok(i)} datang ${orang(datang[i]!)} orang berkoper per jam, loketnya hanya sanggup ${orang(sanggup[i]!)}. Selisihnya menjadi antrean.`
     const p = puncak(datang)
-    return `Saat tersibuk pun, pukul ${jamBlok(p)}, datang ${orang(datang[p]!)} orang berkoper per jam dan loketnya sanggup ${orang(sanggup[p]!)}. Antreannya tidak sempat menumpuk.`
+    return `Saat tersibuk pun, pukul ${jamBlok(p)}, datang ${orang(datang[p]!)} orang berkoper per jam dan loketnya sanggup ${orang(sanggup[p]!)}. Antreannya tidak terus menumpuk.`
   },
   checkin(h, k) {
-    const g = h.grafik.reduce((a, b) => (b.checkin > a.checkin ? b : a))
-    const isi = `Antrean terpanjang ${orang(g.checkin)} orang, pukul ${jam(g.menit * 60)}, saat yang datang melebihi kesanggupan loket.`
-    return k.antrean === 'satu' ? `${isi} Satu antrean tidak menambah kesanggupan, tetapi tidak ada yang didahului.` : `${isi} ${orang(h.disalipPersen)} dari 100 orang didahului yang datang belakangan.`
+    const { sejak, sudahPanjang, terpanjang, puncak: detik } = antreanCheckin(h)
+    const adil = k.antrean === 'satu' ? 'Satu antrean tidak menambah kesanggupan, tetapi tidak ada yang didahului.' : `${orang(h.disalipPersen)} dari 100 orang didahului yang datang belakangan.`
+    if (Math.round(terpanjang) === 0) return `Hampir tidak ada antrean, karena loketnya selalu cukup. ${adil}`
+    const isi = sudahPanjang
+      ? `Antrean terpanjang ${orang(terpanjang)} orang, pukul ${jam(detik)}, lalu loketnya mulai mengejar.`
+      : sejak === null
+      ? `Antrean terpanjang ${orang(terpanjang)} orang, pukul ${jam(detik)}. Saat itu yang datang tidak melebihi kesanggupan loket, jadi antreannya tidak terus menumpuk.`
+      : `Antrean menumpuk sejak pukul ${jamBlok(sejak)}, saat yang datang melebihi kesanggupan loket. Terpanjang ${orang(terpanjang)} orang, pukul ${jam(detik)}, lalu loketnya mulai mengejar.`
+    return `${isi} ${adil}`
   },
   jadwal(h, k) {
     const { blok, kurang, butuh, buka } = kurangLoket(h)
     const beda = jamPetugasKendali(k) - jamPetugasAwal
     const biaya = beda ? ` Jam petugasnya ${angka(Math.abs(beda))} jam lebih ${beda > 0 ? 'banyak' : 'sedikit'} daripada awal.` : ''
-    if (!kurang) return `Setiap saat loketnya cukup untuk yang datang.${biaya}`
-    return `Pukul ${jamBlok(blok)} butuh ${orang(butuh)} loket, yang buka ${orang(buka)}. ${buka >= LOKET_JAM.maks ? 'Semua loket sudah buka, jadi sebagian orang tetap mengantre.' : 'Pindahkan petugas dari jam yang loketnya berlebih.'}${biaya}`
+    const asal = k.jadwal === 'gelombang' && (k.datangAwal ?? 0) !== 0 ? ' Jadwal ini disusun untuk jam datang biasa.' : ''
+    if (!kurang) return `Setiap saat loketnya cukup untuk yang datang.${biaya}${asal}`
+    // Tuasnya per jam, jadi kedua setengah jamnya harus berlebih
+    const butuhSemua = kebutuhan(h)
+    const berlebih = h.pos.checkin.loket.some((n, b) => b % 2 === 0 && n > 1 && n > Math.max(butuhSemua[b]!, butuhSemua[b + 1]!))
+    return `Pukul ${jamBlok(blok)} butuh ${orang(butuh)} loket, yang buka ${orang(buka)}. ${buka >= LOKET_JAM.maks ? 'Semua loket sudah buka, jadi sebagian orang tetap mengantre.' : berlebih ? 'Pindahkan petugas dari jam yang loketnya berlebih.' : 'Tidak ada jam yang loketnya berlebih, jadi petugasnya perlu ditambah.'}${biaya}${asal}`
   },
-  keamanan(h) {
-    const s = langkahTersempit(h)
-    const { sanggup } = h.pos.keamanan
-    const ramai = Math.max(...datangPerJam(h).semua)
-    const lain = LANGKAH_AMAN.filter((l) => l.id !== s.id).reduce((a, l) => (sanggup[l.id] > sanggup[a.id] ? l : a))
-    const awalan = `Langkah paling lambat: ${kecil(s.nama)}, ${orang(sanggup[s.id])} orang per jam.`
-    return sanggup[s.id] >= ramai
-      ? `${awalan} Itu masih di atas kedatangan tersibuk, ${orang(ramai)} per jam, jadi antreannya pendek.`
-      : `${awalan} Menambah ${lain.id === 'xray' ? 'X-ray' : lain.id === 'baki' ? 'tempat baki' : 'tempat ambil barang'} tidak menolong, karena sudah sanggup ${orang(sanggup[lain.id])}.`
+  keamanan(h, k) {
+    const { aliran, tiba } = h.pos.keamanan
+    const ramai = 2 * Math.max(...tiba)
+    const lancar = STATUS.keamanan(h) === 'lancar'
+    const awalan = `Paling banyak ${orang(aliran)} orang per jam bisa lewat`
+    if (lancar && ramai <= aliran) return `${awalan}, sedangkan saat tersibuk tiba ${orang(ramai)}. Karena itu antreannya pendek.`
+    return `${awalan}, ${ramai > aliran ? 'padahal' : 'dan'} saat tersibuk tiba ${orang(ramai)}.${lancar ? ' Kelebihannya sebentar, jadi antreannya masih pendek.' : ''} ${saranKeamanan(k)}`
   },
-  koper(h) {
-    const { menunggu, dikerjakan } = h.pos.koper
-    const isi = `Satu koper menunggu ${tulis('menit', menunggu)} menit bersama pemiliknya, lalu dikerjakan ${tulis('menit', dikerjakan)} menit.`
-    return menunggu > dikerjakan ? `${isi} Ban yang lebih cepat hanya memotong bagian yang pendek.` : `${isi} Antrean check-in sudah bukan bagian terlamanya.`
+  koper(h, k) {
+    const { menunggu, keKereta } = h.pos.koper
+    const isi = `Dari loket ke kereta hanya sekitar ${orang(keKereta)} menit, antre check-in pemiliknya rata-rata ${tulis('menit', menunggu)} menit.`
+    if (Math.round(h.koperTertinggal) === 0) return `${isi} Hampir tidak ada koper yang tertinggal.`
+    if (menunggu <= Math.max(5.5, keKereta)) return `${isi} Yang tertinggal adalah koper yang pemiliknya selesai check-in terlalu mepet.`
+    return `${isi} Antrean itulah yang membuat koper tertinggal${k.ban === 2 ? '.' : ', jadi ban yang lebih cepat hanya sedikit menolong.'}`
   },
-  gate(h) {
-    const { checkin, keamanan } = h.pos.sebabTerlambat
-    if (Math.round(h.terlambat) === 0) return 'Tidak ada yang terlambat. Semua antrean selesai sebelum gate ditutup.'
-    const [a, b] = checkin >= keamanan ? (['checkin', 'keamanan'] as const) : (['keamanan', 'checkin'] as const)
-    const n = { checkin, keamanan }
-    return hampirSamaMenit(checkin, keamanan)
-      ? `Yang terlambat tertahan sama lamanya di check-in dan keamanan, sekitar ${orang(checkin)} menit. Keduanya perlu dilonggarkan.`
-      : `Yang terlambat mengantre rata-rata ${orang(n[a])} menit di ${NAMA_TITIK[a]} dan ${orang(n[b])} menit di ${NAMA_TITIK[b]}. Longgarkan ${NAMA_TITIK[a]} lebih dulu.`
+  gate(h, k) {
+    const s = h.pos.sebabTerlambat
+    if (Math.round(h.terlambat) === 0) return `${nihil(h)} Tunggu rata-rata ${tulis('menit', h.tungguCheckin)} menit di check-in dan ${tulis('menit', h.tungguKeamanan)} menit di keamanan.`
+    if (hampirSamaMenit(s.checkin, s.keamanan)) return `Yang terlambat tertahan hampir sama lamanya di check-in dan keamanan, sekitar ${menitAntre(s[titikUtama(h)])} menit. Keduanya perlu dilonggarkan.`
+    const a = titikUtama(h), b = a === 'checkin' ? 'keamanan' : 'checkin'
+    const penuh = a === 'checkin' ? h.pos.checkin.loket.every((n) => n >= LOKET_JAM.maks) : k.jalur >= BATAS.jalur.maks && k.baki >= BATAS.baki.maks && k.xray === 2
+    const saran = !penuh ? `Longgarkan ${NAMA_TITIK[a]} lebih dulu.` : a === 'checkin' ? 'Semua loket sudah buka sepanjang pagi.' : 'Semua alat keamanan sudah terpasang.'
+    return `Yang terlambat mengantre rata-rata ${menitAntre(s[a])} menit di ${NAMA_TITIK[a]} dan ${menitAntre(s[b])} menit di ${NAMA_TITIK[b]}. ${saran}`
   },
 }
-const kecil = (s: string) => (s === 'X-ray' ? s : s.toLowerCase())

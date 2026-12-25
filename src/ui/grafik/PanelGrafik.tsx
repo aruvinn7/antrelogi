@@ -14,20 +14,21 @@ import { Kepekaan } from './Kepekaan'
 import { Koper } from './Koper'
 
 const TAMPAK = [{ id: 'utama', label: 'Pasang perbaikan' }, { id: 'peka', label: 'Kalau asumsinya meleset' }] as const
-type Muatan = { [P in PosTur]: { pos: P; data: DataGrafik[P] } }[PosTur]
+export type Muatan = { [P in PosTur]: { pos: P; data: DataGrafik[P] } }[PosTur]
 
-export function Gambar(m: Muatan) {
+/** `pilih` = pilihan di kartu tur, menjadi keadaan awal grafiknya. */
+export function Gambar({ pilih, ...m }: Muatan & { pilih?: string | undefined }) {
   switch (m.pos) {
-    case 'datang': return <Datang data={m.data} />
-    case 'checkin': return <Checkin data={m.data} />
-    case 'jadwal': return <Jadwal data={m.data} />
-    case 'keamanan': return <Keamanan />
-    case 'koper': return <Koper data={m.data} />
-    case 'gate': return <Gate data={m.data} />
+    case 'datang': return <Datang data={m.data} pilih={pilih} />
+    case 'checkin': return <Checkin data={m.data} pilih={pilih} />
+    case 'jadwal': return <Jadwal data={m.data} pilih={pilih} />
+    case 'keamanan': return <Keamanan pilih={pilih} />
+    case 'koper': return <Koper data={m.data} pilih={pilih} />
+    case 'gate': return <Gate data={m.data} pilih={pilih} />
   }
 }
 
-export default function PanelGrafik({ pos }: { pos: PosTur }) {
+export default function PanelGrafik({ pos, pilih }: { pos: PosTur; pilih?: string }) {
   const [muatan, setMuatan] = useState<Muatan | 'gagal' | null>(null)
   const [coba, setCoba] = useState(0)
   useEffect(() => {
@@ -47,7 +48,7 @@ export default function PanelGrafik({ pos }: { pos: PosTur }) {
             <p>Grafiknya gagal dihitung.</p>
             <button type="button" className="tombol utama" onClick={() => { setMuatan(null); setCoba(coba + 1) }}>Coba lagi</button>
           </div>
-        ) : muatan ? <Gambar {...muatan} /> : (
+        ) : muatan ? <Gambar {...muatan} pilih={pilih} /> : (
           <div className="g-tunggu" role="status"><p>Menghitung grafiknya</p></div>
         )}
       </div>

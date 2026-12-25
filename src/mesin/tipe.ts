@@ -40,6 +40,8 @@ export interface Hasil {
   /** orang yang belum selesai saat simulasi berakhir */
   masihMengantre: number
   jamPetugas: number
+  /** jam kerja semua loket sesudah jadwalnya tutup pukul 10.00, untuk menghabiskan antrean; 0 bila kurang dari 0,5. Di luar jamPetugas */
+  jamLembur: number
   /** titik grafik tiap 5 menit: orang yang mengantre */
   grafik: { menit: number; checkin: number; keamanan: number }[]
   /** Bahan pos simulator (docs/simulator.md). Per jam berarti orang per jam. */
@@ -51,10 +53,11 @@ export interface HasilPos {
   datang: { semua: number[]; berkoper: number[] }
   /** kesanggupan loket tiap 30 menit (orang per jam), loket buka, dan bagian waktu loket terpakai 0-1 sepanjang pagi; tungguMaks dalam menit */
   checkin: { sanggup: number[]; loket: number[]; terpakai: number; tungguMaks: number }
-  /** orang per jam: kesanggupan tiap langkah untuk semua jalur, dan yang benar-benar lewat pada jam tersibuk; tungguP95 dalam menit */
-  keamanan: { sanggup: { baki: number; xray: number; ambil: number }; lewat: number; tungguP95: number }
-  /** menit rata-rata satu koper: menunggu pemiliknya antre, dan dikerjakan sampai kereta; koper semuanya */
-  koper: { menunggu: number; dikerjakan: number; jumlah: number }
+  /** orang per jam, semua jalur. `sanggup` = tiap langkah bila bekerja sendirian; `aliran` = seluruh jalur bila antreannya tidak pernah habis (tabel ALIRAN_JENUH);
+   * `lewat` = yang benar-benar lewat pada jam tersibuk; `tiba` = ORANG yang tiba di antrean keamanan tiap 30 menit, 12 isian (kalikan 2). tungguP95 dalam menit */
+  keamanan: { sanggup: { baki: number; xray: number; ambil: number }; aliran: number; lewat: number; tiba: number[]; tungguP95: number }
+  /** menit rata-rata satu koper: menunggu pemiliknya antre, dan dikerjakan sampai kereta (sejak dipanggil ke loket); `keKereta` = dari selesai di loket sampai tiba di kereta, definisi yang sama dengan tur; koper semuanya */
+  koper: { menunggu: number; dikerjakan: number; keKereta: number; jumlah: number }
   /** per penerbangan (8): menit terbang sejak 04.00, penumpang, terlambat */
   gate: { terbang: number; penumpang: number; terlambat: number }[]
   /** rata-rata menit yang dihabiskan penumpang terlambat untuk mengantre di tiap titik; 0 bila tidak ada yang terlambat */

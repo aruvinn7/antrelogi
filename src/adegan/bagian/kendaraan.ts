@@ -31,7 +31,7 @@ export function letakLalu(l: Lalu, waktu: number, keluar: Letak): void {
 }
 /** Kendaraan layanan berkeliling di apron selatan, di luar jalur pesawat dan kereta koper. */
 export const KELILING: Jalan = (() => {
-  const A = denah.benda('apron'), x0 = A.x0 + 1.45, x1 = A.x1 - 12, z0 = 34.5, z1 = 54, r = 5, p: [number, number][] = []
+  const A = denah.benda('apron'), x0 = A.x0 + 1.45, x1 = A.x0 + 16, z0 = 34.5, z1 = 54, r = 5, p: [number, number][] = []
   for (const [cx, cz, m] of [[x1 - r, z0 + r, -1], [x1 - r, z1 - r, 0], [x0 + r, z1 - r, 1], [x0 + r, z0 + r, 2]] as const) for (let i = 0; i <= 8; i++) { const a = ((m + i / 8) * Math.PI) / 2; p.push([cx + r * Math.cos(a), cz + r * Math.sin(a)]) }
   return buatGaris('keliling-apron', 'T', 3, 0, [...p, p[0]!])
 })()

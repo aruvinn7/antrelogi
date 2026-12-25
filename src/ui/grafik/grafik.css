@@ -87,15 +87,9 @@
   .g-pos .g-kunci:not(.garis), .editor .g-kunci:not(.garis) { width: 0.75rem; height: 0.75rem; }
   .g-pos figcaption { font-size: 0.8125rem; line-height: 1.3; color: var(--color-redup); }
   .g-pos .g-kanvas .g-rapat { font-size: 0.75rem; }
-  .g-langkah ol { display: grid; gap: 0.5rem; padding: 0.25rem 0; }
-  .g-langkah li { display: grid; grid-template-columns: 1fr auto; gap: 0.1875rem 0.5rem; font-size: 0.9375rem; line-height: 1.2; }
-  .g-langkah b { font-weight: 750; font-variant-numeric: tabular-nums; }
-  .g-langkah em { margin-left: 0.5rem; padding: 0.1875rem 0.5rem 0.0625rem; border-radius: 1rem; background: var(--color-kuning); font-size: 0.75rem; font-style: normal; font-weight: 650; }
-  .g-sanggup { grid-column: 1 / -1; display: block; height: 0.875rem; border-radius: 0.25rem; background: #dbe8ee; overflow: hidden; transition: width 0.45s cubic-bezier(0.2, 0.8, 0.2, 1); }
-  .g-sanggup > span { display: block; height: 100%; background: var(--color-muda); transition: width 0.45s cubic-bezier(0.2, 0.8, 0.2, 1); }
   .g-perjalanan > div { display: grid; gap: 0.1875rem; font-size: 0.875rem; line-height: 1.2; }
   .g-perjalanan p { display: flex; justify-content: space-between; font-weight: 600; }
   .g-ruas { display: flex; gap: 2px; height: 1.875rem; transition: width 0.45s cubic-bezier(0.2, 0.8, 0.2, 1); }
   .g-ruas > span { flex-basis: 0; min-width: 1.75rem; display: grid; place-items: center; padding-top: 0.125rem; font-weight: 750; font-variant-numeric: tabular-nums; border-radius: 0.25rem; transition: flex-grow 0.45s cubic-bezier(0.2, 0.8, 0.2, 1); }
-  @media (prefers-reduced-motion: reduce) { .g-sanggup, .g-sanggup > span, .g-ruas, .g-ruas > span { transition: none; } }
+  @media (prefers-reduced-motion: reduce) { .g-ruas, .g-ruas > span { transition: none; } }
 }

@@ -7,7 +7,7 @@ import { defineConfig, type Plugin } from 'vite'
 const RAKIT_DINI = (berkas: string) => `const n=(navigator.hardwareConcurrency??4)>2?2:1;globalThis.__rakitDini=Array.from({length:n},(_,i)=>{const pekerja=new Worker(${JSON.stringify(berkas)},{type:'module',name:i+'/'+n}),antre=[];pekerja.onmessage=e=>antre.push(e.data);pekerja.onerror=()=>antre.push(null);return{pekerja,antre}})`
 /** Berkas 3D mulai diunduh begitu HTML terbaca, berprioritas rendah supaya teks pertama tidak menunggu. Dijalankan tetap belakangan. */
 const muatAwal3d = (): Plugin => ({
-  name: 'giliran-muat-awal-3d',
+  name: 'antrelogi-muat-awal-3d',
   apply: 'build',
   transformIndexHtml: {
     order: 'post',
@@ -24,9 +24,23 @@ const muatAwal3d = (): Plugin => ({
   },
 })
 
+/** Aplikasi pesan butuh alamat lengkap untuk gambar pratinjau: SITUS=https://nama.contoh/ pnpm build */
+const alamatSitus = (): Plugin => ({
+  name: 'antrelogi-alamat-situs',
+  apply: 'build',
+  transformIndexHtml: {
+    order: 'post',
+    handler(html) {
+      if (!process.env.SITUS) return html
+      const situs = new URL(process.env.SITUS.replace(/\/*$/, '/')).href
+      return { html: html.replace(/(property="og:image" content=")[^"]*/, `$1${situs}pratinjau.jpg`), tags: [{ tag: 'link', attrs: { rel: 'canonical', href: situs }, injectTo: 'head' }, { tag: 'meta', attrs: { property: 'og:url', content: situs }, injectTo: 'head' }] }
+    },
+  },
+})
+
 export default defineConfig({
   base: './',
-  plugins: [react(), tailwindcss(), muatAwal3d()],
+  plugins: [react(), tailwindcss(), muatAwal3d(), alamatSitus()],
   define: { __MODEL__: JSON.stringify(readdirSync(new URL('./public/model/', import.meta.url)).filter((n) => n.endsWith('.glb')).map((n) => n.slice(0, -4))) },
   optimizeDeps: { entries: ['index.html'] },
   server: { port: 5290, strictPort: true },

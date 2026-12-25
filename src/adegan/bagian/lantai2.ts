@@ -3,7 +3,6 @@ import {
   Shape, ShapeGeometry, SRGBColorSpace, TorusGeometry, CylinderGeometry, Vector3, BufferGeometry, BufferAttribute, type Material,
 } from 'three'
 import { jam } from '../../konten/format'
-import { naskah } from '../../keadaan'
 import { BAWAAN } from '../../mesin/data'
 import { URUTAN_BUKA } from '../../mesin/tetapan'
 import type { Rekaman } from '../../mesin/tipe'
@@ -14,7 +13,8 @@ import type { Aset, Bingkai, PembuatBagian } from '../tipe'
 import { pinjamBahanLuar } from '../prosedural/bahan-luar'
 import { buatSemak } from '../prosedural/tumbuhan'
 import { lukisLantai } from './alur-lantai'
-import { Bentuk, BentukBisu, linear, Pudar, TEBAL_PELAT, W, type Hex } from './gedung'
+import { Bentuk, BentukBisu, linear, TEBAL_PELAT, W, type Hex } from './gedung'
+import { PudarInstans } from './keamanan'
 
 /** Loket yang buka pada t sebagai bit 0-7 (loket 1-8). `loketBuka` berisi jumlah tiap 30 menit; urutannya URUTAN_BUKA. */
 export function loketMenyala(r: Rekaman, t: number): number {
@@ -206,7 +206,7 @@ function isi(B = Bentuk) {
   for (const l of denah.loket) for (const x of [l.x0 + 0.15, l.x1 - 0.15]) cat.kotak(W.putih, x - 0.05, x + 0.05, 0, yb, dz - 0.06, dz + 0.06)
   cat.kotak(W.kuning, d.x0 - 0.05, d.x1 + 0.05, d.h - 1.05, d.h - 0.12, d.z0 - 0.04, d.z1 + 0.08, { r: 0.03, nyala: 1 })
   const polos = rambu.pesan(16, 16, (c, w, h) => { c.fillStyle = '#FFFFFF'; c.fillRect(0, 0, w, h) })
-  const tCheckin = rambu.teks(naskah.pos.checkin.nama, 384, 112), tTutup = rambu.teks('Tutup', 240, 88)
+  const tCheckin = rambu.teks(NAMA_CHECKIN, 384, 112), tTutup = rambu.teks('Tutup', 240, 88)
   const y = d.h - 0.585
   const lampu = denah.loket.map((l, i) => {
     const x = tengahX(l), angka = rambu.teks(String(i + 1), 112, 112, 0.8), titik: number[] = []
@@ -267,7 +267,7 @@ function isi(B = Bentuk) {
     const m = denah.benda(`meja-gate${i + 1}`), z = g[0]![1], tg = rambu.teks(`Gate ${i + 1}`, 320, 96)
     cat.kotak(W.tua, m.x0 + 0.08, m.x1 - 0.08, 0, 0.1, m.z0 + 0.06, m.z1 - 0.06).kotak(W.biru, m.x0, m.x1, 0.1, m.h - 0.06, m.z0, m.z1, { r: 0.05, kasar: 0.4 }).kotak(W.putih, m.x0 - 0.05, m.x1 + 0.05, m.h - 0.06, m.h, m.z0 - 0.05, m.z1 + 0.05, { r: 0.025 })
     cat.kotak(W.putih, m.x0 - 0.012, m.x1 + 0.012, 0.5, 0.58, m.z0 - 0.012, m.z1 + 0.012, { r: 0.005, nyala: 0.4 })
-    for (const q of [-0.45, 0.45]) cat.kotak(W.karet, m.x0 + 0.42, m.x0 + 0.47, m.h + 0.1, m.h + 0.42, tengahZ(m) + q - 0.27, tengahZ(m) + q + 0.27).kotak(W.baja, m.x0 + 0.4, m.x0 + 0.46, m.h, m.h + 0.14, tengahZ(m) + q - 0.04, tengahZ(m) + q + 0.04)
+    for (const q of [-0.45, 0.45]) cat.kotak(W.karet, m.x0 + 0.42, m.x0 + 0.47, m.h + 0.1, m.h + 0.42, tengahZ(m) + q - 0.27, tengahZ(m) + q + 0.27).kotak(W.tua, m.x0 + 0.47, m.x0 + 0.52, m.h, m.h + 0.3, tengahZ(m) + q - 0.035, tengahZ(m) + q + 0.035).kotak(W.tua, m.x0 + 0.38, m.x0 + 0.6, m.h, m.h + 0.025, tengahZ(m) + q - 0.14, tengahZ(m) + q + 0.14)
     const X = TAPAK.x
     cat.kotak(W.kuning, X + 0.08, X + 0.32, 2.93, 3.5, z - 1.2, z + 1.2, { r: 0.03, nyala: 1 })
     for (const a of [1, -1] as const) rambu.tegakX(tg, X + 0.2 + a * 0.125, 3.215, z, 1.6, 0.48, a, W.kuning)
@@ -276,10 +276,13 @@ function isi(B = Bentuk) {
   const h = denah.benda('meja-bantuan'), hz = tengahZ(h), tBantuan = rambu.teks('Bantuan', 256, 80)
   cat.kotak(W.tua, h.x0 + 0.08, h.x1 - 0.08, 0, 0.1, h.z0 + 0.06, h.z1 - 0.06).kotak(W.putih, h.x0, h.x1, 0.1, h.h - 0.06, h.z0, h.z1, { r: 0.05, kasar: 0.4 }).kotak(W.biru, h.x0 - 0.012, h.x0 + 0.04, 0.32, 0.82, h.z0 + 0.12, h.z1 - 0.12, { r: 0.01, kasar: 0.4 }).kotak(W.kayu, h.x0 - 0.05, h.x1 + 0.05, h.h - 0.06, h.h, h.z0 - 0.05, h.z1 + 0.05, { r: 0.02 })
   for (const z of [h.z0 + 0.1, h.z1 - 0.1]) cat.batang(W.putih, [h.x1 - 0.1, h.h, z], [h.x1 - 0.1, 2.3, z], 0.035, 8)
-  cat.kotak(W.kuning, h.x1 - 0.17, h.x1 - 0.03, 2.2, 2.75, h.z0, h.z1, { r: 0.03, nyala: 1 }).kotak(W.karet, h.x0 + 0.42, h.x0 + 0.47, h.h + 0.1, h.h + 0.42, hz - 0.27, hz + 0.27).kotak(W.baja, h.x0 + 0.42, h.x0 + 0.47, h.h, h.h + 0.12, hz - 0.04, hz + 0.04)
+  cat.kotak(W.kuning, h.x1 - 0.17, h.x1 - 0.03, 2.2, 2.75, h.z0, h.z1, { r: 0.03, nyala: 1 }).kotak(W.karet, h.x0 + 0.42, h.x0 + 0.47, h.h + 0.1, h.h + 0.42, hz - 0.27, hz + 0.27).kotak(W.tua, h.x0 + 0.47, h.x0 + 0.52, h.h, h.h + 0.3, hz - 0.035, hz + 0.035).kotak(W.tua, h.x0 + 0.38, h.x0 + 0.6, h.h, h.h + 0.025, hz - 0.14, hz + 0.14)
   rambu.tegakX(tBantuan, h.x1 - 0.175, 2.475, hz, 1.5, 0.46, -1, W.kuning); rambu.tegakX(tBantuan, h.x1 - 0.025, 2.475, hz, 1.5, 0.46, 1, W.kuning)
   return { cat, kaca, karet, rambu, lampu, semak, aturJaga(v: ArrayLike<number>) { jaga = v } }
 }
+
+/** Sama dengan naskah.pos.checkin.nama (dijaga uji). Tidak diimpor: keadaan.ts membawa React dan seluruh naskah ke dalam Worker geometri. */
+export const NAMA_CHECKIN = 'Check-in'
 
 const geometriIsi = rakit('lantai2.isi', () => { const { cat, kaca, karet } = isi(), alas = pelat(cat); return { alas, cat: cat.jadi(), kaca: kaca.jadi(false), karet: karet.jadi(false) } })
 
@@ -287,7 +290,7 @@ const NYALA = linear(W.kuning), PADAM = linear(W.abu), LAMPU = linear(W.biru)
 
 export const buatLantai2: PembuatBagian = (alat) => {
   const { bahan, aset, hamparan } = alat, luar = pinjamBahanLuar(alat)
-  const akar = new Group(), pudar = new Pudar(akar), geo = geometriIsi(), i = isi(BentukBisu), dinding = bahan.ambil('dinding')
+  const akar = new Group(), pudar = new PudarInstans(akar), geo = geometriIsi(), i = isi(BentukBisu), dinding = bahan.ambil('dinding')
   akar.name = 'lantai2'
   const pasang = (nama: string, g: BufferGeometry, m: Material, urut = 0) => { const o = new Mesh(g, m); o.name = nama; o.renderOrder = urut; return pudar.tambah(o) }
   // Lantai digambar terakhir, supaya piksel yang tertutup orang dan perabot tidak dihitung

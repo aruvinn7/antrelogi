@@ -86,6 +86,18 @@ interface Kawanan { n: number; akar: Float32Array; gerak: Float32Array; warna: F
 /** Isian per orang: aAkar, aGerak, aWarna, aCampur. */
 const UKURAN = [4, 4, 4, 3] as const
 
+/**
+ * Isi uLarut tingkat l saat berganti LOD: yang baru digambar pada derau < maju, yang lama (nilai negatif) pada derau >= 1 + nilai = maju,
+ * jadi tiap piksel selalu terisi tepat satu tingkat.
+ */
+export const larutLod = (l: number, kini: number, maju: number): number => (l === kini ? (maju >= 1 ? 1 : maju) : maju - 1)
+
+/**
+ * Membuang geometri yang atributnya dipakai bersama. dispose() ikut menghapus penyangga GPU semua atributnya, padahal tingkat LOD lain masih menunjuk
+ * ke sana dan sejak itu menggambar isi lama; jadi atributnya dilepas dulu.
+ */
+export function lepasGeometri(g: BufferGeometry): void { g.index = null; for (const n of Object.keys(g.attributes)) g.deleteAttribute(n); g.dispose() }
+
 /** Kuat langkah dari posisi.ts; yang bergerak tanpa mengisinya dianggap melangkah penuh. */
 const kuatLangkah = (o: PosisiOrang, k: number) => o.langkah[k]! || (o.cepat[k]! > 0.4 ? 1 : 0)
 const acak = (i: number, k: number) => { const x = Math.sin(i * 12.9898 + k * 78.233) * 43758.5453; return x - Math.floor(x) }
@@ -103,7 +115,7 @@ export const buatOrang: PembuatBagian = (alat) => {
   const pasangGeometri = (w: Kawanan, lod: number, g: BufferGeometry) => {
     w.asal[lod] = g
     for (const m of lod >= 2 ? [w.mesh[lod]!, w.bayangan[lod - 2]!] : [w.mesh[lod]!]) {
-      m.geometry.dispose()
+      lepasGeometri(m.geometry)
       const baru = new InstancedBufferGeometry()
       baru.index = g.index
       for (const a of ['position', 'normal', 'color', 'aData', 'aBahan', 'aTulang', 'aBobot']) { const x = g.getAttribute(a); if (x) baru.setAttribute(a, x) }
@@ -203,7 +215,7 @@ export const buatOrang: PembuatBagian = (alat) => {
     pertama = false
     if (majuLod >= 1) lodLama = -1
     else alat.hamparan.dispatchEvent(ACARA)
-    for (let l = 0; l < 4; l++) uLarut[l]!.value = l === lod ? (majuLod >= 1 ? 1 : majuLod) : -majuLod
+    for (let l = 0; l < 4; l++) uLarut[l]!.value = larutLod(l, lod, majuLod)
 
     for (let k = 0; k < kawanan.length; k++) kawanan[k]!.n = 0
     let nTanda = 0, nOrang = 0, menggenggam = false

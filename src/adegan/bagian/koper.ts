@@ -1,5 +1,6 @@
 import { BufferAttribute, BufferGeometry, Color, CylinderGeometry, DoubleSide, Group, InstancedMesh, Matrix4, Mesh, TorusGeometry, Vector3, type Material } from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { beriPengemudi } from '../prosedural/pengemudi'
 import type { Rekaman } from '../../mesin/tipe'
 import { buatBahanBayangan } from '../bayangan'
 import { denah, Y_LANTAI2, type Benda, type Jalan } from '../denah'
@@ -151,7 +152,7 @@ export const buatKoper: PembuatBagian = (alat) => {
   const mBawah = p1.tambah(instans('koper-bawah', geometriKoper(), bahan, 700)), mAtas = p2.tambah(instans('koper-atas', geometriKoper(), bahan, 80))
   const mKereta = p1.tambah(instans('kereta', geometriKereta(), bahan, 12)), mTraktor = p1.tambah(instans('traktor', geometriTraktor(), bahan, 6))
   const mSirip = p1.tambah(instans('sirip-ban', kotak(WARNA.tua, 0, -0.004, 0, 0.05, 0.012, 0.86, 0.003), bahan, 80))
-  const model = [new ModelLod(mBawah, alat, 'koper-bagasi', rebahkan), new ModelLod(mAtas, alat, 'koper-bagasi', rebahkan), new ModelLod(mKereta, alat, 'kereta'), new ModelLod(mTraktor, alat, 'traktor'), new ModelLod(mXray, alat, 'xray-koper')]
+  const model = [new ModelLod(mBawah, alat, 'koper-bagasi', rebahkan), new ModelLod(mAtas, alat, 'koper-bagasi', rebahkan), new ModelLod(mKereta, alat, 'kereta'), new ModelLod(mTraktor, alat, 'traktor', beriPengemudi), new ModelLod(mXray, alat, 'xray-koper')]
   const bayangan = [mKereta, mTraktor].map((m) => {
     const b = new InstancedMesh(m.geometry, gelap, m.instanceMatrix.count)
     b.instanceMatrix = m.instanceMatrix

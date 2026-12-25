@@ -6,17 +6,17 @@ import type { DataKoper, PerjalananKoper } from './hitung'
 
 const PILIHAN = [{ id: 'ban', label: 'Ban dua kali lebih cepat' }, { id: 'jadwal', label: 'Loket mengikuti keramaian' }] as const
 const TERTINGGAL = { awal: temuan.T4.nilai.koperTertinggalAwal.rata, ban: temuan.T4.nilai.koperTertinggalBan2xCepat.rata, jadwal: temuan.T4.nilai.koperTertinggalIkutGelombang.rata }
-const BAGIAN: { id: keyof PerjalananKoper; nama: string; warna: string; terang?: boolean }[] = [
+const BAGIAN: { id: keyof PerjalananKoper; nama: string; warna: string }[] = [
   { id: 'antre', nama: 'Menunggu bersama pemiliknya', warna: 'var(--color-kuning)' },
-  { id: 'loket', nama: 'Diserahkan di loket', warna: 'var(--color-laut)', terang: true },
+  { id: 'loket', nama: 'Diserahkan di loket', warna: 'var(--color-laut)' },
   { id: 'ban', nama: 'Bergerak di ban', warna: 'var(--color-muda)' },
-  { id: 'periksa', nama: 'Diperiksa dan dimuat', warna: 'var(--color-tua)', terang: true },
+  { id: 'periksa', nama: 'Diperiksa dan dimuat', warna: 'var(--color-tua)' },
 ]
 const isi = (p: PerjalananKoper) => BAGIAN.map((b) => p[b.id])
 const jumlah = (p: PerjalananKoper) => isi(p).reduce((a, b) => a + b, 0)
 
-export function Koper({ data }: { data: DataKoper }) {
-  const [id, setId] = useState<'ban' | 'jadwal'>('ban')
+export function Koper({ data, pilih }: { data: DataKoper; pilih?: string | undefined }) {
+  const [id, setId] = useState<'ban' | 'jadwal'>(pilih === 'jadwal' ? 'jadwal' : 'ban')
   const baru = gunakanLuncur(isi(data[id]))
   const total = jumlah(data.awal)
   const baris = [
@@ -57,8 +57,9 @@ export function Koper({ data }: { data: DataKoper }) {
                       const lb = Math.max(0, x(m) - a - 2)
                       return (
                         <g key={k}>
-                          <rect x={a} y={y + 14} width={lb} height={48} rx={4} fill={BAGIAN[k]!.warna} />
-                          {lb > 36 ? <text x={a + (lb < 50 ? 6 : 10)} y={y + 43} className="g-angka" style={BAGIAN[k]!.terang ? { fill: '#fff' } : undefined}>{angkaMenit(v)}</text> : null}
+                          <rect x={a} y={y + 14} width={lb} height={40} rx={4} fill={BAGIAN[k]!.warna} />
+                          {/* di bawah batangnya, supaya tidak ada teks gelap di atas biru */}
+                          {lb > 22 ? <text x={a + lb / 2} y={y + 72} textAnchor="middle" className="g-angka">{angkaMenit(v)}</text> : null}
                         </g>
                       )
                     })}

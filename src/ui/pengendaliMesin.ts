@@ -1,9 +1,10 @@
 import { useEffect } from 'react'
-import { gunakanKeadaan, kondisiAdegan, type Keadaan } from '../keadaan'
-import { kendaliAwal, samaKendali } from '../konten/simulator'
+import { catatSelesai, gunakanKeadaan, kondisiAdegan, type Keadaan } from '../keadaan'
+import { kendaliAwal, samaKendali, TANTANGAN } from '../konten/simulator'
 import { buatKlienMesin, PermintaanUsang } from '../mesin/klien'
 import { JUMLAH_VARIASI } from '../mesin/tetapan'
 import { KENDALI_AWAL, type Hasil, type Kendali, type KlienMesin } from '../mesin/tipe'
+import { nilai } from './simulator/tantangan'
 
 const VARIASI_PENUH = JUMLAH_VARIASI
 const VARIASI_HEMAT = 16
@@ -91,6 +92,8 @@ export function sambungkanMesin(buat: () => KlienMesin = () => buatKlienMesin())
       const hasil = kendaliAwal(k) ? hasilAwal : await penghitung.hasil(k, ini.variasi)
       if (berhenti || diminta !== ini) return
       atur({ hasilAwal, hasil, hasilUntuk: k, statusHasil: 'siap' })
+      const t = TANTANGAN.find((x) => x.id === baca().tantangan)
+      if (t && nilai(t, k, hasil, false) === null) catatSelesai(t.id)
     } catch (g) {
       if (abaikan(g) || diminta !== ini) return
       diminta = null

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { BATAS_MUAT, PengawasMutu, pilihTangga, TANGGA, TANGGA_UJI } from '../../src/adegan/mutu'
+import { BATAS_MUAT, PengawasMutu, pilihTangga, puncakTangga, rasioHp, TANGGA, TANGGA_UJI } from '../../src/adegan/mutu'
 
 /** Memutar `detik` dengan jarak frame yang bergantung pada tangga; mengembalikan banyak pergantian. */
 const main = (p: PengawasMutu, selang: number | ((tangga: number) => number), detik: number) => {
@@ -19,6 +19,22 @@ describe('mutu', () => {
   })
   it('Radeon tetap di rasio 1 dengan model rinci, juga bila diukur saat mesin sibuk', () => {
     for (const ms of [BATAS_MUAT, 13, 17, 24]) { const t = TANGGA[pilihTangga(ms, 2)]!; expect(t).toMatchObject({ rasio: 1, mutu: 'tinggi', turunLod: 0 }) }
+  })
+  it('kanvas HP mulai tajam walau kalibrasinya lambat, dan boleh naik sampai rasio 2', () => {
+    const luas = 390 * 254, maks = rasioHp(luas)
+    expect(maks).toBe(2)
+    for (const ms of [6, 9, 12, 20, 32]) expect(TANGGA[pilihTangga(ms, maks, luas, 3)]!.rasio).toBeGreaterThanOrEqual(1.5)
+    expect(TANGGA[pilihTangga(80, maks, luas, 3)]!.jedaMs).toBeGreaterThan(0)
+    expect(TANGGA[puncakTangga(3, maks, luas)]!.rasio).toBe(2)
+    const p = new PengawasMutu(1, puncakTangga(3, maks, luas))
+    main(p, 16.7, 8); expect(TANGGA[p.tangga]!.rasio).toBe(2)
+    // HP mendatar: kanvasnya lebih luas, jadi batasnya lebih rendah
+    expect(rasioHp(844 * 390)).toBe(1.5)
+  })
+  it('layar laptop biasa berpuncak di rasio 1; layar rapat boleh mencoba naik', () => {
+    for (const luas of [1920 * 1080, 1366 * 700]) { expect(puncakTangga(1, 2, luas)).toBe(TANGGA_UJI); expect(puncakTangga(1.25, 2, luas)).toBe(TANGGA_UJI) }
+    expect(TANGGA[pilihTangga(12, 2, 1920 * 1080, 1)]!.rasio).toBe(1); expect(TANGGA[pilihTangga(12, 2, 683 * 384, 1)]!.rasio).toBe(1)
+    expect(puncakTangga(2, 2, 1440 * 900)).toBe(0); expect(puncakTangga(1.5, 2, 1280 * 800)).toBe(1)
   })
   it('model rinci dan relief dilepas paling akhir', () => {
     const rendah = TANGGA.findIndex((t) => t.mutu === 'rendah' || t.turunLod)

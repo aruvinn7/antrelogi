@@ -11,6 +11,7 @@ import { Lembar } from './ui/Lembar'
 import { Metodologi } from './ui/Metodologi'
 import { PanelSimulator } from './ui/PanelSimulator'
 import { gunakanMesin } from './ui/pengendaliMesin'
+import { PenangkapGalat } from './ui/PenangkapGalat'
 import { gunakanPemutar } from './ui/pemutar'
 import { gunakanPintasan } from './ui/pintasan'
 import { PemilihLantai } from './ui/Teks'
@@ -18,7 +19,24 @@ import { WadahAdegan } from './ui/WadahAdegan'
 
 const angkaTerbaca = temuanSah(temuan)
 
-export function App() {
+/** Apa pun yang gagal di dalamnya, halaman tidak pernah kosong. */
+export const App = () => (
+  <PenangkapGalat
+    ganti={() => (
+      <main className="halaman-gagal" role="alert">
+        <h1 className="judul">Halamannya bermasalah</h1>
+        <p>Rancanganmu tersimpan. Muat ulang untuk melanjutkan.</p>
+        <button type="button" className="tombol utama" onClick={() => location.reload()}>
+          Muat ulang
+        </button>
+      </main>
+    )}
+  >
+    <Situs />
+  </PenangkapGalat>
+)
+
+function Situs() {
   const halaman = gunakanKeadaan((s) => s.halaman)
   const pos = gunakanKeadaan((s) => s.pos)
   gunakanMesin()

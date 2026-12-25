@@ -106,6 +106,12 @@ export const BAWAAN: Parameter = {
 /** Jalan dari ujung antrean tunggal ke tiap loket, menurut urutan buka (4, 5, 3, 6, 2, 7, 1, 8). Dihitung dari denah.json; tests/mesin/jarak-denah.test.ts gagal bila denahnya berubah. */
 export const JARAK_ANTREAN_TUNGGAL: readonly number[] = [7.2, 5.2, 9.1, 6.4, 11, 8.3, 12.9, 10.2]
 
+/** Orang per jam yang lewat satu jalur keamanan yang antreannya tidak pernah habis: [X-ray 1 atau 2][tempat baki 1 sampai 4]. Diukur scripts/aliran-jenuh.mjs; tests/mesin/aliran.test.ts mencocokkannya. */
+export const ALIRAN_JENUH: readonly (readonly number[])[] = [
+  [66, 131, 165, 169],
+  [66, 132, 176, 184],
+]
+
 /** Sifat seorang penumpang, diundi sekali di awal sehingga dua rancangan selalu dibandingkan dengan orang yang sama. */
 export interface Penumpang {
   /** urutan tiba */

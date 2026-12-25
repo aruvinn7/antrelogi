@@ -1,4 +1,5 @@
 /** Hitungan ringan untuk antarmuka. Tidak memuat kode simulasi, jadi aman diimpor di utas utama. */
+import { ALIRAN_JENUH } from './data'
 import { jamPetugas, loketPerBlok } from './jadwal'
 import { DETIK_PER_ORANG } from './tetapan'
 import type { Kendali } from './tipe'
@@ -8,6 +9,9 @@ export const loketTiapBlok = (k: Kendali): number[] => loketPerBlok(k)
 
 /** Jumlah jam petugas loket sepagi; sama dengan Hasil.jamPetugas. */
 export const jamPetugasKendali = (k: Kendali): number => jamPetugas(loketPerBlok(k))
+
+/** Orang per jam yang benar-benar bisa lewat bila antreannya tidak pernah habis, semua jalur. */
+export const aliranKeamanan = (p: { jalur: number; baki: number; xray?: number }): number => p.jalur * ALIRAN_JENUH[(p.xray ?? 1) - 1]![p.baki - 1]!
 
 /**
  * Loket yang dibutuhkan supaya semua yang datang langsung dilayani (tidak ada antrean yang menumpuk), dibulatkan ke atas.

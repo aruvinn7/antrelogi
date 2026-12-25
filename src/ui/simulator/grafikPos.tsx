@@ -1,7 +1,7 @@
 /** Satu grafik kecil tiap pos simulator. Semuanya dari Hasil yang sedang berlaku. */
 import type { CSSProperties } from 'react'
 import { angkaMenit, jam, orang } from '../../konten/format'
-import { datangPerJam, jamBlok, LANGKAH_AMAN, langkahTersempit, puncak } from '../../konten/papan'
+import { datangPerJam, jamBlok, puncak } from '../../konten/papan'
 import type { Hasil } from '../../mesin/tipe'
 import { garisJalan, gunakanLuncur, Kanvas, kolom, Kunci } from '../grafik/alat'
 import '../grafik/grafik.css'
@@ -12,9 +12,15 @@ const SumbuJam = ({ x, y }: { x: (blok: number) => number; y: number }) => JAM_S
 ))
 
 /** Orang berkoper yang datang, lawan kesanggupan loket. */
-export function GrafikDatang({ h }: { h: Hasil }) {
-  const datang = datangPerJam(h).berkoper
-  const { sanggup } = h.pos.checkin
+export const GrafikDatang = ({ h }: { h: Hasil }) => (
+  <GrafikArus datang={datangPerJam(h).berkoper} sanggup={h.pos.checkin.sanggup} kunci={['Datang, berkoper', 'Tidak tertampung', 'Sanggup dilayani']} siapa="Orang berkoper yang datang" />
+)
+/** Orang yang tiba di keamanan, lawan yang sungguh bisa lewat di semua jalur. */
+export const GrafikAman = ({ h }: { h: Hasil }) => (
+  <GrafikArus datang={h.pos.keamanan.tiba.map((n) => n * 2)} sanggup={Array<number>(12).fill(h.pos.keamanan.aliran)} kunci={['Tiba di keamanan', 'Kelebihannya', 'Bisa lewat']} siapa="Orang yang tiba di keamanan" />
+)
+
+function GrafikArus({ datang, sanggup, kunci, siapa }: { datang: number[]; sanggup: number[]; kunci: [string, string, string]; siapa: string }) {
   const nilai = gunakanLuncur([...datang, ...sanggup])
   const d = nilai.slice(0, 12), s = nilai.slice(12)
   const p = puncak(datang)
@@ -22,11 +28,11 @@ export function GrafikDatang({ h }: { h: Hasil }) {
   return (
     <figure className="g-pos">
       <ul className="g-legenda">
-        <Kunci warna="var(--color-muda)">Datang, berkoper</Kunci>
-        <Kunci warna="var(--color-koral)">Tidak tertampung</Kunci>
-        <Kunci warna="var(--color-tinta)" garis>Sanggup dilayani</Kunci>
+        <Kunci warna="var(--color-muda)">{kunci[0]}</Kunci>
+        <Kunci warna="var(--color-koral)">{kunci[1]}</Kunci>
+        <Kunci warna="var(--color-tinta)" garis>{kunci[2]}</Kunci>
       </ul>
-      <Kanvas tinggi={() => 132} label={`Orang berkoper yang datang per jam, dibanding kesanggupan loket. Paling ramai pukul ${jamBlok(p)}: datang ${orang(datang[p]!)}, sanggup ${orang(sanggup[p]!)}.`}
+      <Kanvas tinggi={() => 132} label={`${siapa} per jam. Paling ramai pukul ${jamBlok(p)}: ${orang(datang[p]!)}, yang sanggup dilayani ${orang(sanggup[p]!)}.`}
         cari={(px, _, l) => {
           const b = Math.min(11, Math.max(0, Math.floor((px / l) * 12)))
           return { x: px, y: 40, isi: <><strong>Pukul {jamBlok(b)}</strong><span>datang {orang(datang[b]!)} per jam</span><span>sanggup {orang(sanggup[b]!)}</span></> }
@@ -99,31 +105,6 @@ export function GrafikAntre({ awal, kini, berubah }: { awal: Hasil; kini: Hasil;
 }
 
 const persen = (n: number) => ({ width: `${Math.max(0, Math.min(100, n))}%` }) as CSSProperties
-/** Kesanggupan tiap langkah; bagian yang terisi adalah yang benar-benar lewat. */
-export function GrafikAman({ h }: { h: Hasil }) {
-  const { sanggup, lewat } = h.pos.keamanan
-  const s = langkahTersempit(h)
-  const paling = Math.max(...LANGKAH_AMAN.map((l) => sanggup[l.id]))
-  return (
-    <figure className="g-pos g-langkah">
-      <ul className="g-legenda">
-        <Kunci warna="var(--color-muda)">Terpakai saat ramai</Kunci>
-        <Kunci warna="#dbe8ee">Menganggur</Kunci>
-      </ul>
-      <ol>
-        {LANGKAH_AMAN.map((l) => (
-          <li key={l.id} data-sempit={l.id === s.id ? '' : undefined}>
-            <span>{l.nama}{l.id === s.id ? <em>Paling lambat</em> : null}</span>
-            <b>{orang(sanggup[l.id])}</b>
-            <span className="g-sanggup" style={persen((100 * sanggup[l.id]) / paling)} aria-hidden="true"><span style={persen((100 * lewat) / sanggup[l.id])} /></span>
-          </li>
-        ))}
-      </ol>
-      <figcaption>Orang per jam yang sanggup dilayani, semua jalur</figcaption>
-    </figure>
-  )
-}
-
 /** Perjalanan satu koper: menunggu lawan dikerjakan. */
 export function GrafikKoper({ awal, kini, berubah }: { awal: Hasil; kini: Hasil; berubah: boolean }) {
   const baris = [...(berubah ? [{ nama: 'Kondisi awal', k: awal.pos.koper }] : []), { nama: berubah ? 'Rancanganmu' : 'Kondisi awal', k: kini.pos.koper }]
@@ -133,7 +114,7 @@ export function GrafikKoper({ awal, kini, berubah }: { awal: Hasil; kini: Hasil;
     <figure className="g-pos g-perjalanan">
       <ul className="g-legenda">
         <Kunci warna="var(--color-kuning)">Menunggu di antrean check-in</Kunci>
-        <Kunci warna="var(--color-laut)">Dikerjakan sampai kereta</Kunci>
+        <Kunci warna="var(--color-laut)">Di loket, lalu di ban</Kunci>
       </ul>
       {baris.map((b) => (
         <div key={b.nama}>

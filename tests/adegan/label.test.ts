@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { JARAK_TITIK, loketBuka, persenSibuk, renggangBulat, renggangKotak, teksAntre, teksSibuk, teksTadinya, teksTerlambat, teksTertinggal, tempatPos, terlihat, type Tanda } from '../../src/adegan/bagian/label'
+import { geserKeTepi, JARAK_TITIK, loketBuka, persenSibuk, renggangBulat, renggangKotak, teksAntre, teksSibuk, teksTadinya, teksTerlambat, teksTertinggal, tempatPos, terlihat, type Tanda } from '../../src/adegan/bagian/label'
 import { jumlahTerlambat, susunTunggu, tungguTerlama } from '../../src/ui/antrean'
 import { TAPAK } from '../../src/adegan/denah'
 import { buatRekaman } from '../../src/mesin/rekaman'
@@ -54,6 +54,20 @@ describe('label', () => {
     expect(p.datang.x).toBeLessThan(p.checkin.x); expect(p.checkin.x).toBeLessThan(p.keamanan.x); expect(p.keamanan.x).toBeLessThan(p.gate.x)
     expect(Object.entries(p).filter(([, q]) => q.lantai === 1).map(([n]) => n)).toEqual(['koper'])
   })
+  it('titik koper tidak pernah tampak menempel di lantai 2: dari belakang ia pindah ke tepi gedung, dari depan tetap di tempatnya', () => {
+    const p = tempatPos().koper, q = { x: 0, z: 0 }, el = Math.PI / 6
+    let lalu: { x: number; z: number } | null = null
+    for (let az = 0; az <= 360; az += 0.5) {
+      const a = (az * Math.PI) / 180, ax = Math.cos(a) * Math.cos(el), ay = Math.sin(el), kz = Math.sin(a) * Math.cos(el), d = geserKeTepi(p, ax, ay, kz, 7, q), k = (7 - p.y) / ay
+      // garis pandang ke tempat barunya tidak lagi menembus lantai 2
+      expect(Math.abs(q.x + ax * k) >= TAPAK.x - 1e-6 || Math.abs(q.z + kz * k) >= TAPAK.z - 1e-6, `azimut ${az}`).toBe(true)
+      expect(Math.abs(q.x) <= TAPAK.x && Math.abs(q.z) <= TAPAK.z).toBe(true)
+      if (az === 62) expect(d).toBe(0)
+      if (az === 200 || az === 290) expect(d).toBeGreaterThan(5)
+      if (lalu) expect(Math.hypot(q.x - lalu.x, q.z - lalu.z), `loncat di ${az}`).toBeLessThan(3.5)
+      lalu = { ...q }
+    }
+  })
   it('kata pendek yang dimengerti orang awam', () => {
     expect(teksAntre(38.2)).toBe('Terlama 38 menit')
     expect(teksAntre(0)).toBe('Tidak ada antrean')
@@ -62,9 +76,9 @@ describe('label', () => {
     expect([teksTadinya(28), teksTadinya(0), teksTadinya(null)]).toEqual(['tadinya 28', 'tadinya 0', ''])
     expect(teksSibuk('baki', 100)).toBe('Baki 100% sibuk')
   })
-  it('tunggu terlama hanya menghitung yang masih mengantre pada saat itu', () => {
+  it('tunggu terlama adalah lama menunggu sampai saat itu, dan hanya menghitung yang masih mengantre pada saat itu', () => {
     const q = { masuk: Float64Array.of(0, 60, 120), lama: Float64Array.of(600, 1200, 300) }
-    expect([-1, 30, 90, 700, 1259, 1260].map((t) => tungguTerlama(q, t))).toEqual([0, 10, 20, 20, 20, 0])
+    expect([-1, 30, 90, 700, 1259, 1260].map((t) => tungguTerlama(q, t))).toEqual([0, 0.5, 1.5, 640 / 60, 1199 / 60, 0])
   })
   it('angka berasal dari rekaman, nol saat sepi, dan jumlah terlambat berakhir sama dengan rekaman', () => {
     const r = buatRekaman(KENDALI_AWAL, 16), q = susunTunggu(r, 'antre-checkin', 'checkin'), maks = Math.max(...q.lama) / 60

@@ -248,6 +248,8 @@ export const PENUNGGU: readonly (readonly [number, number, number, number])[] = 
 export const HALANG: readonly Kotak[] = [
   ...KOLOM_AULA.map(([x, z]) => di(x, z, 0.22)), ...KAKI_TIBA.filter(([x]) => x < -11).map(([x, z]) => di(x, z, 0.5, 0.12)), MEJA_LAYANAN, ...PENUNGGU.filter((p) => p[3] !== KLIP.duduk).map(([x, z]) => di(x, z, 0.24)), ...MESIN_MINUM, PAPAN_DATANG,
   ...BANGKU.map(([x, z, a]) => (a ? di(x, z, 0.85, 0.32) : di(x, z, 0.32, 0.85))), ...TROLI.map(([x, z, n]) => ({ x0: x - 0.55, x1: x + 0.55 + (n - 1) * 0.28, z0: z - 0.32, z1: z + 0.32 })), ...TANAMAN.map(([x, z]) => di(x, z, 0.45)),
+  // pelataran depan: peneduh bus, dua rambu, bak bunga
+  { x0: -35.4, x1: -31.9, z0: 16.9, z1: 18.2 }, di(-31.2, 18.9, 0.05), di(-21.4, 18.9, 0.05), { x0: -19.4, x1: -15.2, z0: 17.65, z1: 18.7 },
   // ban turun yang terlalu rendah untuk dilewati di bawahnya
   ...turunB.map((b) => ({ x0: b.x0, x1: b.x1, z0: Z_LERENG[0] + 1.6, z1: 5.2 })),
 ]
@@ -277,8 +279,19 @@ function jejakKaki(p: number, v: number, s: number, dariDiam: boolean, keDiam: b
 const LAMA_DIAM: Record<number, number> = { [KLIP.berdiri]: 5, [KLIP.duduk]: 7, [KLIP.ponsel]: 6, [KLIP.pindahTumpu]: 9, [KLIP.toleh]: 8, [KLIP.dudukPonsel]: 6 }
 const faseDiam = (klip: number, awal: number, t: number) => pecahan(awal + t / (LAMA_DIAM[klip] ?? 5))
 const G_DIRI = 1.12 // dari garis tengah alur ke orang yang menunggu
-/** Tujuan di pelataran depan: sisi taksi dan jalan ke parkir. */
-const TUJUAN: readonly (readonly P[])[] = [[[-26.2, 18.5], [-31.2, 18.5], [-20.2, 17.6], [-29, 18.5]], [[-12.5, 17.6], [-22.4, 18.5], [-14, 18], [-9.5, 17.4]]]
+/** Dua pintu bus yang menunggu di halte (sisi -z): x tengah pintu, dan z di dalam badan bus. Letak bus: TUNGGU_HALTE di bagian/jalan.ts. */
+export const PINTU_BUS = { x: [-30.9, -27], zKulit: 19.93, z: 21 } as const
+/** Ujung jalan ke barat, di kolong jalan layang: tertutup pelat jalannya. */
+export const KOLONG = { x: -46, z: 15.5 } as const
+/** Jauhnya larut sebelum ujung jalan pulang: baru mulai di dalam bus, atau di tengah kolong. */
+export const LARUT_PULANG = 0.9
+/** Dari pintu keluar ke tujuannya: pintu tengah bus, pintu depan bus, atau lewat kolong jalan layang. g = lajur kecil. */
+function keTujuan(v: number, g: number): P[] {
+  const tuju = v % 4
+  if (tuju === 2) return [[-27, KOLONG.z + g], [KOLONG.x, KOLONG.z + g]]
+  const x = tuju === 0 ? PINTU_BUS.x[0] + 0.15 : PINTU_BUS.x[1] + g * 0.5
+  return [[x + 0.9, 16.4 + g], [x, 18], [x, PINTU_BUS.z]]
+}
 export interface Rencana {
   x: number; z: number; arah: number
   /** semua waktu dihitung dari awal pembongkaran keretanya */
@@ -308,7 +321,7 @@ export function letakOrangTiba(r: Rencana, k: number, s: number, o: OrangTiba): 
   if (s < r.sampai) {
     jejakKaki(r.datang.panjang, r.lajuD, s - r.muncul, false, r.sampai < Infinity)
     diJalan(r.datang, kaki.d, o)
-    o.larut = jepit(kaki.d / 1.2, 0.02); o.klip = KLIP.jalan; o.cepat = kaki.v; o.langkah = kuatLangkah(kaki.v); o.fase = pecahan(acak(k, 9) + kaki.fase)
+    o.larut = jepit(kaki.d / 0.8, 0.02); o.klip = KLIP.jalan; o.cepat = kaki.v; o.langkah = kuatLangkah(kaki.v); o.fase = pecahan(acak(k, 9) + kaki.fase)
     return true
   }
   if (s < r.pergi) {
@@ -327,7 +340,7 @@ export function letakOrangTiba(r: Rencana, k: number, s: number, o: OrangTiba): 
   }
   jejakKaki(r.pulang.panjang, r.lajuP, s - r.pergi, true, false)
   diJalan(r.pulang, kaki.d, o)
-  o.larut = jepit((r.pulang.panjang - kaki.d) / 1.6); o.klip = KLIP.jalanKoper; o.cepat = kaki.v; o.langkah = kuatLangkah(kaki.v); o.fase = pecahan(acak(k, 9) + kaki.fase)
+  o.larut = jepit((r.pulang.panjang - kaki.d) / LARUT_PULANG); o.klip = KLIP.jalanKoper; o.cepat = kaki.v; o.langkah = kuatLangkah(kaki.v); o.fase = pecahan(acak(k, 9) + kaki.fase)
   return true
 }
 
@@ -346,8 +359,10 @@ function tempatBerdiri(): Diri[] {
   }
   return h
 }
+/** Mulai di tebal dinding, di balik panel pintu kedatangan; daun kacanya terbuka 1,4 m di tengah. */
+const Z_KEDATANGAN = -14.25
 function jalanDatang(p: Diri, v: number): P[] {
-  const xd = X_DATANG + [-0.9, 0.9, 0, -0.45, 0.45][v % 5]!, awal: P[] = [[xd, -13.5], [xd, -10.9]]
+  const xd = X_DATANG + [-0.45, 0.45, 0, -0.25, 0.25][v % 5]!, awal: P[] = [[xd, Z_KEDATANGAN], [xd, -10.9]]
   if (p.sisi === 'u') return [...awal, [p.x + 0.4 * ((v % 3) - 1), -3.6], [p.x, 2.7], [p.x, p.z]]
   if (p.sisi === 'b') return [...awal, [-31, -3.4], [Math.min(p.x, -33.4), p.z - 2.2], [p.x, p.z]]
   if (p.sisi === 't') return [...awal, [-15, -5], [Math.max(p.x, -12.9), p.z - 2.2], [p.x, p.z]]
@@ -356,7 +371,7 @@ function jalanDatang(p: Diri, v: number): P[] {
 function jalanPulang(p: Diri, v: number): P[] {
   const xt = tengahX(turunB[p.c]!), timur = p.c === 1 && p.x > xt && p.sisi !== 's'
   const pintu = timur || (p.c === 1 && (p.sisi === 's' ? p.x > -19 || v % 2 === 0 : false)) ? 1 : 0, xp = PINTU_DEPAN[pintu]! + [0, -0.55, 0.55][v % 3]!
-  const t = TUJUAN[pintu]![v % 4]!, akhir: P[] = [[xp, 12.6], [xp, 15.6], [t[0] + (v % 7) * 0.12, t[1] - (v % 5) * 0.12]]
+  const akhir: P[] = [[xp, 12.6], [xp, 15], ...keTujuan(v, ((v % 7) - 3) * 0.12)]
   if (p.sisi === 's') return [[p.x, p.z], [p.x + 0.3 * Math.sign(xp - p.x), 10.8], ...akhir]
   if (p.sisi === 'b') return [[p.x, p.z], [-34.3, Math.max(p.z, 7)], [-33, 10.9], [-29, 11.6], ...akhir]
   if (timur) return [[p.x, p.z], [Math.min(-12.7, p.x + 1.2), Math.max(3.2, p.z - 0.5)], [-12.6, 8], ...akhir]
@@ -379,13 +394,13 @@ function susunRencana(k: number, i: number, v: number, p: Diri, jalan: (kunci: s
 const jalanOrang = (kunci: string, f: () => P[]) => buatJalan(kunci, 'L1', 1, 0, bulatkan(f(), 0.9))
 
 /** Jarak pusat dua orang paling dekat. */
-export const JARAK_ORANG = 0.56
+export const JARAK_ORANG = 0.6
 /** Yang tiba tanpa koper bagasi: berjalan dari pintu kedatangan langsung ke pintu keluar. */
 export const LANGSUNG = 14
 function susunLangsung(e: number, v: number, jalan: (kunci: string, f: () => P[]) => Jalan | null): Rencana | null {
-  const rute = v % 3, xd = X_DATANG + [-0.9, 0.9, 0, -0.45, 0.45][v % 5]!, pintu = rute === 1 ? 1 : rute === 2 ? 0 : (v >> 2) % 2, xp = PINTU_DEPAN[pintu]! + [0, -0.55, 0.55][v % 4 % 3]!, t = TUJUAN[pintu]![v % 4]!, g = (v % 6) * 0.14
+  const rute = v % 3, xd = X_DATANG + [-0.45, 0.45, 0, -0.25, 0.25][v % 5]!, pintu = rute === 1 ? 1 : rute === 2 ? 0 : (v >> 2) % 2, xp = PINTU_DEPAN[pintu]! + [0, -0.55, 0.55][v % 4 % 3]!, g = (v % 6) * 0.14
   const tengah: P[] = rute === 1 ? [[-15.3, -7], [-12.6, -1.5], [-12.4 - g, 8]] : rute === 2 ? [[-29, -3], [-34.2 + g, 3.4], [-34.2 + g, 8], [-33, 10.9], [-29, 11.5]] : [[-24.6 + g, -3], [-23.6 + g, 4], [-23.6 + g, 9.8]]
-  const j = jalan(`l${v}`, () => [[xd, -13.5], [xd, -10.9], ...tengah, [xp, 12.6], [xp, 15.6], [t[0], t[1]]])
+  const j = jalan(`l${v}`, () => [[xd, Z_KEDATANGAN], [xd, -10.9], ...tengah, [xp, 12.6], [xp, 15], ...keTujuan(v >> 1, ((v % 7) - 3) * 0.12)])
   if (!j) return null
   const muncul = (e * PUTARAN) / LANGSUNG + (v % 23) * 0.8 - 40, laju = lajuTiba(N + e, false)
   return { x: 0, z: 0, arah: 0, muncul, sampai: Infinity, ambil: Infinity, pergi: Infinity, hilang: muncul + j.panjang / laju, dAmbil: 0, datang: j, pulang: j, lajuD: laju, lajuP: laju }
@@ -393,7 +408,7 @@ function susunLangsung(e: number, v: number, jalan: (kunci: string, f: () => P[]
 
 /** Mencari tempat dan ragam tiap orang supaya tidak ada yang bersinggungan. Berat (150 ms), jadi hasilnya disalin ke TEMPAT; dijaga ujinya. */
 export function cariRencana(): number[] {
-  const tempat = tempatBerdiri(), hasil: number[] = [], DT = 0.25, petak = Math.round(PUTARAN / DT)
+  const tempat = tempatBerdiri(), hasil: number[] = [], DT = 0.2 /* habis dibagi PUTARAN */, petak = Math.round(PUTARAN / DT)
   const isi: number[][] = Array.from({ length: petak }, () => []), o: OrangTiba = { x: 0, z: 0, arah: 0, klip: 0, fase: 0, cepat: 0, langkah: 0, larut: 1, bawa: false }
   const jalanSimpan = new Map<string, Jalan | null>()
   const jalan = (kunci: string, f: () => P[]) => { let j = jalanSimpan.get(kunci); if (j === undefined) { j = jalanOrang(kunci, f); if (!bersih(j)) j = null; jalanSimpan.set(kunci, j) } return j }
@@ -419,7 +434,7 @@ export function cariRencana(): number[] {
   return hasil
 }
 /** Hasil cariRencana(): nomor tempat dan ragam tiap orang. Perbarui bila tata letak aula berubah. */
-export const TEMPAT: readonly number[] = [10, 0, 17, 0, 1, 0, 17, 0, 9, 0, 15, 1, 8, 0, 14, 1, 7, 0, 13, 1, 10, 0, 15, 0, 0, 0, 16, 1, 6, 0, 14, 2, 9, 0, 16, 0, 0, 0, 17, 1, 0, 0, 17, 0, 8, 0, 13, 3, 6, 0, 16, 1, 1, 0, 11, 2, 2, 1, 15, 7, 5, 1, 21, 8, 0, 2, 2, 5, 5, 6, 9, 8, 14, 12, 11, 14, 17, 15]
+export const TEMPAT: readonly number[] = [3, 0, 17, 0, 6, 0, 17, 0, 9, 0, 16, 1, 1, 0, 15, 0, 7, 0, 14, 1, 10, 0, 15, 0, 0, 0, 16, 1, 6, 0, 14, 2, 4, 0, 16, 0, 7, 0, 13, 1, 2, 0, 17, 0, 1, 0, 15, 0, 6, 0, 11, 11, 8, 0, 21, 5, 2, 1, 11, 11, 5, 1, 17, 4, 0, 2, 6, 14, 8, 8, 6, 23, 18, 14, 15, 12, 24, 26]
 let simpanan: Rencana[] | null = null
 /** Rencana tiap pemilik koper: tempat berdiri, saat datang, dan jalan pulang. */
 export function rencana(): readonly Rencana[] {
@@ -448,7 +463,7 @@ export function isiOrangTiba(t: number, keluar: PosisiOrang, mulai: number): num
   for (let e = 0; e < LANGSUNG; e++) {
     const r = E[e]!, m = Math.floor((t - r.muncul) / PUTARAN), s = t - m * PUTARAN
     if (!letakOrangTiba(r, N + e, s, lo)) continue
-    lo.larut = Math.min(lo.larut, jepit(((r.hilang - s) * r.lajuD) / 1.6))
+    lo.larut = Math.min(lo.larut, jepit(((r.hilang - s) * r.lajuD) / LARUT_PULANG))
     n = tulis(keluar, n, ORANG_TIBA + 128 + mod(m, 2) * LANGSUNG + e, lo.x, lo.z, lo.arah, lo.klip, lo.fase, lo.cepat, lo.larut, 0, lo.langkah)
   }
   for (let i = 0; i < PENUNGGU.length; i++) {

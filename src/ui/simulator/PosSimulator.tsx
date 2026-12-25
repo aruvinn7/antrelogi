@@ -1,13 +1,13 @@
-/** Satu pos simulator: angka, grafik, tuas, lalu sebabnya. Susunannya sama di semua pos. */
+/** Satu pos simulator: angka, sebabnya, tuas, lalu grafiknya, supaya tiga yang pertama terlihat tanpa menggulir. Susunannya sama di semua pos. */
 import type { ReactNode } from 'react'
 import { gunakanKeadaan, naskah, ubahKendali } from '../../keadaan'
 import { POS_ID, URUTAN, type PosTur } from '../../konten/naskah'
-import { KENAPA, STATUS, UKURAN } from '../../konten/papan'
+import { catatanBiaya, KENAPA, STATUS, UKURAN } from '../../konten/papan'
 import { BATAS, daftarUbahan, loketTiapJam, NAMA_ANTREAN, NAMA_JADWAL, teksDatang, teksSimulator } from '../../konten/simulator'
-import { KENDALI_AWAL, type Kendali } from '../../mesin/tipe'
+import type { Kendali } from '../../mesin/tipe'
 import { gunakanFokusJudul, Lembar } from '../Lembar'
 import { alamatPos } from '../tautan'
-import { Kemajuan, Panah, Segmen } from '../Teks'
+import { Kemajuan, Panah, Segmen, Teks } from '../Teks'
 import { AwalKini, Gagal, Geser, gunakanBanding, gunakanTunda, Hitungan, TandaStatus, type Banding } from './bagian'
 import { EditorLoket } from './EditorLoket'
 import { GrafikAman, GrafikAntre, GrafikDatang, GrafikGate, GrafikKoper } from './grafikPos'
@@ -47,24 +47,25 @@ export function IsiPos({ pos, k, b }: { pos: PosTur; k: Kendali; b: Banding }) {
           ))}
         </dl>
       </section>
+      <section className="kenapa" aria-live="polite">
+        <h2>Kenapa begini</h2>
+        <p><Teks>{kini && !redup ? KENAPA[pos](kini, k) : teksSimulator.menghitung}</Teks></p>
+      </section>
+      <section className="tuas" aria-label={pos === 'gate' ? 'Yang sudah kamu ubah' : 'Pengaturan'}>
+        <Tuas pos={pos} k={k} b={b} />
+      </section>
       {pos === 'jadwal' ? null : (
         <div className="wadah-grafik" data-redup={redup ? '' : undefined}>
           {data ? pos === 'datang' ? <GrafikDatang h={data.kini} /> : pos === 'checkin' ? <GrafikAntre {...data} /> : pos === 'keamanan' ? <GrafikAman h={data.kini} /> : pos === 'koper' ? <GrafikKoper {...data} /> : <GrafikGate {...data} /> : null}
         </div>
       )}
-      <section className="tuas" aria-label={pos === 'gate' ? 'Yang sudah kamu ubah' : 'Pengaturan'}>
-        <Tuas pos={pos} k={k} b={b} />
-      </section>
-      <section className="kenapa" aria-live="polite">
-        <h2>Kenapa begini</h2>
-        <p>{kini && !redup ? KENAPA[pos](kini, k) : teksSimulator.menghitung}</p>
-        <a className="tautan" href={`#${pos}`}>Pelajari konsepnya di tur</a>
-      </section>
+      <a className="tautan" href={`#${pos}`}>Pelajari konsepnya di tur</a>
     </Lembar>
   )
 }
 
 function Tuas({ pos, k, b }: { pos: PosTur; k: Kendali; b: Banding }): ReactNode {
+  const biaya = catatanBiaya(k)
   switch (pos) {
     case 'datang':
       return (
@@ -99,8 +100,8 @@ function Tuas({ pos, k, b }: { pos: PosTur; k: Kendali; b: Banding }): ReactNode
         <>
           <Hitungan nama="Jalur buka" bidang="jalur" nilai={k.jalur} />
           <Hitungan nama="Tempat baki per jalur" bidang="baki" nilai={k.baki} />
-          {k.baki > KENDALI_AWAL.baki ? <p className="kecil">{teksSimulator.bakiTambahan}</p> : null}
           <Segmen label="X-ray per jalur" tampilkanLabel nilai={k.xray === 2 ? '2' : '1'} ubah={(n) => ubahKendali({ xray: n === '2' ? 2 : 1 })} pilihan={XRAY} />
+          {biaya ? <p className="kecil">{biaya}</p> : null}
         </>
       )
     case 'koper':

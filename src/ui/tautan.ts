@@ -1,8 +1,8 @@
-import { bukaMetodologi, bukaPos, bukaSimulator, beriPesan, gunakanKeadaan, type Keadaan } from '../keadaan'
+import { bukaMetodologi, bukaPos, bukaSimulator, beriPesan, gunakanKeadaan, naskah, type Halaman, type Keadaan, type Langkah } from '../keadaan'
 import { adaPembuat } from '../konten/identitas'
 import { DAFTAR_BAGIAN } from '../konten/metodologi'
-import { POS_ID, type BagianMetode, type PosId } from '../konten/naskah'
-import { BATAS, kendaliAwal, LOKET_JAM } from '../konten/simulator'
+import { POS_ID, URUTAN, type BagianMetode, type PosId } from '../konten/naskah'
+import { BATAS, kendaliAwal, LOKET_JAM, TANTANGAN } from '../konten/simulator'
 import { KENDALI_AWAL, type Kendali } from '../mesin/tipe'
 
 export type Tujuan =
@@ -94,19 +94,35 @@ function tulisAlamat(s: Keadaan) {
   if (location.hash !== h || !milikSendiri()) history.replaceState({ tanda: TANDA }, '', h)
 }
 
-const SIMPANAN = 'antrelogi-rancangan'
-/** Rancangan bertahan selama tab terbuka, juga bila halaman dimuat ulang saat berada di tur. */
+const SIMPANAN = 'antrelogi-kunjungan'
+type Isi = Partial<Record<string, unknown>>
+const bacaIsi = (isi: unknown): Kendali | null => {
+  const t = typeof isi === 'string' ? bacaTautan(isi) : null
+  return t?.halaman === 'simulator' ? (t.kendali ?? null) : null
+}
+const bacaTantangan = (id: unknown) => TANTANGAN.find((t) => t.id === id)?.id ?? null
+/** Rancangan, riwayat Urungkan, tantangan, dan pilihan tur bertahan selama tab terbuka. Simpanan yang rusak diabaikan sebagian demi sebagian. */
 function pulihkan() {
   try {
-    const t = bacaTautan(sessionStorage.getItem(SIMPANAN) ?? '')
-    if (t.halaman === 'simulator' && t.kendali) gunakanKeadaan.setState({ kendali: t.kendali })
+    const isi = JSON.parse(sessionStorage.getItem(SIMPANAN) ?? '{}') as Isi
+    const kendali = bacaIsi(isi.kendali)
+    const riwayat = (Array.isArray(isi.riwayat) ? (isi.riwayat as unknown[]) : []).flatMap((r): Langkah[] => {
+      const [k, id] = Array.isArray(r) ? (r as unknown[]) : []
+      const lama = bacaIsi(k)
+      return lama ? [{ kendali: lama, tantangan: bacaTantangan(id) }] : []
+    })
+    const pilihan = (isi.sakelar ?? {}) as Isi
+    const sakelar = Object.fromEntries(URUTAN.flatMap((p) => (naskah.pos[p].coba.sakelar.some((o) => o.id === pilihan[p]) ? [[p, pilihan[p]]] : [])))
+    const tebakan = isi.tebakan === 'lewati' || isi.tebakan === 0 || isi.tebakan === 1 || isi.tebakan === 2 ? isi.tebakan : null
+    gunakanKeadaan.setState({ ...(kendali && { kendali, tantangan: bacaTantangan(isi.tantangan), riwayat: riwayat.slice(-50) }), sakelar, tebakan })
   } catch {
-    /* penyimpanan diblokir: rancangan tetap ada di alamat simulator */
+    /* penyimpanan diblokir atau rusak: rancangan tetap ada di alamat simulator */
   }
 }
 function simpan(s: Keadaan) {
   try {
-    sessionStorage.setItem(SIMPANAN, tulisTautan('ringkasan', s.kendali))
+    const tulis = (k: Kendali) => tulisTautan('ringkasan', k)
+    sessionStorage.setItem(SIMPANAN, JSON.stringify({ kendali: tulis(s.kendali), riwayat: s.riwayat.map((r) => [tulis(r.kendali), r.tantangan]), tantangan: s.tantangan, sakelar: s.sakelar, tebakan: s.tebakan }))
   } catch {
     /* idem */
   }
@@ -119,10 +135,8 @@ export function mulaiTautan() {
   const berubah = () => terapkan()
   addEventListener('hashchange', berubah)
   const lepas = gunakanKeadaan.subscribe((s, lama) => {
-    if (s.kendali !== lama.kendali) {
-      simpan(s)
-      tulisAlamat(s)
-    }
+    if (s.kendali !== lama.kendali || s.riwayat !== lama.riwayat || s.tantangan !== lama.tantangan || s.sakelar !== lama.sakelar || s.tebakan !== lama.tebakan) simpan(s)
+    if (s.kendali !== lama.kendali) tulisAlamat(s)
   })
   return () => {
     removeEventListener('hashchange', berubah)
@@ -134,6 +148,9 @@ export function mulaiTautan() {
 export const alamatMode = (pos: PosId) => (gunakanKeadaan.getState().terminal === 'simulator' ? alamatPos(pos) : `#${pos}`)
 /** Dari ikhtisar simulator, tur dibuka lagi di pos terakhirnya. */
 export const alamatTur = (s: Keadaan) => `#${s.terminal === 'simulator' && s.pos !== 'ringkasan' ? s.pos : s.posTur}`
+
+/** Tujuan tiap menu, sama di navbar dan di menu HP: Tur dan Simulator membuka kembali pos terakhirnya. */
+export const alamatNavigasi = (halaman: Halaman) => (s: Keadaan) => (halaman === 'tur' ? alamatTur(s) : halaman === 'simulator' ? alamatPos(s.terminal === 'simulator' ? s.pos : 'ringkasan') : '#metodologi')
 
 /** Langsung diterapkan, supaya tekanan tombol beruntun tidak menunggu peristiwa hashchange. */
 export const menuju = (hash: string) => {

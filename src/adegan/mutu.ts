@@ -38,18 +38,39 @@ const LAMA_BURUK = 2000, LAMA_BAIK = 5000, LAMA_TAHAN = 20_000
 export const persentil = (a: ArrayLike<number>, p: number, n = a.length) => { const s = Array.from({ length: n }, (_, i) => a[i]!).sort((x, y) => x - y); return s[Math.min(n - 1, Math.floor(n * p))] ?? 0 }
 export const median = (a: ArrayLike<number>, n = a.length) => persentil(a, 0.5, n)
 
-/** Perkiraan biaya terhadap rasio 1: waktu GPU terukur di Radeon 5,3 ms pada rasio 0,5 dan 14,3 ms pada rasio 1, jadi 16% tetap dan 84% menurut piksel. */
-const biaya = (rasio: number) => 0.16 + 0.84 * rasio * rasio
-/** Tangga tertinggi yang perkiraannya masih di bawah batas. `rasioMaks` = rasio tertinggi yang boleh dipakai. */
-export function pilihTangga(ms: number, rasioMaks: number): number {
-  for (let i = 0; i < TANGGA_UJI; i++) {
-    const r = TANGGA[i]!.rasio
-    // Tangga yang rasionya terpotong batas sama saja dengan tangga di bawahnya
-    if (r > rasioMaks && TANGGA[i + 1]!.rasio >= rasioMaks) continue
-    if (ms * biaya(Math.min(r, rasioMaks)) <= BATAS_MUAT) return i
-  }
+/** Luas layar penuh (piksel CSS) tempat angka biaya di bawah diukur. */
+const LUAS_UKUR = 1920 * 1080
+/**
+ * Perkiraan biaya terhadap rasio 1. Waktu GPU terukur di Radeon pada 1920x1080: 5,3 ms pada rasio 0,5 dan 14,3 ms pada rasio 1, jadi 16% tetap dan 84%
+ * menurut piksel. Bagian tetap (verteks, panggilan) tidak ikut mengecil bersama kanvas: di kanvas HP hanya sekitar seperlima biayanya ada di piksel.
+ */
+const biaya = (rasio: number, luas: number) => { const p = 0.84 * Math.min(1, luas / LUAS_UKUR), bagian = p / (0.16 + p); return 1 - bagian + bagian * rasio * rasio }
+
+/** Piksel kanvas yang selalu pantas dicoba lebih dulu, seberapa pun hasil kalibrasinya. */
+const PIKSEL_RINGAN = 7e5
+/** Kanvas kecil (HP): rasio 1,5 pun masih di bawah PIKSEL_RINGAN, padahal pada rasio 1 gambarnya tampak buram. */
+export const kanvasKecil = (luas: number) => luas * 1.5 ** 2 <= PIKSEL_RINGAN
+/** Rasio tertinggi di HP: 2 selama kanvasnya kecil, selebihnya 1,5. */
+export const rasioHp = (luas: number) => Math.max(1.5, Math.min(2, Math.sqrt(PIKSEL_RINGAN / Math.max(1, luas))))
+
+/** Tangga yang rasionya terpotong batas sama saja dengan tangga di bawahnya. */
+const percuma = (i: number, rasioMaks: number) => TANGGA[i]!.rasio > rasioMaks && TANGGA[i + 1]!.rasio >= rasioMaks
+/** Tangga tertinggi yang perkiraannya masih di bawah batas. `rasioMaks` = rasio tertinggi yang boleh dipakai, `luas` = luas kanvas dalam piksel CSS, `rasioLayar` = devicePixelRatio. */
+export function pilihTangga(ms: number, rasioMaks: number, luas = LUAS_UKUR, rasioLayar = 1): number {
   const k = BATAS_TETAP.findIndex((b) => ms <= b)
-  return k < 0 ? TANGGA.length - 1 : TANGGA_UJI + k
+  // Di kanvas kecil piksel bukan bebannya: mulai tajam, dan PengawasMutu yang menurunkan bila benar-benar tersendat
+  const dasar = (k === 0 || k === 1) && kanvasKecil(luas) ? Math.max(1, puncakTangga(rasioLayar, rasioMaks, luas)) : k < 0 ? TANGGA.length - 1 : TANGGA_UJI + k
+  for (let i = 0; i < Math.min(dasar, TANGGA_UJI); i++) if (!percuma(i, rasioMaks) && ms * biaya(Math.min(TANGGA[i]!.rasio, rasioMaks), luas) <= BATAS_MUAT) return i
+  return dasar
+}
+/**
+ * Tangga tertinggi yang boleh dicoba saat berjalan. Kalibrasi dilakukan sehabis memuat, saat mesin masih sibuk, jadi hasilnya tidak boleh mengunci:
+ * di kanvas kecil dan layar rapat (rasio >= 1,5) mutu boleh naik melebihi pilihan awal bila lancar. Di layar biasa puncaknya rasio 1.
+ */
+export function puncakTangga(rasioLayar: number, rasioMaks: number, luas: number): number {
+  if (rasioLayar < 1.5 && !kanvasKecil(luas)) return TANGGA_UJI
+  const batas = Math.min(rasioMaks, Math.max(1, rasioLayar))
+  return TANGGA.findIndex((_, i) => i === TANGGA_UJI || !percuma(i, batas))
 }
 
 /**

@@ -51,7 +51,7 @@ Waktu `t` dalam detik sejak 04.00.
 | `kursi`, `isi` | 180, 0,85 → 153 orang per pesawat | [A] |
 | `datangRata`, `datangSd` | 90, 30 menit sebelum terbang; miring kanan, dijepit 20–230 | Bentuk [S1]: rata-rata 64, simpangan 30, kemiringan 3 **di pos keamanan**. Rata-rata 90 di pintu terminal [A] |
 | `porsiKoper` | 0,55 | [A] |
-| `checkin` | rata-rata 161, simpangan 51,5, batas 58–275 dtk | [S2] diukur pada 120 penumpang domestik di Bali; batas aturan 150 dtk |
+| `checkin` | rata-rata 161, simpangan 51,5, batas 58–275 dtk | [S2] 161,48; 51,50; tercepat 58, terlama 275 dtk, diukur pada 120 penumpang domestik di Bali (dicek di PDF-nya, 26 Des 2026); batas aturan 150 dtk |
 | `gantiOrang` | `banyak`: 5 dtk. `satu`, menurut urutan buka loket 4, 5, 3, 6, 2, 7, 1, 8: 7,2; 5,2; 9,1; 6,4; 11,0; 8,3; 12,9; 10,2 dtk | [K] jalan siku di denah ÷ 1,3 m/dtk + 2,7 dtk orang sebelumnya menyingkir [A]. Ujung antrean tunggal di x −18,9; z −6,4, orang dilayani di z −9,2. Dengan rumus yang sama `banyak` = 4,85 dtk, dipakai 5. `tests/mesin/jarak-denah.test.ts` menghitungnya langsung dari `denah.json` |
 | `jalur`, `baki`, `xray`, `ambil` | 2 jalur buka; per jalur 2, 1, 4 | [A], dicocokkan dengan aliran 115–139 orang/jam/jalur [S3]; mesin memberi 131 [U] |
 | `tLepas` | 50 dtk + 4 dtk maju | [A]; [S3] mencatat 69 dtk untuk satu kelompok penumpang |
@@ -59,8 +59,8 @@ Waktu `t` dalam detik sejak 04.00.
 | `tBaki`, `tPindai`, `porsiRaba`, `tRaba`, `tAmbil` | 7 dtk per baki, 9, 10%, 25, 60 dtk | [A]; [S3] pemeriksaan badan 12–35 dtk |
 | `penyangga`, `keluaran` | 4 baki, 8 baki | [A] |
 | `eskalatorJeda` | 0,6 dtk = 6.000 orang/jam | [S4] EN 115-1, lebar 1 m, 0,5 m/dtk |
-| `tMesin` | 9 dtk = 400 koper/jam | [S5] |
-| `keretaTerakhir` | 20 menit | [S5] penutupan pemuatan |
+| `tMesin` | 9 dtk = 400 koper/jam | [A], mengikuti [S5] yang menulis angkanya karangan untuk mengajar |
+| `keretaTerakhir` | 20 menit | [A], mengikuti [S5] (penutupan pemuatan) |
 | `lajuBan`, panjang ban, `tPeriksa`, `tMuat`, `isiKereta` | 0,5 m/dtk; 40 + 60 m; 120; 15 dtk; 35 | [A] |
 | `tutupGerbang` | 10 menit | [A] |
 
@@ -70,7 +70,7 @@ Waktu `t` dalam detik sejak 04.00.
 | S2 | [Jurnal STTKD, vol. 7 no. 1](https://jurnal.sttkd.ac.id/index.php/jgh/article/view/1529), mengutip PM 30/2021 |
 | S3 | [Janssen dkk., Aerospace 2020, 7(6), 69](https://www.mdpi.com/2226-4310/7/6/69), bandara Rotterdam |
 | S4 | [KONE Planning Guide, tabel 4.1](https://www.kone.co.uk/Images/Escalator%20planning%20guide%20GBIR_tcm45-86614.pdf) |
-| S5 | [PolyU, Baggage](https://www.polyu.edu.hk/aae/AAEVirtualLab/modules/terminal-operations/baggage.html), modul pengajaran |
+| S5 | [PolyU, Baggage](https://www.polyu.edu.hk/aae/AAEVirtualLab/modules/terminal-operations/baggage.html), modul pengajaran; semua lajunya "invented teaching values", jadi bukan sumber data |
 | S6 | [IATA, Passenger Security](https://www.iata.org/contentassets/f1f37cce60d14381b8b24ae8ba79e91a/passenger-security-statement.pdf): tunggu keamanan optimum 5–10 menit (ADRM edisi 12) |
 
 **Tidak ditemukan sumber terbuka** untuk standar tunggu check-in IATA, waktu X-ray per baki, dan waktu koper dari loket ke kereta. Semuanya ditulis sebagai asumsi.
@@ -156,14 +156,27 @@ Nilai lain ditolak dengan `RangeError`.
 | `checkin.sanggup` | Per blok, orang per jam: loket buka × 3600 ÷ (161 + ganti orang). `banyak` 5 dtk; `satu` rata-rata `JARAK_ANTREAN_TUNGGAL` loket yang buka. 6 loket = 130 |
 | `checkin.terpakai` | Detik loket melayani (termasuk ganti orang) selama jam bukanya ÷ (jam petugas × 3600) |
 | `checkin.tungguMaks` | Tunggu terlama tiap pagi, dirata-rata |
-| `keamanan.sanggup` | Orang per jam, semua jalur: `baki` = tempat × 3600 ÷ 54; `xray` = mesin × 3600 ÷ (7 × 2 baki); `ambil` = 4 × 3600 ÷ 60. Sama dengan `kapasitasJalur` di `src/ui/grafik/hitung.ts` |
-| `keamanan.lewat` | Orang yang selesai mengambil barang dalam 60 menit tersibuk (dua blok berurutan, sebelum 10.00). Karena diambil yang terbesar, bisa sampai ±6% di atas kesanggupan pada jalur yang selalu penuh |
+| `keamanan.aliran` | Orang per jam bila antreannya tidak pernah habis, semua jalur: `jalur` × `ALIRAN_JENUH`. Tabel di bawah |
+| `keamanan.tiba` | **Orang** yang tiba di antrean keamanan tiap 30 menit sampai 10.00. Arus ini, bukan arus di pintu, yang dibandingkan dengan `aliran` |
+| `keamanan.sanggup` | Tiap langkah bila bekerja sendirian. Orang per jam, semua jalur: `baki` = tempat × 3600 ÷ 54; `xray` = mesin × 3600 ÷ (7 × 2 baki); `ambil` = 4 × 3600 ÷ 60. Sama dengan `kapasitasJalur` di `src/ui/grafik/hitung.ts` |
+| `keamanan.lewat` | Orang yang selesai mengambil barang dalam 60 menit tersibuk (dua blok berurutan, sebelum 10.00). Karena diambil yang terbesar, bisa sampai ±6% di atas `aliran` pada jalur yang selalu penuh |
 | `keamanan.tungguP95` | P95 tiap pagi, dirata-rata |
-| `koper` | `menunggu` = tunggu check-in pemiliknya (= `tungguCheckin`); `dikerjakan` = dari pemiliknya dipanggil ke loket sampai koper dimuat ke kereta, termasuk ban dan antre mesin; `jumlah` = semua koper |
+| `koper` | `menunggu` = tunggu check-in pemiliknya (= `tungguCheckin`); `dikerjakan` = dari pemiliknya dipanggil ke loket sampai koper dimuat ke kereta, termasuk ban dan antre mesin; `keKereta` = dari selesai di loket sampai dimuat, sama dengan `sampaiKeKereta` di T4; `jumlah` = semua koper |
 | `gate` | Per penerbangan; jumlah `terlambat` = `Hasil.terlambat` |
 | `sebabTerlambat` | Rata-rata per **orang** terlambat dari semua pagi, bukan rata-rata tiap pagi. Yang tanpa koper menyumbang 0 pada `checkin` |
 
-Pemeriksaan badan (313 orang per jam per jalur) berjalan bersamaan dengan X-ray dan selalu lebih longgar daripada mengambil barang (240), jadi tidak pernah tersempit. Kesanggupan ini batas atas dari rata-rata masukan: karena langkahnya saling menahan, yang lewat bisa lebih sedikit (3 tempat baki: sanggup 200, lewat 165 per jalur).
+Pemeriksaan badan (313 orang per jam per jalur) berjalan bersamaan dengan X-ray dan selalu lebih longgar daripada mengambil barang (240), jadi tidak pernah tersempit. Kesanggupan ini batas atas dari rata-rata masukan: karena langkahnya saling menahan, yang lewat lebih sedikit. Kalimat di simulator memakai aliran jenuh, orang per jam per jalur [U] (`node scripts/aliran-jenuh.mjs`, cara T3, 20 ulangan):
+
+| Tempat baki | 1 | 2 | 3 | 4 |
+|---|---|---|---|---|
+| 1 X-ray | 66 | 131 | 165 | 169 |
+| 2 X-ray | 66 | 132 | 176 | 184 |
+
+Alat yang menambah kurang dari 3% disebut "hampir tidak menambahnya". Jadi X-ray kedua memang tidak menambah pada 2 tempat baki, tetapi menambah 7–9% pada 3 atau 4.
+
+`Hasil.jamLembur` = jam semua loket melayani sesudah 10.00, rata-rata semua pagi, 0 bila di bawah 0,5; di luar `jamPetugas`. 4 loket rata: 24 jam + 7,2 jam lembur.
+
+**Titik utama** (`titikUtama` di `src/konten/papan.ts`): `sebabTerlambat` yang lebih besar; bila tidak ada yang terlambat atau keduanya hampir sama, tunggu rata-rata semua orang. Kalimat sebab, tanda "Paling tersendat", dan saran Ruang tunggu memakai penentu yang sama.
 
 `src/mesin/turunan.ts` berisi hitungan ringan untuk utas utama: `loketTiapBlok`, `jamPetugasKendali`, `kebutuhanLoket` (orang berkoper per **jam**, dibulatkan ke atas, memakai 166 dtk per orang).
 
@@ -218,7 +231,7 @@ Preset `Tambah satu petugas` (loket 7, rata, 42 jam), 40 pagi: tunggu check-in 1
 ### 5.2 Syarat yang wajib ditulis di Metodologi
 
 1. **Jarak ke loket.** Satu antrean sedikit lebih lama karena orang berjalan lebih jauh. Pada 15 dtk ke setiap loket: 18,9 menit.
-2. **Orang memilih antrean terpendek.** Bila asal pilih, tunggunya 21,1 menit.
+2. **Orang memilih antrean terpendek.** Bila asal pilih, tunggunya 21,1 menit dan yang terlambat 74, bukan 28.
 3. **Petugas tempat baki.** Tempat baki ketiga dianggap **tidak butuh petugas baru**. "Jam petugas sama" pada T5 bergantung pada ini:
 
 | Bila tempat baki tambahan butuh petugas | Terlambat |
@@ -294,7 +307,7 @@ Yang perlu ditulis jujur:
 
 - **Keragaman antarpagi terlalu kecil.** Penumpang selalu tepat 1.224 dan lama layanan rata-ratanya sama. Hari nyata lebih beragam, dan hari ramai jauh lebih buruk daripada untungnya hari sepi. Jadi 13–54 orang bukan rentang untuk bandara nyata; dengan ragam di tabel di atas rata-ratanya 52 → 29, turun 44%, bukan 56%.
 - **Koper tertinggal tidak memakai pengecualian** seperti penumpang terlambat: 1,9 dari 56 koper tertinggal walaupun tanpa antrean. Pada kondisi awal sekitar separuhnya (29) milik orang yang tetap sempat naik, jadi 56 koper dan 28 orang tidak bertentangan.
-- **T0 `puncak` 373 adalah laju per jam pada setengah jam tersibuk**, bukan orang dalam satu jam. Dalam 60 menit tersibuk datang 351 orang; dalam jam bulat tersibuk 330.
+- **T0 `puncak` 373 adalah laju per jam pada setengah jam tersibuk**, bukan orang dalam satu jam. Dalam 60 menit tersibuk datang 351 orang; dalam jam bulat tersibuk 330. **Sejak 26 Des 2026 situs menulis 370**, yaitu setengah jam 05.00–05.30 pada rata-rata 40 pagi (T0 mengambil yang tersibuk tiap pagi, lalu merata-ratakannya), supaya sama dengan simulator dan grafik; rata-rata sepagi = 1.224 ÷ 6 jam = 204, bukan 223 (T0 berhenti di 09.30).
 - **"Jam petugas sama" berarti jam terjadwal.** Loket yang tutup masih menyelesaikan orang yang dilayani: pada jadwal gelombang kira-kira 20 menit petugas sepagi (0,9% dari 36 jam). Bila satu jam petugas dikurangi sebagai gantinya, yang terlambat tetap 16–19, di bawah 28.
 - **Check-in tidak pernah menolak orang.** Di mesin, orang tetap dilayani walaupun sudah hampir pasti terlambat. Besarnya angka bergantung pada ini, arahnya tidak.
 - **Jadwal disusun dari sebaran kedatangan yang benar.** Hari latihannya berbeda, tetapi polanya sama. T6 menunjukkan akibatnya bila polanya meleset.

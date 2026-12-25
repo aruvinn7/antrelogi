@@ -29,15 +29,43 @@ describe('kendaraan penumpang', () => {
       for (const v of k) { expect(v.berhenti).toBeLessThanOrEqual(v.pertama - 8); expect(v.pergi).toBeGreaterThanOrEqual(v.akhir + 12); expect(v.pergi).toBeLessThan(Infinity) }
       console.log(`seed ${seed} ${persen}%: ${k.length} kendaraan, ${k.filter((v) => v.jenis === 4).length} bus, isi terbanyak mobil ${Math.max(...k.filter((v) => v.jenis < 4).map((v) => v.orang))}, bus ${Math.max(...k.filter((v) => v.jenis === 4).map((v) => v.orang))}`)
     })
-    it(`seed ${seed}, ${persen}%: tidak ada yang tumpang tindih`, () => {
+    it(`seed ${seed}, ${persen}%: tidak ada yang tumpang tindih, juga saat merapat dan pergi`, () => {
+      // hanya yang sedang ada di jalan pada menit itu, supaya langkah waktunya bisa rapat
       let n = 0, terbanyak = 0
-      for (let t = -3600; t < 21600; t += 2) { const d: K[] = []; for (const v of k) if (letakKendaraan(v, t, L)) d.push({ x: L.x, z: L.z, arah: L.arah, jenis: v.jenis }); terbanyak = Math.max(terbanyak, d.length); n += hitungTumpang(d) }
+      for (let a = -600; a < 21600; a += 60) {
+        const ada = k.filter((v) => v.berhenti < a + 120 && v.pergi > a - 60)
+        for (let t = a; t < a + 60; t += 0.25) { const d: K[] = []; for (const v of ada) if (letakKendaraan(v, t, L)) d.push({ x: L.x, z: L.z, arah: L.arah, jenis: v.jenis }); terbanyak = Math.max(terbanyak, d.length); n += hitungTumpang(d) }
+      }
       expect(n).toBe(0); expect(terbanyak).toBeLessThan(64)
     })
   }
+  it('melaju sekitar 5 m/dtk, mengerem dan menambah laju dengan halus, moncong searah geraknya', () => {
+    const k = susunKendaraan(buatRekaman(KENDALI_AWAL, 16).waktu.tiba), dt = 0.05
+    let cepat = 0
+    for (const v of k.filter((_, i) => i % 40 === 0)) for (const [a, b] of [[v.berhenti - 20, v.berhenti + 1], [v.pergi - 1, v.pergi + 20]] as const) {
+      let x = NaN, z = NaN, laju = NaN
+      for (let t = a; t < b; t += dt) {
+        if (!letakKendaraan(v, t, L)) { x = laju = NaN; continue }
+        if (!Number.isNaN(x)) {
+          const dx = L.x - x, dz = L.z - z, u = Math.hypot(dx, dz) / dt
+          cepat = Math.max(cepat, u); expect(u).toBeLessThan(6.2)
+          if (!Number.isNaN(laju)) expect(Math.abs(u - laju) / dt, `percepatan t ${t - v.berhenti}`).toBeLessThan(3)
+          // titik tengah mobil bergeser sedikit terhadap roda belakangnya; selisih kecil wajar
+          if (u > 0.3) expect(Math.cos(L.arah) * dx - Math.sin(L.arah) * dz, `arah t ${t - v.berhenti}`).toBeGreaterThan(Math.cos(0.4) * u * dt)
+          laju = u
+        }
+        x = L.x; z = L.z
+      }
+    }
+    expect(cepat).toBeGreaterThan(4.5)
+  })
+  it('tepi terminal penuh saat ramai (05.30) dan lengang saat sepi (06.30)', () => {
+    const k = susunKendaraan(buatRekaman(KENDALI_AWAL, 16).waktu.tiba), rata = (a: number, b: number) => { let n = 0; for (let t = a; t < b; t += 10) for (const v of k) if (letakKendaraan(v, t, L) && L.diam) n++; return n / ((b - a) / 10) }
+    expect(rata(4800, 6000)).toBeGreaterThan(7.5); expect(rata(9000, 9900)).toBeLessThan(3)
+  })
   it('maju lalu mundur ke waktu yang sama memberi letak sama', () => {
     const k = susunKendaraan(buatRekaman(KENDALI_AWAL).waktu.tiba)[200]!, a = { ...L }, b = { ...L }
-    letakKendaraan(k, k.berhenti - 20, a); letakKendaraan(k, k.pergi + 9, b); letakKendaraan(k, k.berhenti - 20, b); expect(b).toEqual(a)
+    letakKendaraan(k, k.berhenti - 3, a); letakKendaraan(k, k.pergi + 9, b); letakKendaraan(k, k.berhenti - 3, b); expect(b).toEqual(a)
   })
 })
 it('lalu lintas latar dan parkir tidak tumpang tindih', () => {

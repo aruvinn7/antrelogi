@@ -86,6 +86,8 @@ if not LURUS:
 else:
     B += [q for q in lama['benda'] if q['l'] == 'T']; pohon, garb, pesawat = lama['pohon'], [lama['garbarata'], lama['garbarata2']], lama['pesawat']; luarJ = [j for j in lama['jalur'] if j['l'] == 'T']
 dalam = [q for q in B if q['l'] != 'T']; luarB, pohon, luarJ = luar_baru([q for q in B if q['l'] == 'T'], luarJ); B = dalam + luarB
+# Pohon ditaruh satu per satu, termasuk taman utara: ubah letaknya di scripts/pohon.json
+pohon = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'pohon.json'), encoding='utf-8'))
 
 # ---------- jalur orang dan koper
 J = []

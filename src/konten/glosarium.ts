@@ -18,7 +18,7 @@ export const glosarium: Istilah[] = [
   { id: 'teori-antrean', nama: 'Teori antrean', lain: 'queueing theory', arti: 'Ilmu yang menghitung kenapa antrean muncul dan berapa lama orang menunggu.', contoh: 'Dipakai untuk menentukan jumlah kasir.' },
   { id: 'antrean-ular', nama: 'Antrean ular', arti: 'Satu antrean berkelok untuk beberapa loket.', contoh: 'Orang terdepan maju ke loket mana pun yang kosong.' },
   { id: 'apron', nama: 'Apron', arti: 'Tempat pesawat parkir di luar terminal.', contoh: 'Kereta koper berhenti di sini.' },
-  { id: 'asumsi', nama: 'Asumsi', arti: 'Nilai yang dipilih pembuat karena data nyatanya tidak ada.', contoh: 'Lama melayani satu penumpang.' },
+  { id: 'asumsi', nama: 'Asumsi', arti: 'Nilai yang dipilih pembuat karena data nyatanya tidak ada.', contoh: 'Kebanyakan orang tiba 90 menit sebelum terbang.' },
   { id: 'baki', nama: 'Baki', arti: 'Wadah barang untuk melewati X-ray.', contoh: 'Laptop dan jaket ditaruh di baki.' },
   { id: 'bottleneck', nama: 'Bottleneck', lain: 'hambatan', arti: 'Langkah paling lambat yang membatasi seluruh aliran.', contoh: 'Leher botol: dituang lebih miring pun alirannya tetap kecil.' },
   { id: 'didahului', nama: 'Didahului', arti: 'Dilayani setelah orang yang datang lebih belakangan.', contoh: 'Baris sebelah bergerak lebih cepat daripada barismu.' },

@@ -19,3 +19,18 @@ export function rentang(pagi: NilaiPagi[], kunci: keyof NilaiPagi, desimal: numb
   const bulat = (x: number) => +(+x.toFixed(2)).toFixed(desimal)
   return { rata: bulat(v.reduce((a, b) => a + b, 0) / v.length), min: bulat(v[0]), maks: bulat(v[v.length - 1]) }
 }
+
+/**
+ * Orang per jam yang lewat satu jalur keamanan yang antreannya tidak pernah habis: 700 orang tiba sekaligus, diukur dari orang ke-100 sampai ke-500.
+ * Cara yang sama dengan percobaan.mjs (T3), jadi 131, 132, dan 165 di tur sama dengan tabel ALIRAN_JENUH.
+ */
+export function ukurAliran(baki: number, xray: number, ulangan = 20): number {
+  let jumlah = 0
+  for (let seed = 1; seed <= ulangan; seed++) {
+    const p = { ...BAWAAN, seed, jalur: 1, baki, xray }
+    const orang = buatPenumpang(p).slice(0, 700).map((o) => ({ ...o, tiba: 0, koper: false }))
+    const selesai = jalankan(p, orang).perjalanan.map((o) => o.selesaiAmbil).sort((a, b) => a - b)
+    jumlah += (400 * 3600) / (selesai[500] - selesai[100])
+  }
+  return jumlah / ulangan
+}

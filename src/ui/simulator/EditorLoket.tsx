@@ -44,6 +44,7 @@ export function EditorLoket({ k, h }: { k: Kendali; h: Hasil | null }) {
     <div className="editor">
       <p className="editor-jam" data-lebih={beda > 0 ? '' : undefined} aria-live="polite">
         <b>{angka(jam)}</b> dari {jamPetugasAwal} jam petugas
+        {h?.jamLembur ? <small>+ {angka(h.jamLembur, 1)} lembur</small> : null}
         <span>{beda === 0 ? 'pas' : `${angka(Math.abs(beda))} ${beda > 0 ? 'lebih banyak' : 'lebih sedikit'}`}</span>
       </p>
       <div

@@ -5,7 +5,7 @@ import { jumlahKoperTertinggal, jumlahTerlambat, susunTunggu, tungguTerlama, typ
 import { gunakanKeadaan, naskah } from '../../keadaan'
 import { URUTAN, type PosTur } from '../../konten/naskah'
 import type { Rekaman } from '../../mesin/tipe'
-import { denah, URUTAN_JALUR } from '../denah'
+import { denah, TAPAK, URUTAN_JALUR } from '../denah'
 import type { Bingkai, PembuatBagian, Pos } from '../tipe'
 
 /**
@@ -89,6 +89,23 @@ export function tempatPos(): Record<PosTur, Tempat> {
   }
 }
 
+/**
+ * Titik lantai 1 yang tertutup lantai 2 dari arah kamera digeser ke tepi gedung di sisi kamera, supaya tidak seolah menempel di pos lantai 2.
+ * (ax, ay, az) = arah satuan menuju kamera. Nilai balik = jauhnya digeser (m), 0 bila tempatnya memang terlihat.
+ */
+export function geserKeTepi(p: { x: number; y: number; z: number }, ax: number, ay: number, az: number, yLantai2: number, keluar: { x: number; z: number }): number {
+  // tempat garis pandang menembus lantai 2, lalu sejauh apa lagi sampai keluar dari tapaknya
+  const k = (yLantai2 - p.y) / Math.max(0.05, ay), x = p.x + ax * k, z = p.z + az * k
+  keluar.x = p.x; keluar.z = p.z
+  if (Math.abs(x) >= TAPAK.x || Math.abs(z) >= TAPAK.z) return 0
+  const l = Math.hypot(ax, az); if (l < 1e-3) return 0
+  const ux = ax / l, uz = az / l, d = Math.min(ux ? (Math.sign(ux) * TAPAK.x - x) / ux : Infinity, uz ? (Math.sign(uz) * TAPAK.z - z) / uz : Infinity)
+  keluar.x += ux * d; keluar.z += uz * d
+  return d
+}
+/** Titik yang digeser tampak lebih pudar; mencapai pudarnya sesudah 2 m supaya tidak meloncat saat kamera diputar. */
+const PUDAR_TERTUTUP = 0.35, TANDA_LANTAI1 = ' (lantai 1)'
+
 type Jenis = 'antre-checkin' | 'antre-keamanan' | 'loket' | 'baki' | 'xray' | 'ambil' | 'tutup' | 'terlambat' | 'tertinggal'
 type Warna = 'biru' | 'kuning' | 'koral' | 'abu'
 interface Keadaan extends Tempat { jenis: Jenis; /** urutan buka jalur, 0-3 */ urut: number }
@@ -144,7 +161,7 @@ export const buatLabel: PembuatBagian = ({ hamparan, pilihPos, renderer }) => {
     const b = buat('button', 'titik') as HTMLButtonElement, nama = naskah.pos[pos].nama, gelembung = buat('span', 'titik-nama', nama)
     b.type = 'button'; b.setAttribute('aria-label', `Pos ${i + 1}: ${nama}`); gelembung.setAttribute('aria-hidden', 'true')
     b.append(buat('span', 'titik-bulat', String(i + 1)), gelembung)
-    const r = { b, gelembung, pos, p: tempat[pos], tampak: false, x: NaN, y: NaN, pudar: NaN }
+    const r = { b, gelembung, pos, p: tempat[pos], nama, tertutup: 0, tampak: false, x: NaN, y: NaN, pudar: NaN }
     // Gelembung tidak keluar layar: digeser mendatar, atau pindah ke bawah bila titiknya di dekat tepi atas
     const sorot = () => {
       const w = gelembung.offsetWidth / 2 + 6, L = hamparan.clientWidth
@@ -162,7 +179,7 @@ export const buatLabel: PembuatBagian = ({ hamparan, pilihPos, renderer }) => {
     return { b, utama, kecil, p, teks: '', tadinya: '', warna: '' as Warna | '', w: 0, balik: false, tampak: false, x: NaN, y: NaN, pudar: NaN }
   })
   const tanda: Tanda[] = Array.from({ length: Math.max(titik.length, MAKS_KEADAAN) }, () => ({ ax: 0, ay: 0, x: 0, y: 0, w: 0, h: TINGGI_KEADAAN })), punya = new Int8Array(tanda.length), pakai = new Uint8Array(ket.length)
-  const v = new Vector3(), layar = new Vector2()
+  const v = new Vector3(), arah = new Vector3(), geser = { x: 0, z: 0 }, layar = new Vector2()
   let tutup: Tutup[] = [], tutupTerakhir = -Infinity, saran = -2, diamkan: boolean | null = null
   let r: Rekaman | null = null, checkin: Tunggu | null = null, keamanan: Tunggu | null = null
   let teksTerakhir = -Infinity, tLama = NaN
@@ -192,8 +209,8 @@ export const buatLabel: PembuatBagian = ({ hamparan, pilihPos, renderer }) => {
     }
   }
   /** Proyeksi ke piksel hamparan; false bila di luar layar. */
-  const proyeksi = (p: Tempat, b: Bingkai, k: Tanda) => {
-    v.set(p.x, p.y + (p.lantai === 1 ? 0 : b.yLantai2), p.z).project(b.kamera)
+  const proyeksi = (p: Tempat, b: Bingkai, k: Tanda, di: { x: number; z: number } = p) => {
+    v.set(di.x, p.y + (p.lantai === 1 ? 0 : b.yLantai2), di.z).project(b.kamera)
     k.ax = ((v.x + 1) / 2) * layar.x; k.ay = ((1 - v.y) / 2) * layar.y
     return Math.abs(v.x) < 1 && Math.abs(v.y) < 1
   }
@@ -222,14 +239,18 @@ export const buatLabel: PembuatBagian = ({ hamparan, pilihPos, renderer }) => {
       if (saran !== terakhirDibuka + 1) { saran = terakhirDibuka + 1; titik.forEach((e, i) => e.b.classList.toggle('titik-saran', i === saran)) }
 
       let n = 0
+      b.kamera.getWorldDirection(arah).negate()
       for (let i = 0; i < titik.length; i++) {
-        const e = titik[i]!, ada = ringkasan && lantaiTampak(e.p, b) && proyeksi(e.p, b, tanda[n]!)
+        const e = titik[i]!, tertutup = e.p.lantai === 1 && b.lihatL2 > 0.5 ? geserKeTepi(e.p, arah.x, arah.y, arah.z, b.yLantai2, geser) : 0
+        if (tertutup > 0 !== e.tertutup > 0) e.gelembung.textContent = e.nama + (tertutup > 0 ? TANDA_LANTAI1 : '')
+        e.tertutup = tertutup
+        const ada = ringkasan && lantaiTampak(e.p, b) && proyeksi(e.p, b, tanda[n]!, tertutup > 0 ? geser : e.p)
         aturTampak(e, ada)
         if (ada) punya[n++] = i
       }
       if (ringkasan) {
         renggangBulat(tanda, n)
-        for (let i = 0; i < n; i++) { const k = tanda[i]!; taruh(titik[punya[i]!]!, k, terlihat(k.x, k.y, tutup, L, T)) }
+        for (let i = 0; i < n; i++) { const k = tanda[i]!; const e = titik[punya[i]!]!; taruh(e, k, terlihat(k.x, k.y, tutup, L, T) * (1 - PUDAR_TERTUTUP * Math.min(1, e.tertutup / 2))) }
       }
 
       // Teks paling sering 4 kali per detik supaya terbaca; langsung bila jam digeser atau berhenti

@@ -1,4 +1,4 @@
-import { nilaiAsumsi as a, tinjauan } from './asumsi'
+import { lajuDatang, nilaiAsumsi as a, tinjauan } from './asumsi'
 import { angka, orang, rentang } from './format'
 import { adaPembuat, identitas } from './identitas'
 import type { BagianMetode } from './naskah'
@@ -46,7 +46,7 @@ export function buatMetodologi(t: Temuan) {
   return {
     ringkasan: `${identitas.bandara}, maskapai ${identitas.maskapai}, dan penumpang di sini fiktif. Komputer memutar satu pagi di terminal, orang demi orang, lalu mencatat lama mereka menunggu. Nomor awal yang sama selalu memberi hasil yang sama.`,
     alur: 'Penumpang bergerak dari kiri ke kanan di lantai 2: pintu masuk, check-in, keamanan, ruang tunggu, gate. Yang tanpa koper langsung ke keamanan. Koper turun ke lantai 1 setelah diserahkan, lalu berjalan searah dengan pemiliknya sampai ke kereta.',
-    masukan: `Penumpang tiba dalam dua gelombang: ${T0.nilai.jamPuncak.map((j) => j.replace('-', '–')).join(' dan ')} paling ramai. Pada setengah jam tersibuk, lajunya ${orang(T0.nilai.puncak.rata)} orang per jam; rata-rata sepagi ${orang(T0.nilai.rata)}. Pola ini berasal dari jadwal terbang yang diasumsikan.`,
+    masukan: `Penumpang tiba dalam dua gelombang: ${T0.nilai.jamPuncak.map((j) => j.replace('-', '–')).join(' dan ')} paling ramai. Pada setengah jam tersibuk, lajunya ${orang(lajuDatang(t).puncak)} orang per jam; rata-rata sepagi ${orang(lajuDatang(t).rata)}. Pola ini berasal dari jadwal terbang yang diasumsikan.`,
     rumus: [
       {
         nama: 'Tunggu rata-rata',
@@ -71,7 +71,7 @@ export function buatMetodologi(t: Temuan) {
         nama: 'Aliran keamanan',
         kalimat: 'Langkah paling lambat menentukan aliran seluruh jalur.',
         rumus: 'Batas atas = kapasitas terkecil dari baki, X-ray, ambil barang',
-        contoh: `Satu jalur melewatkan ${orang(T3.nilai.dasar.rata)} orang per jam. Dengan satu tempat baki lagi menjadi ${orang(T3.nilai.tambah1TempatBaki.rata)}.`,
+        contoh: `Aliran sebenarnya di bawah batas itu, karena langkahnya saling menunggu. Satu jalur melewatkan ${orang(T3.nilai.dasar.rata)} orang per jam. Dengan satu tempat baki lagi menjadi ${orang(T3.nilai.tambah1TempatBaki.rata)}.`,
       },
       {
         nama: 'Terlambat ke gate',
@@ -90,7 +90,7 @@ export function buatMetodologi(t: Temuan) {
       'Lama menunggu yang tertulis di terminal 3D adalah yang paling lama di antara orang yang sedang mengantre, jadi biasanya lebih besar daripada rata-rata di kartu.',
     ],
     peka: {
-      pembuka: 'Lama check-in dan waktu datang di sini asumsi. Karena itu keduanya digeser satu per satu, lalu ketiga kondisi dihitung ulang. Jadwal petugasnya tetap yang lama, tidak disusun ulang untuk asumsi yang baru.',
+      pembuka: 'Lama check-in diambil dari satu penelitian, waktu datang asumsi. Bandara lain bisa berbeda, jadi keduanya digeser satu per satu, lalu ketiga kondisi dihitung ulang. Jadwal petugasnya tetap yang lama, tidak disusun ulang untuk asumsi yang baru.',
       simpulan: arahTetap(t)
         ? `Arahnya tetap, besarnya berubah. Rata-rata jadwal baru lebih baik di semua keadaan itu, dan bila dilihat per pagi, lebih baik di ${orang(Math.min(...pagi))} sampai ${orang(Math.max(...pagi))} dari ${orang(t.T6.jumlahVariasi)} pagi. Jadi angka di situs ini bukan janji untuk bandara lain.`
         : 'Di sebagian keadaan arahnya ikut berubah, jadi hasil di situs ini hanya berlaku untuk asumsi yang ditulis di sini.',
@@ -102,8 +102,8 @@ export function buatMetodologi(t: Temuan) {
     batasan: [
       `Jumlah penumpang (${orang(T5.nilai.total)}) dan rata-rata lama layanan sama di setiap pagi, padahal hari nyata lebih beragam. Kami mencobanya: bila kursi yang terisi ${rentang(hari.kursiPersen.min, hari.kursiPersen.maks)}% dan lama layanan berubah sampai ${orang(hari.layananPersen)}% dari hari ke hari (ragam ini juga asumsi), yang terlambat turun dari ${orang(hari.awal)} menjadi ${orang(hari.jadwal)}, dan ${orang(hari.jadwalBaki)} bila ditambah tempat baki. Jadwal baru membaik di ${orang(hari.pagiMembaik)} dari ${orang(hari.pagi)} pagi, tetapi turunnya ${orang(hari.turunPersen)}%, bukan ${orang(hari.turunPersenDiSini)}%.`,
       'Check-in di simulasi ini tidak pernah menolak orang yang hampir terlambat. Bandara sungguhan biasanya menutup check-in sebelum pesawat berangkat.',
-      `"Jam petugas sama" berarti jam yang dijadwalkan. Loket yang tutup tetap menyelesaikan orang terakhirnya, seluruhnya sekitar ${orang(tinjauan.lewatJadwalMenit)} menit petugas sepagi.`,
-      'Penumpang memilih antrean terpendek, tidak pindah, dan tidak pulang karena lama menunggu.',
+      `"Jam petugas sama" berarti jam yang dijadwalkan. Loket yang tutup tetap menyelesaikan orang terakhirnya, seluruhnya sekitar ${orang(tinjauan.lewatJadwalMenit)} menit petugas sepagi. Bila antreannya belum habis pukul 10.00, kerja sesudahnya ditulis sebagai jam lembur.`,
+      `Penumpang memilih antrean terpendek, tidak pindah, dan tidak pulang karena lama menunggu. Bila mereka asal memilih baris, tunggu check-in naik dari ${angka(T1.nilai.tungguRataBanyak.rata, 1)} menjadi ${angka(T1.nilai.tungguRataAsalPilih.rata, 1)} menit dan yang terlambat dari ${orang(T5.nilai.awal.rata)} menjadi ${orang(tinjauan.asalPilihTerlambat)}.`,
       `Jalan ke loket ${a.jalanKeLoketDetik} detik di banyak antrean, dan ${rentang(a.jalanSatuAntreanDetik.min, a.jalanSatuAntreanDetik.maks)} detik di satu antrean. Karena itu tunggunya ${angka(T1.nilai.tungguRataSatu.rata, 1)} menit di satu antrean dan ${angka(T1.nilai.tungguRataBanyak.rata, 1)} di banyak antrean. Bedanya nyata tetapi kecil, sekitar ${orang(tinjauan.selisihTungguDetik)} detik. Denah lain bisa memberi hasil lain.`,
       `Tempat baki menolong selama X-ray cukup cepat. Bila satu baki butuh ${a.xrayContohTerbalikDetik} detik, X-ray yang menjadi hambatan.`,
       `Tempat baki tambahan dianggap tidak butuh petugas baru. Bila satu petugas untuk dua jalur diambil dari loket, yang terlambat menjadi ${orang(peka.satuPetugasUntukDuaJalur.rata)} orang, lebih buruk daripada kondisi awal.`,
@@ -111,7 +111,7 @@ export function buatMetodologi(t: Temuan) {
       'Petugas bisa pindah tepat pada pergantian jam, tanpa istirahat. Jadwal nyata lebih kaku, jadi manfaatnya bisa lebih kecil.',
       'Pesawat selalu tepat waktu, dan tiap orang dihitung sendiri, bukan rombongan.',
       'Tidak semua orang di antrean dan ruang tunggu digambar, supaya terminalnya tetap lapang. Lama antre, grafik antrean, dan semua angka lain tetap dihitung dari semua penumpang.',
-      'Besarnya perubahan hanya berlaku untuk terminal ini. Lama layanan adalah asumsi; ukur dulu di lapangan sebelum memakai hasilnya untuk keputusan.',
+      'Besarnya perubahan hanya berlaku untuk terminal ini. Lama check-in berasal dari satu penelitian di Bali dan sisanya kebanyakan asumsi; ukur dulu di lapangan sebelum memakai hasilnya untuk keputusan.',
       'Lama berjalan antartempat adalah asumsi, bukan diukur dari gambar. Di layar orang bisa berjalan santai atau berhenti sebentar supaya waktunya cocok.',
     ],
     batasanSumber: {

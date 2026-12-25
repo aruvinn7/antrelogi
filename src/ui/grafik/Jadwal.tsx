@@ -6,8 +6,8 @@ import { AKHIR_MENIT, MENIT_BLOK, type DataJadwal } from './hitung'
 type Cara = 'rata' | 'gelombang'
 const PILIHAN = [{ id: 'rata', label: 'Sama sepanjang pagi' }, { id: 'gelombang', label: 'Mengikuti keramaian' }] as const
 
-export function Jadwal({ data }: { data: DataJadwal }) {
-  const [cara, setCara] = useState<Cara>('rata')
+export function Jadwal({ data, pilih }: { data: DataJadwal; pilih?: string | undefined }) {
+  const [cara, setCara] = useState<Cara>(pilih === 'gelombang' ? 'gelombang' : 'rata')
   const lain: Cara = cara === 'rata' ? 'gelombang' : 'rata'
   const loket = gunakanLuncur(data[cara].loket)
   const antre = gunakanLuncur(data[cara].antre.map((a) => a.orang))

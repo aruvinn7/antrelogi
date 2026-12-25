@@ -8,6 +8,7 @@ import {
   TROLI, warnaKoperTiba, X_DATANG, X_LERENG, Y_RENDAH, yBan, yTurun, Z_BAN, Z_LERENG, type LetakForklift,
 } from '../gerak-tiba'
 import { pinjamBahanLuar } from '../prosedural/bahan-luar'
+import { beriPengemudi } from '../prosedural/pengemudi'
 import { buatSemak } from '../prosedural/tumbuhan'
 import { rakit } from '../rakit'
 import type { Bingkai, PembuatBagian } from '../tipe'
@@ -295,7 +296,7 @@ export const buatLantai1: PembuatBagian = (alat) => {
   const semak = letakSemak(), gSemak = buatSemak(), mSemak = pudar.tambah(instans('semak-lantai1', gSemak, pinjamBahanLuar(alat).daun, semak.length))
   semak.forEach((q, i) => tulisMatriks(mSemak.instanceMatrix.array, i, q.x, q.y, q.z, q.arah, q.s)); mSemak.count = semak.length
   const mSemakModel = new ModelLod(mSemak, alat, 'semak')
-  const mKoperModel = new ModelLod(mKoper, alat, 'koper-bagasi', rebahkan), mTraktorModel = new ModelLod(mTraktor, alat, 'traktor')
+  const mKoperModel = new ModelLod(mKoper, alat, 'koper-bagasi', rebahkan), mTraktorModel = new ModelLod(mTraktor, alat, 'traktor', beriPengemudi)
   const gelap = buatBahanBayangan({ tinggi: 1.5 }), bayangan = [mGerbong, mTraktor, mForklift].map((m) => { const b = new InstancedMesh(m.geometry, gelap, m.instanceMatrix.count); b.instanceMatrix = m.instanceMatrix; b.name = `bayangan-${m.name}`; b.frustumCulled = false; b.count = 0; akar.add(b); return { b, m } })
 
   const tulis = (m: InstancedMesh, x: number, y: number, z: number, arah: number, s = 1) => { if (m.count < m.instanceMatrix.count) tulisMatriks(m.instanceMatrix.array, m.count++, x, y, z, arah, s) }

@@ -1,20 +1,19 @@
 import { gunakanKeadaan } from '../keadaan'
 import { identitas } from '../konten/identitas'
-import { alamatPos, alamatTur } from './tautan'
+import { alamatNavigasi } from './tautan'
 import { bukaDialog } from './dialogKeadaan'
 import { Merek } from './Merek'
 
 export const NAVIGASI = [
-  { hash: '#ringkasan', nama: 'Tur', halaman: 'tur' },
-  { hash: '#simulator', nama: 'Simulator', halaman: 'simulator' },
-  { hash: '#metodologi', nama: 'Cara menghitung', halaman: 'metodologi' },
+  { nama: 'Tur', halaman: 'tur' },
+  { nama: 'Simulator', halaman: 'simulator' },
+  { nama: 'Cara menghitung', halaman: 'metodologi' },
 ] as const
 
 export function BilahAtas() {
   const halaman = gunakanKeadaan((s) => s.halaman)
-  const tur = gunakanKeadaan(alamatTur)
-  const pos = gunakanKeadaan((s) => s.pos)
-  const dariSimulator = gunakanKeadaan((s) => s.terminal === 'simulator')
+  const tur = gunakanKeadaan(alamatNavigasi('tur'))
+  const simulator = gunakanKeadaan(alamatNavigasi('simulator'))
   return (
     <header className="bilah-atas">
       <a className="merek" href="#ringkasan" aria-label={`${identitas.produk}, ke halaman awal`}>
@@ -23,7 +22,7 @@ export function BilahAtas() {
       <nav aria-label="Utama" className="nav-lebar">
         {NAVIGASI.filter((n) => n.halaman !== 'simulator').map((n) => (
           // "Tur" kembali ke pos terakhir, bukan mengulang dari awal
-          <a key={n.hash} href={n.halaman === 'tur' ? tur : n.hash} aria-current={halaman === n.halaman ? 'page' : undefined}>
+          <a key={n.halaman} href={n.halaman === 'tur' ? tur : '#metodologi'} aria-current={halaman === n.halaman ? 'page' : undefined}>
             {n.nama}
           </a>
         ))}
@@ -36,7 +35,7 @@ export function BilahAtas() {
         <button type="button" className="bilah-tanya" onClick={() => bukaDialog({ jenis: 'pintasan' })} aria-label="Tombol keyboard">
           ?
         </button>
-        <a className="tombol utama" href={halaman === 'simulator' ? tur : dariSimulator ? alamatPos(pos) : '#simulator'}>
+        <a className="tombol utama" href={halaman === 'simulator' ? tur : simulator}>
           {halaman === 'simulator' ? 'Kembali ke tur' : 'Buka simulator'}
         </a>
       </div>

@@ -1,11 +1,12 @@
 import { Color, DirectionalLight, HemisphereLight, NoToneMapping, SRGBColorSpace, Vector3, type Scene, type WebGLRenderer } from 'three'
+import { SURYA_KE } from './surya'
 
 /**
  * Arah menuju matahari, belum dinormalkan: komponen y = 1 supaya mudah dipakai untuk bayangan rata.
  * Datang dari kiri layar pada sudut kamera bawaan (azimut 62), sekitar 70 derajat dari arah pandang: muka depan (+z) terang, muka samping (+x) teduh,
  * dan bayangan jatuh ke kanan. Matahari yang searah kamera menyembunyikan semua bayangan di balik bendanya, dan maket tampak datar.
  */
-export const ARAH_SURYA = new Vector3(-0.55, 1, 0.6)
+export const ARAH_SURYA = new Vector3(SURYA_KE.x, SURYA_KE.y, SURYA_KE.z)
 const TEGAK = 1 / ARAH_SURYA.length()
 /** MeshStandardMaterial memindahkan ±5% cahaya difus ke kilap, sehingga putih berhenti di 249 (terukur). Dikembalikan di sini. */
 export const GANTI_KILAP = 1.056

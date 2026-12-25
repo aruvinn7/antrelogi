@@ -1,5 +1,5 @@
 import { KENDALI_AWAL, KENDALI_PERBAIKAN, type Coba, type Kendali } from '../mesin/tipe'
-import { nilaiAsumsi as a } from './asumsi'
+import { lajuDatang, nilaiAsumsi as a, tinjauan } from './asumsi'
 import { angka, angkaMenit, orang, rentang } from './format'
 import { SAAT_DATANG } from './momen'
 import type { Temuan } from './temuan'
@@ -74,7 +74,8 @@ const jadwalBaru: Kendali = { ...awal, jadwal: 'gelombang' }
 
 /** Penanda istilah: [[teks tampil|id glosarium]]. Paling banyak dua per kartu. */
 export function buatNaskah(t: Temuan) {
-  const { T0, T1, T2, T3, T4, T5 } = t
+  const { T1, T2, T3, T4, T5 } = t
+  const laju = lajuDatang(t)
   const bakiAmbilPetugas = T5.nilai.kepekaanPetugasBaki.satuPetugasUntukDuaJalur.rata
   const telat = { awal: T5.nilai.awal.rata, satu: T5.nilai.hanyaSatuAntrean.rata, jadwal: T5.nilai.hanyaJadwal.rata, baki: T5.nilai.jadwalDanTempatBaki.rata }
   const pembuka = {
@@ -93,13 +94,13 @@ export function buatNaskah(t: Temuan) {
       nama: 'Kedatangan',
       lantai: 'l2',
       judul: 'Penumpang datang bergelombang',
-      masalah: 'Mobil dan bus menumpuk, lalu sepi lagi.',
+      masalah: 'Saat tersibuk, antrean check-in penuh. Satu jam sebelumnya masih kosong.',
       coba: {
         ajakan: 'Bandingkan dua saat',
         satuan: 'Orang datang per jam',
         angka: [
-          { nilai: orang(T0.nilai.puncak.rata), besar: T0.nilai.puncak.rata, label: 'Setengah jam tersibuk', id: 'puncak', baik: true },
-          { nilai: orang(T0.nilai.rata), besar: T0.nilai.rata, label: 'Saat biasa, sekitar rata-rata', id: 'biasa' },
+          { nilai: orang(laju.puncak), besar: laju.puncak, label: 'Setengah jam tersibuk', id: 'puncak', baik: true },
+          { nilai: orang(laju.rata), besar: laju.rata, label: 'Saat biasa, rata-rata sepagi', id: 'biasa' },
         ],
         sakelar: [
           { id: 'puncak', label: 'kondisi awal', kendali: awal, jam: SAAT_DATANG.puncak, terlambat: telat.awal },
@@ -141,10 +142,10 @@ export function buatNaskah(t: Temuan) {
         arti: 'Bentuk antrean mengatur siapa yang dilayani dulu, jumlah loket mengatur seberapa cepat.',
         contoh: 'Bank memakai satu antrean bernomor, jadi yang datang dulu pasti dilayani dulu.',
       },
-      kenapa: 'Di satu antrean, loket menunggu orang terdepan berjalan. Di banyak antrean, orang berikutnya sudah dekat, tetapi nasibnya bergantung pada orang di depannya.',
+      kenapa: `Di satu antrean, orang terdepan berjalan lebih jauh ke loket, jadi yang terlambat naik dari ${orang(telat.awal)} menjadi ${orang(telat.satu)}. Di banyak antrean jalannya dekat, tetapi nasibnya bergantung pada orang di depannya.`,
       metode: 'rumus',
       rincian: `Tunggu rata-rata ${angka(T1.nilai.tungguRataBanyak.rata, 1)} menit di banyak antrean dan ${angka(T1.nilai.tungguRataSatu.rata, 1)} di satu antrean. Tunggu terlama ${orang(T1.nilai.palingLamaBanyak.rata)} dan ${orang(T1.nilai.palingLamaSatu.rata)} menit.`,
-      syarat: `Orang memilih baris terpendek dan tidak pindah. Jalan ke loket ${a.jalanKeLoketDetik} detik di banyak antrean, dan ${rentang(a.jalanSatuAntreanDetik.min, a.jalanSatuAntreanDetik.maks)} detik di satu antrean. Makin jauh jalannya, makin lama satu antrean.`,
+      syarat: `Orang memilih baris terpendek. Bila asal pilih, tunggunya ${orang(T1.nilai.tungguRataAsalPilih.rata)} menit dan yang terlambat ${orang(tinjauan.asalPilihTerlambat)}, bukan ${orang(telat.awal)}. Jalan ke loket ${a.jalanKeLoketDetik} detik di banyak antrean, dan ${rentang(a.jalanSatuAntreanDetik.min, a.jalanSatuAntreanDetik.maks)} detik di satu antrean.`,
       adegan: 'Area check-in di sisi kiri lantai 2. Penumpang berkoper mengantre di depan deretan loket.',
     },
     jadwal: {
@@ -230,10 +231,10 @@ export function buatNaskah(t: Temuan) {
       pelajaran: {
         judul: 'Penyebabnya antrean, bukan ban',
         konsep: 'Aliran nilai (value stream)',
-        arti: `Dari loket ke [[kereta|kereta-koper]] hanya ${angkaMenit(T4.nilai.sampaiKeKereta.rata)} menit. Yang lama adalah menunggu sebelum itu.`,
+        arti: `Dari loket ke [[kereta|kereta-koper]] hanya ${angkaMenit(T4.nilai.sampaiKeKereta.rata)} menit. Koper tertinggal karena pemiliknya lama antre di check-in.`,
         contoh: 'Di klinik, pasien sering lebih lama duduk menunggu daripada diperiksa.',
       },
-      kenapa: `Ban yang lebih cepat hanya memotong ${angkaMenit(T4.nilai.sampaiKeKereta.rata)} menit menjadi ${angkaMenit(T4.nilai.sampaiKeKeretaBan2xCepat.rata)} menit. Antrean check-in memakan waktu jauh lebih lama.`,
+      kenapa: `Ban yang lebih cepat hanya memotong ${angkaMenit(T4.nilai.sampaiKeKereta.rata)} menit menjadi ${angkaMenit(T4.nilai.sampaiKeKeretaBan2xCepat.rata)} menit. Koper paling lama menunggu keretanya berangkat, tetapi itu tidak membuatnya tertinggal.`,
       metode: 'alur',
       adegan: 'Area koper di lantai 1, di bawah check-in dan keamanan. Koper turun dari loket, diperiksa, disortir, lalu dimuat ke kereta. Yang tertinggal menumpuk di sebelah ban. Di sisi kiri, penumpang yang baru tiba mengambil bagasinya.',
     },

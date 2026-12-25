@@ -7,7 +7,8 @@ import { easeInOutCubic } from '../kamera'
 import { garisAntre, type GarisAntre } from '../posisi'
 import type { Bingkai, PembuatBagian } from '../tipe'
 import { goresan, LAPIS_LANTAI, pita as pitaLantai, RONA, tumpulkan } from './alur-lantai'
-import { Bentuk, Pudar, W } from './gedung'
+import { Bentuk, W } from './gedung'
+import { PudarInstans } from './keamanan'
 
 export type Ruas = readonly [x0: number, z0: number, x1: number, z1: number]
 type Titik = readonly (readonly [number, number])[]
@@ -162,7 +163,7 @@ const tiangPengganti = () => new Bentuk().batang(W.baja, [0, 0, 0], [0, 0.04, 0]
 const pitaPengganti = () => new Bentuk().kotak(W.biru, 0, 1, 0.87, 0.92, -0.004, 0.004, { r: 0 }).jadi()
 
 export const buatPembatas: PembuatBagian = ({ bahan, aset, hamparan }) => {
-  const akar = new Group(), pudar = new Pudar(akar), dinding = bahan.ambil('dinding'), gelap = buatBahanBayangan({ tinggi: 0.95 })
+  const akar = new Group(), pudar = new PudarInstans(akar), dinding = bahan.ambil('dinding'), gelap = buatBahanBayangan({ tinggi: 0.95 })
   akar.name = 'pembatas'
   const gt = tiangPengganti(), gp = pitaPengganti(), semua: { mesh: InstancedMesh; jenis: 0 | 1; bayang: boolean }[] = []
   const buat = (nama: string) => {

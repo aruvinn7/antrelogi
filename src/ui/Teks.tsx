@@ -7,9 +7,9 @@ import { bukaDialog } from './dialogKeadaan'
 
 const POLA = /\[\[([^|\]]+)\|([^\]]+)\]\]/g
 
-/** "X-ray" tidak dipenggal di tanda hubungnya. */
+/** "X-ray" dan "rata-rata" tidak dipenggal di tanda hubungnya. */
 const rapat = (s: string, kunci: number): ReactNode[] =>
-  s.split(/(X-ray)/).map((p, i) => (p === 'X-ray' ? (
+  s.split(/(X-ray|rata-rata(?:nya)?)/).map((p, i) => (i % 2 ? (
     <span key={`${kunci}-${i}`} className="rapat">
       {p}
     </span>
