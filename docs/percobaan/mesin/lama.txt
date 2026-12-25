@@ -1,0 +1,6 @@
+Node dingin 323 ms
+Node panas 238 ms
+Node panas 224 ms
+Edge CPU 1x lebih lambat {"8":[149],"40":[354,289]}
+Edge CPU 4x lebih lambat {"8":[438],"40":[1444,1211]}
+Edge CPU 6x lebih lambat {"8":[618],"40":[2235,2671]}

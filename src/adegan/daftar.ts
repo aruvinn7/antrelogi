@@ -1,0 +1,27 @@
+import { buatLantai2 } from './bagian/lantai2'
+import { buatOrang } from './bagian/orang'
+import { buatPembatas } from './bagian/pembatas'
+import { buatLabel } from './bagian/label'
+import { buatKeamanan } from './bagian/keamanan'
+import { buatKoper } from './bagian/koper'
+import { buatGedung } from './bagian/gedung'
+import { buatJalan } from './bagian/jalan'
+import { buatKendaraan } from './bagian/kendaraan'
+import { buatSekitar } from './bagian/sekitar'
+import { buatApron } from './bagian/apron'
+import type { PembuatBagian } from './tipe'
+
+/** Lantai tempat bagian dipasang. 'L2' = y dihitung dari muka lantai 2; 'T' dari tanah. */
+export const DAFTAR: readonly { nama: string; lantai: 'L1' | 'L2' | 'T'; buat: PembuatBagian }[] = [
+  { nama: 'sekitar', lantai: 'T', buat: buatSekitar },
+  { nama: 'jalan', lantai: 'T', buat: buatJalan },
+  { nama: 'kendaraan', lantai: 'T', buat: buatKendaraan },
+  { nama: 'apron', lantai: 'T', buat: buatApron },
+  { nama: 'gedung', lantai: 'T', buat: buatGedung },
+  { nama: 'lantai2', lantai: 'L2', buat: buatLantai2 },
+  { nama: 'pembatas', lantai: 'T', buat: buatPembatas },
+  { nama: 'keamanan', lantai: 'L2', buat: buatKeamanan },
+  { nama: 'koper', lantai: 'T', buat: buatKoper },
+  { nama: 'orang', lantai: 'T', buat: buatOrang },
+  { nama: 'label', lantai: 'T', buat: buatLabel },
+]

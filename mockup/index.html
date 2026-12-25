@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mockup warna terminal</title>
+<meta name="claude:search" content="Mockup 3D terminal bandara dua lantai untuk membandingkan tiga palet warna. Pengunjung memutar maket isometrik, memilih palet, dan membuka lantai 1 atau lantai 2. Menampilkan check-in, ruang tunggu, keamanan, sortir koper, jalan layang, pohon, dan pesawat.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap">
+<style>
+:root{color-scheme:light;--bg:#FFFFFF;--ink:#16232B;--main:#00708F;--sign:#FFCB52;--hot:#DB4A36;--line:#d5dad7}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Overpass,system-ui,sans-serif;overflow:hidden;transition:background .4s}
+#view{position:fixed;inset:0;touch-action:none;cursor:grab}
+#view:active{cursor:grabbing}
+canvas{display:block}
+.card{position:fixed;background:#fff;border-radius:14px;box-shadow:0 2px 16px #16232b24}
+#info{left:16px;top:16px;width:310px;padding:20px}
+h1{font-size:32px;line-height:1.05;font-weight:800;margin:0 0 8px}
+p{margin:0}
+#num{font-size:44px;line-height:1;font-weight:800;color:var(--main);margin-top:16px}
+#scale{height:12px;border-radius:6px;margin:16px 0 4px;background:linear-gradient(90deg,var(--cool,#35AECB),var(--sign),var(--hot))}
+.ends{display:flex;justify-content:space-between;font-size:14px}
+small{display:block;font-size:13px;margin-top:12px;opacity:.75}
+button{font:600 16px/1.2 Overpass,system-ui,sans-serif;min-height:44px;border:0;border-radius:10px;cursor:pointer;color:var(--ink);background:transparent;padding:4px 14px}
+button:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+#floors{right:16px;top:16px;padding:6px;display:flex;gap:4px}
+#floors [aria-pressed=true]{background:var(--main);color:#fff}
+#pals{left:50%;bottom:16px;transform:translateX(-50%);padding:8px;display:flex;gap:6px;max-width:calc(100% - 32px)}
+#pals button{text-align:left;padding:8px 12px;border:2px solid transparent}
+#pals [aria-pressed=true]{border-color:var(--ink)}
+.sw{display:flex;margin-top:6px;border-radius:5px;overflow:hidden;border:1px solid #16232b22}
+.sw i{height:18px;width:26px}
+.tag{position:fixed;left:0;top:0;background:var(--sign);color:var(--tagink,#16232B);font-weight:800;font-size:14px;line-height:1;padding:7px 9px 5px;border-radius:5px;white-space:nowrap;pointer-events:none;transition:opacity .25s}
+@media(max-width:760px){
+#info{right:16px;width:auto;padding:12px 14px}h1{font-size:22px;margin:0}#info .long,#num,#info small{display:none}#scale{margin:8px 0 2px}
+#floors{top:128px;right:auto;left:16px}
+#floors button{padding:4px 11px;font-size:15px}
+#pals{left:16px;right:16px;transform:none;padding:6px;gap:2px}#pals button{flex:1;padding:6px;font-size:14px}.sw i{flex:1;width:auto}
+.tag{font-size:13px;padding:5px 6px 3px}}
+</style>
+</head>
+<body>
+<div id="view" role="img" aria-label="Maket 3D terminal bandara dua lantai dengan jalan, pohon, gedung, dan pesawat"></div>
+<section id="info" class="card">
+<h1>Terminal dua lantai</h1>
+<p class="long">Warna penumpang menunjukkan lama mereka menunggu.</p>
+<p id="num">14 menit</p><p class="long">rata-rata antre check-in</p>
+<div id="scale"></div><div class="ends"><span>Baru datang</span><span>Terlalu lama</span></div>
+<small>Angka contoh, belum hasil simulasi. Geser untuk memutar, gulir atau cubit untuk memperbesar.</small>
+</section>
+<div id="floors" class="card" role="group" aria-label="Lantai"></div>
+<div id="pals" class="card" role="group" aria-label="Palet warna"></div>
+<div id="tags"></div>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+
+const PAL=[
+ {n:'Putih biru muda',bg:'#FFFFFF',floor:'#FFFFFF',main:'#35AECB',ui:'#00708F',ink:'#123F5C',sign:'#FFCB52',hot:'#DB4A36',tree:'#93BF9A',ground:'#F6F9FA',road:'#D3DCE1',city:'#FFFFFF',glass:'#A9DEEC'},
+ {n:'Rambu bandara',bg:'#F6F7F5',floor:'#E7EAE8',main:'#0B5C63',sign:'#FFC72C',hot:'#D9482B',tree:'#8FAE8B',ground:'#DDE3DC',road:'#A9B2B5',city:'#E9ECEA',glass:'#9CCBCB'},
+ {n:'Terong aprikot',bg:'#FAF6F4',floor:'#EFE8E6',main:'#5A2E55',sign:'#FFA766',hot:'#C8283C',tree:'#9DAA7F',ground:'#E8DFDA',road:'#B3A9AE',city:'#F1EAE7',glass:'#CDB4CB'}];
+const view=document.getElementById('view'),still=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.shadowMap.enabled=true;
+view.append(renderer.domElement);
+const scene=new THREE.Scene();scene.background=new THREE.Color();
+const cam=new THREE.OrthographicCamera(-1,1,1,-1,1,600);
+const ctl=new OrbitControls(cam,renderer.domElement);
+cam.position.set(150,130,150);ctl.target.set(4,9,0);ctl.enableDamping=true;ctl.minPolarAngle=.5;ctl.maxPolarAngle=1.25;ctl.minZoom=.6;ctl.maxZoom=5;
+scene.add(new THREE.HemisphereLight('#ffffff','#dfe3e4',1.85));
+const sun=new THREE.DirectionalLight('#ffffff',2);sun.position.set(20,110,85);sun.castShadow=true;
+sun.shadow.mapSize.set(4096,4096);Object.assign(sun.shadow.camera,{left:-110,right:110,top:110,bottom:-110,near:1,far:300});sun.shadow.normalBias=.15;scene.add(sun);
+
+// Satu bahan per peran warna, supaya ganti palet cukup mengubah bahan.
+const mat={};for(const k of['floor','main','sign','hot','tree','ground','road','city','glass'])mat[k]=new THREE.MeshLambertMaterial();
+Object.assign(mat.glass,{transparent:true,opacity:.42,depthWrite:false});
+mat.white=new THREE.MeshLambertMaterial({color:'#ffffff'});mat.ink=new THREE.MeshLambertMaterial({color:'#2b3940'});mat.trunk=new THREE.MeshLambertMaterial({color:'#9a7c62'});
+const box=new THREE.BoxGeometry(1,1,1),cyl=new THREE.CylinderGeometry(1,1,1,20),ball=new THREE.IcosahedronGeometry(1,2);
+const G=()=>{const g=new THREE.Group();scene.add(g);return g},ground=G(),f1=G(),f2=G(),shaft=G();
+const bins=new Map(),M=new THREE.Matrix4(),Q=new THREE.Quaternion(),V=(x,y,z)=>new THREE.Vector3(x,y,z),UP=V(0,1,0);
+function add(g,geo,m,x,y,z,sx,sy,sz,r=0){const k=g.id+geo.uuid+m;if(!bins.has(k))bins.set(k,{g,geo,m,a:[]});
+ bins.get(k).a.push(new THREE.Matrix4().compose(V(x,y,z),new THREE.Quaternion().setFromAxisAngle(UP,r),V(sx,sy,sz)))}
+const b=(g,m,x,y,z,sx,sy,sz,r)=>add(g,box,m,x,y+sy/2,z,sx,sy,sz,r); // y = alas
+let s=7;const rnd=()=>(s=s*16807%2147483647)/2147483647;
+
+// Tanah dan jalan
+b(ground,'ground',-2,-1.2,0,150,1,120);
+b(ground,'floor',52,-.2,0,42,.25,104);            // apron
+b(ground,'road',-52,-.2,0,13,.25,120);            // jalan bawah
+b(ground,'road',-10,-.2,42,72,.25,10);
+for(let z=-56;z<58;z+=6)b(ground,'white',-52,.05,z,.35,.05,3);
+for(let x=-40;x<24;x+=6)b(ground,'white',x,.05,42,3,.05,.35);
+b(ground,'sign',52,.05,0,36,.05,.4);b(ground,'sign',36,.05,0,.4,.05,14);
+for(const z of[-30,30])b(ground,'main',52,.05,z,36,.05,.3);
+// Jalan layang
+b(ground,'road',-32,6.2,0,11,.8,70);
+for(const x of[-37.4,-26.6])b(ground,'white',x,7,0,.3,.9,70);
+for(let z=-32;z<=32;z+=12.8)b(ground,'white',-32,0,z,2,6.2,2);
+for(const d of[-1,1]){const r=new THREE.Mesh(box,mat.road);r.scale.set(11,.8,25);r.position.set(-32,3.1,d*46.7);r.rotation.x=d*.26;r.castShadow=r.receiveShadow=true;ground.add(r)}
+for(let z=-30;z<=30;z+=5)b(ground,'white',-32,7,z,.3,.05,2.4);
+b(ground,'main',-28,11.2,0,6,.4,30);for(const z of[-14,0,14])b(ground,'white',-27.4,7,z,.4,4.2,.4);
+// Parkir
+b(ground,'road',-6,-.2,25,30,.25,11);
+for(let x=-20;x<=8;x+=3.1)b(ground,'white',x,.05,28,.15,.05,4.6);
+// Gedung sekitar
+const tower=(x,z,w,h,d,m='city')=>{b(ground,m,x,-.2,z,w,h,d);b(ground,'road',x,h-.2,z,w+.7,.6,d+.7);b(ground,'white',x,h+.35,z,w-.5,.12,d-.5);for(let y=3;y<h-2;y+=3)b(ground,'glass',x,y,z,w+.15,1.3,d+.15)};
+tower(-67,-42,13,30,14);tower(-68,-20,12,18,16);tower(-68,3,12,24,12);tower(-67,24,13,13,18);tower(-67,47,12,20,14);
+tower(-34,-56,16,12,8);tower(-10,-52,18,17,11);tower(14,-52,16,9,11);
+b(ground,'white',36,0,-46,3.4,22,3.4);add(ground,cyl,'main',36,22.6,-46,4.2,1.2,4.2);add(ground,cyl,'glass',36,24.8,-46,4.8,3.2,4.8);add(ground,cyl,'white',36,24.8,-46,2.6,3.2,2.6);add(ground,cyl,'main',36,26.8,-46,5.2,.8,5.2);b(ground,'sign',36,27,-46,.3,5,.3);
+// Pohon
+const tree=(x,z,k=1)=>{add(ground,cyl,'trunk',x,1.2*k,z,.25*k,2.6*k,.25*k);add(ground,ball,'tree',x,3.7*k,z,1.9*k,2.1*k,1.9*k);add(ground,ball,'tree',x+.9*k,2.9*k,z+.5*k,1.3*k,1.3*k,1.3*k)};
+for(let z=-54;z<56;z+=7){tree(-43,z,.9+rnd()*.4);tree(-59.8,z+3,.8+rnd()*.3)}
+for(let x=-24;x<26;x+=6.5){tree(x,34,.9+rnd()*.4);tree(x+3,50,1+rnd()*.5);tree(x,-39,1+rnd()*.5)}
+for(let i=0;i<16;i++)tree(-20+rnd()*44,-22-rnd()*13,.8+rnd()*.5);
+
+// Dua pelat lantai dengan dinding belakang utuh dan dinding depan rendah
+for(const g of[f1,f2]){b(g,'white',0,-.6,0,49,.6,29);b(g,'floor',0,0,0,48,.08,28);
+ b(g,'white',-24.2,0,0,.4,g===f1?5:4.6,28.8);b(g,'white',0,0,-14.2,48.8,g===f1?5:4.6,.4);
+ b(g,'main',-24.2,g===f1?5:4.6,0,.5,.35,28.9);b(g,'main',0,g===f1?5:4.6,-14.2,48.9,.35,.5);
+ b(g,'glass',24.2,0,0,.15,1.4,28.4);b(g,'glass',0,0,14.2,48.4,1.4,.15)}
+// Lantai 2: check-in di kiri, ruang tunggu di kanan
+for(let i=0;i<8;i++){const z=-11.5+i*3.1;b(f2,'main',-7,0,z,1.2,1.15,2);b(f2,'white',-7,1.15,z,1.4,.12,2.2);b(f2,'ink',-6.7,1.27,z+.4,.12,.6,.8);b(f2,'floor',-7.2,0,z+1.5,2.4,.5,.8)}
+b(f2,'white',-4,0,-.7,.3,3.4,24.5);b(f2,'sign',-3.95,2.5,-.7,.5,.9,24.5);
+b(f2,'glass',2,0,0,.15,3.2,28);for(let z=-14;z<=14;z+=4)b(f2,'white',2,0,z,.22,3.2,.22);
+b(f2,'white',2,3.2,0,.3,.2,28);
+for(let r=0;r<5;r++)for(let c=0;c<4;c++){const x=8+c*3.4,z=-9+r*4.4;b(f2,'main',x,.45,z,.8,.18,3.2);b(f2,'main',x-.4,.5,z,.14,.9,3.2);b(f2,'ink',x,0,z,.15,.45,2.6)}
+b(f2,'white',21.5,0,-10.5,4,3,5);b(f2,'sign',19.4,2.2,-10.5,.25,.7,5);b(f2,'sign',22.3,0,4,1,1.2,2.4);
+for(const x of[-1.2,4.4]){b(f2,'ink',x,.05,11,1.8,.1,4.5);for(const d of[-1,1])b(f2,'main',x+d,0,11,.16,1.1,4.8)}
+// Lantai 1: keamanan di belakang, koper di depan
+b(f1,'white',0,0,.6,48,1.6,.3);b(f1,'main',0,1.6,.6,48,.15,.35);
+for(let i=0;i<4;i++){const z=-11.8+i*3.1;b(f1,'ink',4,.75,z,13,.12,.9);for(const x of[-2,4,10])b(f1,'white',x,0,z,.3,.75,.8);
+ b(f1,'white',4,.3,z,3,1.9,1.5);b(f1,'main',4,2.2,z,3.1,.2,1.6);b(f1,'ink',2.48,.9,z,.06,.8,1);b(f1,'ink',5.52,.9,z,.06,.8,1);
+ for(const d of[-.55,.55])b(f1,'main',4,0,z+1.45+d,.35,2.4,.16);b(f1,'sign',4,2.4,z+1.45,.4,.25,1.3)}
+const loop=[[-18,3.2],[17,3.2],[17,8],[-18,8]];
+b(f1,'ink',-.5,.7,3.2,36.4,.15,1.4);b(f1,'ink',-.5,.7,8,36.4,.15,1.4);for(const x of[-18,17])b(f1,'ink',x,.7,5.6,1.4,.15,6.2);
+for(let x=-17;x<=17;x+=4.2)for(const z of[3.2,8])b(f1,'white',x,0,z,.3,.7,1.1);
+b(f1,'main',-6,.85,3.2,3,1.7,2);b(f1,'sign',-6,2.55,3.2,3.1,.2,2.1);
+for(let i=0;i<5;i++){const x=-13+i*7;b(f1,'sign',x,.35,9.8,1.5,.12,2.4);b(f1,'main',x,.3,12.3,2.6,.25,1.9);for(const d of[-1.2,1.2])b(f1,'white',x+d,.5,12.3,.12,.9,1.9);b(f1,'ink',x,0,12.3,2.2,.3,1.6);
+ for(let k=0;k<3;k++)b(f1,['hot','white','sign'][(i+k)%3],x-.75+k*.75,.55,12.3,.6,.8+rnd()*.4,1.1)}
+b(shaft,'glass',-18,0,3.2,1.8,1,1.8);
+// Garbarata
+b(f2,'white',28,.2,0,8,2.7,2.8);b(f2,'glass',28,1,0,8.05,1,2.86);b(f2,'main',32.4,0,0,1.8,3.1,3.6);
+// Benda apron
+for(let i=0;i<4;i++){b(ground,'main',35+i*3.2,.5,17,2.6,.3,1.8);b(ground,'ink',35+i*3.2,0,17,2,.5,1.4);b(ground,['sign','hot','white','sign'][i],35+i*3.2,.8,17,2,1.1,1.4)}
+b(ground,'sign',31.4,.4,17,2.2,1.2,1.7);b(ground,'white',50,.4,-15,6,2.2,2.4);b(ground,'main',54,.4,-15,2,2.2,2.4);b(ground,'ink',51,0,-15,7,.4,2);
+
+for(const{g,geo,m,a}of bins.values()){const i=new THREE.InstancedMesh(geo,mat[m],a.length);a.forEach((x,n)=>i.setMatrixAt(n,x));if(m!=='glass'){i.castShadow=true;i.receiveShadow=true}g.add(i)}
+
+// Pesawat, hidung menghadap terminal
+{const p=new THREE.Group();p.position.set(33.5,4.6,0);ground.add(p);const mk=(g,m)=>{const o=new THREE.Mesh(g,mat[m]);o.castShadow=o.receiveShadow=true;p.add(o);return o};
+const pr=[[0,0],[.7,.25],[1.35,.95],[1.8,2.2],[2,4],[2,22],[1.7,26],[1,30],[.25,33]].map(q=>new THREE.Vector2(...q));
+mk(new THREE.LatheGeometry(pr,32),'white').rotation.z=-Math.PI/2;
+const wing=(pts,t,m)=>{const sh=new THREE.Shape(pts.map(q=>new THREE.Vector2(...q)));return mk(new THREE.ExtrudeGeometry(sh,{depth:t,bevelEnabled:false}),m)};
+for(const d of[1,-1]){let w=wing([[11,0],[17.5,d*16],[19.5,d*16],[18,0]],.35,'floor');w.rotation.x=Math.PI/2;w.position.y=-.7;
+ w=wing([[28,0],[30.6,d*6],[32,d*6],[31.8,0]],.25,'floor');w.rotation.x=Math.PI/2;w.position.y=.6;
+ const e=mk(cyl,'main');e.scale.set(1.05,3.6,1.05);e.rotation.z=Math.PI/2;e.position.set(12.4,-1.9,d*5.6);
+ const l=mk(box,'ink');l.scale.set(.5,2,1);l.position.set(15.5,-3.6,d*2.2);
+ const n=mk(box,'ink');n.scale.set(19,.42,.05);n.position.set(13.5,.55,d*1.95)}
+const t=wing([[26.5,1.2],[30.4,7.6],[33,7.6],[32,.6]],.35,'main');t.position.z=-.17;
+const s2=wing([[29.2,5.6],[30.4,7.6],[33,7.6],[32.7,5.6]],.45,'sign');s2.position.z=-.22;
+const c=mk(box,'ink');c.scale.set(.9,.6,2);c.position.set(1.7,.75,0);const g=mk(box,'ink');g.scale.set(.5,2.4,.6);g.position.set(4,-3.4,0)}
+
+// Orang: badan dan kepala, warna mengikuti lama menunggu
+const nP=230,body=new THREE.InstancedMesh(new THREE.CapsuleGeometry(.3,.75,4,10),new THREE.MeshLambertMaterial(),nP),head=new THREE.InstancedMesh(new THREE.SphereGeometry(.24,12,10),new THREE.MeshLambertMaterial(),nP);
+const mini=(g,n,geo=box)=>{const m=new THREE.InstancedMesh(geo,new THREE.MeshLambertMaterial(),n);m.castShadow=true;m.frustumCulled=false;g.add(m);return m};
+const ppl={f1:[],f2:[]};
+const track=pts=>{const L=[0];for(let i=1;i<pts.length;i++)L.push(L[i-1]+Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]));const T=L.at(-1);return{T,at(d){d=((d%T)+T)%T;let i=1;while(L[i]<d)i++;const k=(d-L[i-1])/(L[i]-L[i-1]),a=pts[i-1],c=pts[i];return[a[0]+(c[0]-a[0])*k,a[1]+(c[1]-a[1])*k]}}};
+const snake=[];for(let i=0;i<7;i++){const x=-21+i*1.75;snake.push(i%2?[x,8]:[x,-10],i%2?[x,-10]:[x,8])}
+const sn=track(snake);for(let i=0;i<84;i++)ppl.f2.push({t:sn,d:i*sn.T/84,v:.7});
+for(let i=0;i<8;i++)ppl.f2.push({x:-8.6,z:-11.5+i*3.1,w:.9},{x:-5.6,z:-11.5+i*3.1,w:-1});
+for(let r=0;r<5;r++)for(let c=0;c<4;c++)for(let k=0;k<3;k++)if(rnd()<.6)ppl.f2.push({x:8.05+c*3.4,z:-10+r*4.4+k,w:rnd()*.35,sit:1});
+for(let i=0;i<4;i++){const z=-11.8+i*3.1+1.45,t=track([[-22,z],[18,z]]);for(let k=0;k<13;k++)ppl.f1.push({t,d:(k<10?k*1.9:21+(k-10)*6),v:.6,q:1})}
+for(const x of[-10,3,12])ppl.f1.push({x,z:10.5,w:-1});
+const set={};for(const f of['f1','f2']){const g=f==='f1'?f1:f2,n=ppl[f].length;set[f]={b:mini(g,n,body.geometry),h:mini(g,n,head.geometry)};ppl[f].forEach((p,i)=>set[f].h.setColorAt(i,new THREE.Color(['#e8b48c','#c68a5e','#9b6743'][i%3])))}
+const bags=mini(f1,34),lt=track([...loop,loop[0]]),trays=mini(f1,20);
+const nC=26,carB=mini(ground,nC),carT=mini(ground,nC),carW=mini(ground,nC);
+const cars=[];for(let i=0;i<8;i++)cars.push({x:i%2?-49:-55,o:i*15,dir:i%2?1:-1});for(let i=0;i<6;i++)cars.push({x:-34,y:7,o:i*10+4,dir:1,up:1});for(let i=0;i<4;i++)cars.push({z:i%2?39.8:44.2,o:i*17,dir:i%2?1:-1});for(let i=0;i<8;i++)cars.push({px:-18.4+[0,1,2,4,5,7,8,9][i]*3.1-.05,pz:27.2});
+
+let P=PAL[0];const cA=new THREE.Color(),cB=new THREE.Color(),cC=new THREE.Color(),cO=new THREE.Color();
+const heat=w=>w<0?cO.set('#ffffff'):w<.5?cO.copy(cA).lerp(cB,w*2):cO.copy(cB).lerp(cC,w*2-1);
+const put=(m,i,x,y,z,sx=1,sy=1,sz=1,r=0)=>m.setMatrixAt(i,M.compose(V(x,y,z),Q.setFromAxisAngle(UP,r),V(sx,sy,sz)));
+function live(t){
+ for(const f of['f1','f2'])ppl[f].forEach((p,i)=>{let x=p.x,z=p.z,w=p.w;if(p.t){const d=(p.d+t*p.v)%p.t.T;[x,z]=p.t.at(d);w=d/p.t.T;if(p.q)w=x>5?.05:Math.min(1,w*1.5)}
+  const y=p.sit?.95:.72;put(set[f].b,i,x,y,z,1,p.sit?.75:1,1);put(set[f].h,i,x,y+(p.sit?.7:.92),z);set[f].b.setColorAt(i,heat(w))});
+ for(let i=0;i<34;i++){const[x,z]=lt.at(i*lt.T/34+t*1.6);put(bags,i,x,1.25,z,.95,.75,.6,i);bags.setColorAt(i,[cA,cB,cC,cO.set('#fff')][i%4])}
+ for(let i=0;i<20;i++){const x=-2+((i%5)*2.6+t*.8)%12;put(trays,i,x,1,-11.8+(i/5|0)*3.1,.8,.25,.6);trays.setColorAt(i,cO.set('#c3cbcc'))}
+ cars.forEach((c,i)=>{let x,y=(c.y||0)+.35,z,r=0;const u=((c.o+t*(c.up?3:7))%(c.up?66:c.z?68:118));
+  if(c.px){x=c.px+1.55;z=c.pz;r=Math.PI/2}else if(c.z){z=c.z;x=c.dir>0?-44+u:24-u}else{x=c.x;const h=c.up?33:59;z=c.dir>0?-h+u:h-u;r=Math.PI/2}
+  const bus=i===3||i===10,L=bus?8:4,H=bus?2.2:.85;put(carB,i,x,y+H/2,z,L,H,bus?2.3:1.8,r);put(carT,i,x,y+(bus?1.5:H+.3),z,L*(bus?.97:.55),bus?.8:.65,bus?2.36:1.6,r);put(carW,i,x,y-.1,z,L*.8,.45,1.6,r);
+  carB.setColorAt(i,bus?cA:i%4===0?cB:cO.set('#ffffff'));carT.setColorAt(i,cO.set('#46565e'));carW.setColorAt(i,cO.set('#2b3940'))});
+ for(const m of[bags,trays,carB,carT,carW,set.f1.b,set.f1.h,set.f2.b,set.f2.h]){m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true}}
+
+// Label rambu
+const TAG=[['Check-in',f2,-14,5,-1],['Ruang tunggu',f2,13,5,-1],['Keamanan',f1,4,4,-7],['Koper',f1,2,3,8],['Jalan layang',ground,-32,9,20],['Apron',ground,52,3,27]].map(([n,g,x,y,z])=>{const e=document.createElement('div');e.className='tag';e.textContent=n;document.getElementById('tags').append(e);return{e,g,p:V(x,y,z)}});
+const FL=[['both','Keduanya'],['f2','Lantai 2'],['f1','Lantai 1']];let mode='both',lift=24;
+const group=(id,list,on)=>{const el=document.getElementById(id);el.innerHTML=list.map((h,i)=>`<button id="${id}-${i}">${h}</button>`).join('');const pick=i=>{[...el.children].forEach((c,n)=>c.setAttribute('aria-pressed',n===i));on(i)};[...el.children].forEach((c,i)=>c.onclick=()=>pick(i));pick(0)};
+group('floors',FL.map(f=>f[1]),i=>{mode=FL[i][0]});
+group('pals',PAL.map(p=>`${p.n}<span class="sw">${['main','sign','hot','tree','floor'].map(k=>`<i style="background:${p[k]}"></i>`).join('')}</span>`),i=>{P=PAL[i];for(const k in mat)if(P[k])mat[k].color.set(P[k]);mat.ink.color.set(P.ink||'#2b3940');scene.background.set(P.bg);cA.set(P.main);cB.set(P.sign);cC.set(P.hot);const r=document.documentElement.style;r.setProperty('--cool',P.main);for(const k of['bg','main','sign','hot'])r.setProperty('--'+k,k==='main'&&P.ui||P[k])});
+
+let W,H;function size(){W=innerWidth;H=innerHeight;renderer.setSize(W,H);const a=W/H,h=Math.max(W<760?40:43,(W<760?46:66)/a);cam.top=h;cam.bottom=-h;cam.left=-h*a;cam.right=h*a;
+ cam.setViewOffset(W,H,W>1000?-110:0,W<760?-40:10,W,H);cam.updateProjectionMatrix()}
+addEventListener('resize',size);size();
+const v=V(0,0,0);let t0=performance.now(),T=20;
+renderer.setAnimationLoop(now=>{const dt=Math.min(.05,(now-t0)/1000);t0=now;if(!still)T+=dt;
+ const goal=mode==='both'?24:7;lift+=(goal-lift)*(still?1:1-Math.exp(-dt*6));f2.position.y=lift;f2.visible=mode!=='f1';shaft.scale.y=Math.max(.1,lift-.6);shaft.visible=mode!=='f1';
+ live(T);ctl.update();renderer.render(scene,cam);
+ for(const g of TAG){v.copy(g.p);if(g.g===f2)v.y+=lift;v.project(cam);const hide=(g.g===f2&&mode==='f1')||(g.g===f1&&mode==='f2');g.e.style.opacity=hide?0:1;g.e.style.transform=`translate(${Math.max(62,Math.min(W-62,(v.x+1)/2*W))}px,${(1-v.y)/2*H}px) translate(-50%,-50%)`}});
+</script>
+</body>
+</html>

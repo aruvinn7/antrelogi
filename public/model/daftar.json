@@ -1,0 +1,1708 @@
+{
+ "satuan": "meter",
+ "sumbu": "+Y atas, depan +X (pesawat: hidung di x = 0, badan ke +X)",
+ "namaNode": "<mesh>_LOD0..2; orang dan petugas juga _LOD3",
+ "aset": {
+  "baki": {
+   "berkas": "baki.glb",
+   "byte": 10544,
+   "mesh": {
+    "baki": {
+     "segitiga": [
+      154,
+      54,
+      18
+     ],
+     "verteks": [
+      180,
+      56,
+      36
+     ],
+     "bahan": [
+      "biru",
+      "biru-tua"
+     ],
+     "panggilanGambar": 1,
+     "ukuran": [
+      0.602,
+      0.13,
+      0.42
+     ],
+     "min": [
+      -0.301,
+      0.0,
+      -0.21
+     ],
+     "maks": [
+      0.301,
+      0.13,
+      0.21
+     ]
+    }
+   }
+  },
+  "bus-roda": {
+   "berkas": "bus-roda.glb",
+   "byte": 53388,
+   "mesh": {
+    "bus-roda": {
+     "segitiga": [
+      1210,
+      274,
+      64
+     ],
+     "verteks": [
+      1616,
+      258,
+      60
+     ],
+     "bahan": [
+      "karet",
+      "logam"
+     ],
+     "panggilanGambar": 1,
+     "ukuran": [
+      0.952,
+      0.952,
+      0.291
+     ],
+     "min": [
+      -0.476,
+      -0.476,
+      -0.146
+     ],
+     "maks": [
+      0.476,
+      0.476,
+      0.146
+     ]
+    }
+   }
+  },
+  "bus": {
+   "berkas": "bus.glb",
+   "byte": 201704,
+   "mesh": {
+    "bus": {
+     "segitiga": [
+      2814,
+      1000,
+      402
+     ],
+     "verteks": [
+      3278,
+      1650,
+      588
+     ],
+     "bahan": [
+      "abu",
+      "biru",
+      "biru-tua",
+      "karet",
+      "logam",
+      "menyala",
+      "warna-instance"
+     ],
+     "panggilanGambar": 1,
+     "ukuran": [
+      9.78,
+      2.802,
+      2.72
+     ],
+     "min": [
+      -4.82,
+      0.38,
+      -1.36
+     ],
+     "maks": [
+      4.96,
+      3.182,
+      1.36
+     ]
+    }
+   },
+   "roda": {
+    "mesh": "bus-roda",
+    "posisi": [
+     [
+      -2.7,
+      0.48,
+      -1.05
+     ],
+     [
+      -2.7,
+      0.48,
+      1.05
+     ],
+     [
+      3.0,
+      0.48,
+      -1.05
+     ],
+     [
+      3.0,
+      0.48,
+      1.05
+     ]
+    ],
+    "skala": 1
+   }
+  },
+  "gerbang-pindai": {
+   "berkas": "gerbang-pindai.glb",
+   "byte": 71920,
+   "mesh": {
+    "gerbang-pindai": {
+     "segitiga": [
+      1234,
+      426,
+      124
+     ],
+     "verteks": [
+      1364,
+      684,
+      248
+     ],
+     "bahan": [
+      "biru",
+      "biru-tua",
+      "karet",
+      "koral",
+      "menyala",
+      "putih"
+     ],
+     "panggilanGambar": 1,
+     "ukuran": [
+      0.66,
+      2.3,
+      1.1
+     ],
+     "min": [
+      -0.33,
+      0.0,
+      -0.55
+     ],
+     "maks": [
+      0.33,
+      2.3,
+      0.55
+     ]
+    }
+   }
+  },
+  "kepala-garbarata": {
+   "berkas": "kepala-garbarata.glb",
+   "byte": 182884,
+   "mesh": {
+    "kepala-garbarata": {
+     "segitiga": [
+      4152,
+      1404,
+      508
+     ],
+     "verteks": [
+      3096,
+      2368,
+      900
+     ],
+     "bahan": [
+      "ban",
+      "biru",
+      "kaca",
+      "karet",
+      "kuning",
+      "logam",
+      "menyala",
+      "putih"
+     ],
+     "panggilanGambar": 2,
+     "ukuran": [
+      6.576,
+      6.411,
+      4.275
+     ],
+     "min": [
+      -4.286,
+      0.009,
+      -1.665
+     ],
+     "maks": [
+      2.29,
+      6.42,
+      2.61
+     ]
+    }
+   }
+  },
+  "kereta": {
+   "berkas": "kereta.glb",
+   "byte": 119004,
+   "mesh": {
+    "kereta": {
+     "segitiga": [
+      2324,
+      708,
+      444
+     ],
+     "verteks": [
+      2080,
+      1272,
+      752
+     ],
+     "bahan": [
+      "ban",
+      "biru",
+      "biru-tua",
+      "karet",
+      "kuning",
+      "logam",
+      "putih"
+     ],
+     "panggilanGambar": 1,
+     "ukuran": [
+      2.753,
+      1.486,
+      1.54
+     ],
+     "min": [
+      -1.25,
+      0.004,
+      -0.77
+     ],
+     "maks": [
+      1.503,
+      1.49,
+      0.77
+     ]
+    }
+   }
+  },
+  "koper-bagasi": {
+   "berkas": "koper-bagasi.glb",
+   "byte": 44276,
+   "mesh": {
+    "koper-bagasi": {
+     "segitiga": [
+      608,
+      208,
+      28
+     ],
+     "verteks": [
+      826,
+      336,
+      48
+     ],
+     "bahan": [
+      "karet",
+      "warna-instance"
+     ],
+     "panggilanGambar": 1,
+     "ukuran": [
+      0.29,
+      0.761,
+      0.476
+     ],
+     "min": [
+      -0.145,
+      0.0,
+      -0.238
+     ],
+     "maks": [
+      0.145,
+      0.761,
+      0.238
+     ]
+    }
+   }
+  },
+  "koper-kabin": {
+   "berkas": "koper-kabin.glb",
+   "byte": 55192,
+   "mesh": {
+    "koper-kabin": {
+     "segitiga": [
+      544,
+      208,
+      28
+     ],
+     "verteks": [
+      746,
+      328,
+      48
+     ],
+     "bahan": [
+      "karet",
+      "warna-instance"
+     ],
+     "panggilanGambar": 1,
+     "ukuran": [
+      0.22,
+      0.581,
+      0.366
+     ],
+     "min": [
+      -0.11,
+      0.0,
+      -0.183
+     ],
+     "maks": [
+      0.11,
+      0.581,
+      0.183
+     ]
+    },
+    "koper-gagang": {
+     "segitiga": [
+      68,
+      36,
+      24
+     ],
+     "verteks": [
+      132,
+      72,
+      48
+     ],
+     "bahan": [
+      "karet",
+      "logam"
+     ],
+     "panggilanGambar": 1,
+     "ukuran": [
+      0.028,
+      0.475,
+      0.22
+     ],
+     "min": [
+      -0.074,
+      0.53,
+      -0.11
+     ],
+     "maks": [
+      -0.046,
+      1.005,
+      0.11
+     ]
+    }
+   }
+  },
+  "kursi-tunggu": {
+   "berkas": "kursi-tunggu.glb",
+   "byte": 41016,
+   "mesh": {
+    "kursi-tunggu": {
+     "segitiga": [
+      600,
+      208,
+      34
+     ],
+     "verteks": [
+      980,
+      398,
+      68
+     ],
+     "bahan": [
+      "biru",
+      "karet",
+      "logam"
+     ],
+     "panggilanGambar": 1,
+     "ukuran": [
+      0.575,
+      0.85,
+      1.665
+     ],
+     "min": [
+      -0.305,
+      0.0,
+      -0.832
+     ],
+     "maks": [
+      0.27,
+      0.85,
+      0.832
+     ]
+    }
+   }
+  },
+  "loket": {
+   "berkas": "loket.glb",
+   "byte": 77588,
+   "mesh": {
+    "loket": {
+     "segitiga": [
+      1474,
+      434,
+      118
+     ],
+     "verteks": [
+      1532,
+      746,
+      236
+     ],
+     "bahan": [
+      "biru",
+      "biru-tua",
+      "karet",
+      "logam",
+      "menyala",
+      "putih"
+     ],
+     "panggilanGambar": 1,
+     "ukuran": [
+      0.83,
+      1.6,
+      1.56
+     ],
+     "min": [
+      -0.45,
+      0.0,
+      -0.78
+     ],
+     "maks": [
+      0.38,
+      1.6,
+      0.78
+     ]
+    }
+   }
+  },
+  "meja-baki": {
+   "berkas": "meja-baki.glb",
+   "byte": 69252,
+   "mesh": {
+    "meja-baki": {
+     "segitiga": [
+      1588,
+      520,
+      100
+     ],
+     "verteks": [
+      1288,
+      836,
+      200
+     ],
+     "bahan": [
+      "biru",
+      "karet",
+      "logam",
+      "putih"
+     ],
+     "panggilanGambar": 1,
+     "ukuran": [
+      1.8,
+      1.02,
+      0.8
+     ],
+     "min": [
+      -0.9,
+      0.0,
+      -0.4
+     ],
+     "maks": [
+      0.9,
+      1.02,
+      0.4
+     ]
+    }
+   }
+  },
+  "mobil-mpv": {
+   "berkas": "mobil-mpv.glb",
+   "byte": 164384,
+   "mesh": {
+    "mobil-mpv": {
+     "segitiga": [
+      2780,
+      726,
+      282
+     ],
+     "verteks": [
+      2952,
+      1076,
+      382
+     ],
+     "bahan": [
+      "abu",
+      "biru-tua",
+      "karet",
+      "logam",
+      "menyala",
+      "warna-instance"
+     ],
+     "panggilanGambar": 1,
+     "ukuran": [
+      4.866,
+      1.648,
+      2.188
+     ],
+     "min": [
+      -2.427,
+      0.2,
+      -1.094
+     ],
+     "maks": [
+      2.439,
+      1.848,
+      1.094
+     ]
+    }
+   },
+   "roda": {
+    "mesh": "mobil-roda",
+    "posisi": [
+     [
+      -1.4,
+      0.33,
+      -0.81
+     ],
+     [
+      -1.4,
+      0.33,
+      0.81
+     ],
+     [
+      1.48,
+      0.33,
+      -0.81
+     ],
+     [
+      1.48,
+      0.33,
+      0.81
+     ]
+    ],
+    "skala": 1.0
+   }
+  },
+  "mobil-roda": {
+   "berkas": "mobil-roda.glb",
+   "byte": 45640,
+   "mesh": {
+    "mobil-roda": {
+     "segitiga": [
+      942,
+      274,
+      64
+     ],
+     "verteks": [
+      1308,
+      258,
+      60
+     ],
+     "bahan": [
+      "karet",
+      "logam"
+     ],
+     "panggilanGambar": 1,
+     "ukuran": [
+      0.654,
+      0.654,
+      0.218
+     ],
+     "min": [
+      -0.327,
+      -0.327,
+      -0.109
+     ],
+     "maks": [
+      0.327,
+      0.327,
+      0.109
+     ]
+    }
+   }
+  },
+  "mobil-sedan": {
+   "berkas": "mobil-sedan.glb",
+   "byte": 165092,
+   "mesh": {
+    "mobil-sedan": {
+     "segitiga": [
+      2780,
+      738,
+      294
+     ],
+     "verteks": [
+      2939,
+      1092,
+      398
+     ],
+     "bahan": [
+      "abu",
+      "biru-tua",
+      "karet",
+      "logam",
+      "menyala",
+      "warna-instance"
+     ],
+     "panggilanGambar": 1,
+     "ukuran": [
+      4.716,
+      1.278,
+      2.163
+     ],
+     "min": [
+      -2.352,
+      0.2,
+      -1.081
+     ],
+     "maks": [
+      2.364,
+      1.478,
+      1.081
+     ]
+    }
+   },
+   "roda": {
+    "mesh": "mobil-roda",
+    "posisi": [
+     [
+      -1.38,
+      0.33,
+      -0.785
+     ],
+     [
+      -1.38,
+      0.33,
+      0.785
+     ],
+     [
+      1.4,
+      0.33,
+      -0.785
+     ],
+     [
+      1.4,
+      0.33,
+      0.785
+     ]
+    ],
+    "skala": 1.0
+   }
+  },
+  "mobil-suv": {
+   "berkas": "mobil-suv.glb",
+   "byte": 161608,
+   "mesh": {
+    "mobil-suv": {
+     "segitiga": [
+      2702,
+      726,
+      282
+     ],
+     "verteks": [
+      2862,
+      1080,
+      384
+     ],
+     "bahan": [
+      "abu",
+      "biru-tua",
+      "karet",
+      "logam",
+      "menyala",
+      "warna-instance"
+     ],
+     "panggilanGambar": 1,
+     "ukuran": [
+      4.516,
+      1.508,
+      2.203
+     ],
+     "min": [
+      -2.252,
+      0.2,
+      -1.102
+     ],
+     "maks": [
+      2.264,
+      1.708,
+      1.102
+     ]
+    }
+   },
+   "roda": {
+    "mesh": "mobil-roda",
+    "posisi": [
+     [
+      -1.32,
+      0.36,
+      -0.81
+     ],
+     [
+      -1.32,
+      0.36,
+      0.81
+     ],
+     [
+      1.36,
+      0.36,
+      -0.81
+     ],
+     [
+      1.36,
+      0.36,
+      0.81
+     ]
+    ],
+    "skala": 1.091
+   }
+  },
+  "orang-hijab": {
+   "berkas": "orang-hijab.glb",
+   "byte": 173452,
+   "mesh": {
+    "orang-hijab": {
+     "segitiga": [
+      2574,
+      842,
+      393,
+      118
+     ],
+     "verteks": [
+      2050,
+      842,
+      490,
+      191
+     ],
+     "bahan": [
+      "biru-tua",
+      "karet",
+      "kulit",
+      "warna-instance"
+     ],
+     "panggilanGambar": 1,
+     "ukuran": [
+      0.304,
+      1.722,
+      0.514
+     ],
+     "min": [
+      -0.132,
+      0.0,
+      -0.257
+     ],
+     "maks": [
+      0.172,
+      1.722,
+      0.257
+     ]
+    }
+   }
+  },
+  "orang-panjang": {
+   "berkas": "orang-panjang.glb",
+   "byte": 170900,
+   "mesh": {
+    "orang-panjang": {
+     "segitiga": [
+      2564,
+      828,
+      332,
+      118
+     ],
+     "verteks": [
+      2032,
+      842,
+      449,
+      193
+     ],
+     "bahan": [
+      "biru-tua",
+      "karet",
+      "kulit",
+      "warna-instance"
+     ],
+     "panggilanGambar": 1,
+     "ukuran": [
+      0.293,
+      1.727,
+      0.514
+     ],
+     "min": [
+      -0.121,
+      0.0,
+      -0.257
+     ],
+     "maks": [
+      0.172,
+      1.727,
+      0.257
+     ]
+    }
+   }
+  },
+  "orang-pendek": {
+   "berkas": "orang-pendek.glb",
+   "byte": 175496,
+   "mesh": {
+    "orang-pendek": {
+     "segitiga": [
+      2652,
+      828,
+      332,
+      118
+     ],
+     "verteks": [
+      2144,
+      842,
+      447,
+      196
+     ],
+     "bahan": [
+      "biru-tua",
+      "karet",
+      "kulit",
+      "warna-instance"
+     ],
+     "panggilanGambar": 1,
+     "ukuran": [
+      0.293,
+      1.724,
+      0.514
+     ],
+     "min": [
+      -0.121,
+      0.0,
+      -0.257
+     ],
+     "maks": [
+      0.172,
+      1.724,
+      0.257
+     ]
+    }
+   }
+  },
+  "orang-topi": {
+   "berkas": "orang-topi.glb",
+   "byte": 196928,
+   "mesh": {
+    "orang-topi": {
+     "segitiga": [
+      2888,
+      920,
+      360,
+      118
+     ],
+     "verteks": [
+      2380,
+      942,
+      499,
+      199
+     ],
+     "bahan": [
+      "biru",
+      "biru-tua",
+      "karet",
+      "kulit",
+      "warna-instance"
+     ],
+     "panggilanGambar": 1,
+     "ukuran": [
+      0.314,
+      1.748,
+      0.514
+     ],
+     "min": [
+      -0.124,
+      0.0,
+      -0.257
+     ],
+     "maks": [
+      0.19,
+      1.748,
+      0.257
+     ]
+    }
+   }
+  },
+  "papan-berdiri": {
+   "berkas": "papan-berdiri.glb",
+   "byte": 28304,
+   "mesh": {
+    "papan-berdiri": {
+     "segitiga": [
+      542,
+      198,
+      70
+     ],
+     "verteks": [
+      448,
+      204,
+      140
+     ],
+     "bahan": [
+      "biru",
+      "kuning",
+      "putih"
+     ],
+     "panggilanGambar": 1,
+     "ukuran": [
+      0.5,
+      2.15,
+      1.0
+     ],
+     "min": [
+      -0.25,
+      0.0,
+      -0.5
+     ],
+     "maks": [
+      0.25,
+      2.15,
+      0.5
+     ]
+    }
+   }
+  },
+  "papan-gantung": {
+   "berkas": "papan-gantung.glb",
+   "byte": 35892,
+   "mesh": {
+    "papan-gantung": {
+     "segitiga": [
+      786,
+      274,
+      58
+     ],
+     "verteks": [
+      576,
+      296,
+      116
+     ],
+     "bahan": [
+      "biru-tua",
+      "kuning",
+      "logam",
+      "putih"
+     ],
+     "panggilanGambar": 1,
+     "ukuran": [
+      0.128,
+      1.35,
+      3.0
+     ],
+     "min": [
+      -0.064,
+      0.0,
+      -1.5
+     ],
+     "maks": [
+      0.064,
+      1.35,
+      1.5
+     ]
+    }
+   }
+  },
+  "pesawat": {
+   "berkas": "pesawat.glb",
+   "byte": 755628,
+   "mesh": {
+    "pesawat": {
+     "segitiga": [
+      15866,
+      6128,
+      1570
+     ],
+     "verteks": [
+      13092,
+      5922,
+      1966
+     ],
+     "bahan": [
+      "abu",
+      "biru",
+      "biru-tua",
+      "karet",
+      "kuning",
+      "logam",
+      "menyala",
+      "putih"
+     ],
+     "panggilanGambar": 1,
+     "ukuran": [
+      37.63,
+      11.717,
+      35.76
+     ],
+     "min": [
+      0.0,
+      0.003,
+      -17.88
+     ],
+     "maks": [
+      37.63,
+      11.72,
+      17.88
+     ]
+    }
+   }
+  },
+  "petugas": {
+   "berkas": "petugas.glb",
+   "byte": 212400,
+   "mesh": {
+    "petugas": {
+     "segitiga": [
+      3208,
+      1064,
+      402,
+      118
+     ],
+     "verteks": [
+      2624,
+      1070,
+      543,
+      199
+     ],
+     "bahan": [
+      "biru-tua",
+      "karet",
+      "kulit",
+      "kuning",
+      "putih"
+     ],
+     "panggilanGambar": 1,
+     "ukuran": [
+      0.324,
+      1.748,
+      0.514
+     ],
+     "min": [
+      -0.134,
+      0.0,
+      -0.257
+     ],
+     "maks": [
+      0.19,
+      1.748,
+      0.257
+     ]
+    }
+   }
+  },
+  "pita-antre": {
+   "berkas": "pita-antre.glb",
+   "byte": 4460,
+   "mesh": {
+    "pita-antre": {
+     "segitiga": [
+      12,
+      12,
+      12
+     ],
+     "verteks": [
+      24,
+      24,
+      24
+     ],
+     "bahan": [
+      "biru"
+     ],
+     "panggilanGambar": 1,
+     "ukuran": [
+      1.0,
+      0.05,
+      0.004
+     ],
+     "min": [
+      0.0,
+      0.865,
+      -0.002
+     ],
+     "maks": [
+      1.0,
+      0.915,
+      0.002
+     ]
+    }
+   }
+  },
+  "pohon-bulat": {
+   "berkas": "pohon-bulat.glb",
+   "byte": 45132,
+   "mesh": {
+    "pohon-bulat": {
+     "segitiga": [
+      1654,
+      596,
+      88
+     ],
+     "verteks": [
+      902,
+      328,
+      58
+     ],
+     "bahan": [
+      "batang",
+      "daun"
+     ],
+     "panggilanGambar": 1,
+     "ukuran": [
+      3.346,
+      4.944,
+      3.302
+     ],
+     "min": [
+      -1.653,
+      0.0,
+      -1.749
+     ],
+     "maks": [
+      1.692,
+      4.944,
+      1.553
+     ]
+    }
+   }
+  },
+  "pohon-rindang": {
+   "berkas": "pohon-rindang.glb",
+   "byte": 47972,
+   "mesh": {
+    "pohon-rindang": {
+     "segitiga": [
+      1714,
+      596,
+      88
+     ],
+     "verteks": [
+      996,
+      344,
+      72
+     ],
+     "bahan": [
+      "batang",
+      "daun"
+     ],
+     "panggilanGambar": 1,
+     "ukuran": [
+      4.558,
+      4.907,
+      4.467
+     ],
+     "min": [
+      -2.187,
+      0.0,
+      -2.105
+     ],
+     "maks": [
+      2.371,
+      4.907,
+      2.362
+     ]
+    }
+   }
+  },
+  "pohon-tinggi": {
+   "berkas": "pohon-tinggi.glb",
+   "byte": 45476,
+   "mesh": {
+    "pohon-tinggi": {
+     "segitiga": [
+      1636,
+      584,
+      88
+     ],
+     "verteks": [
+      919,
+      333,
+      62
+     ],
+     "bahan": [
+      "batang",
+      "daun"
+     ],
+     "panggilanGambar": 1,
+     "ukuran": [
+      2.364,
+      4.711,
+      2.21
+     ],
+     "min": [
+      -1.161,
+      0.0,
+      -1.116
+     ],
+     "maks": [
+      1.203,
+      4.711,
+      1.094
+     ]
+    }
+   }
+  },
+  "ransel": {
+   "berkas": "ransel.glb",
+   "byte": 20976,
+   "mesh": {
+    "ransel": {
+     "segitiga": [
+      262,
+      106,
+      10
+     ],
+     "verteks": [
+      296,
+      164,
+      20
+     ],
+     "bahan": [
+      "karet",
+      "warna-instance"
+     ],
+     "panggilanGambar": 1,
+     "ukuran": [
+      0.245,
+      0.508,
+      0.31
+     ],
+     "min": [
+      -0.135,
+      0.0,
+      -0.155
+     ],
+     "maks": [
+      0.11,
+      0.508,
+      0.155
+     ]
+    }
+   }
+  },
+  "rol-konveyor": {
+   "berkas": "rol-konveyor.glb",
+   "byte": 65212,
+   "mesh": {
+    "rol-konveyor": {
+     "segitiga": [
+      1104,
+      384,
+      100
+     ],
+     "verteks": [
+      1412,
+      696,
+      200
+     ],
+     "bahan": [
+      "biru",
+      "karet",
+      "logam",
+      "putih"
+     ],
+     "panggilanGambar": 1,
+     "ukuran": [
+      1.8,
+      0.81,
+      0.907
+     ],
+     "min": [
+      -0.9,
+      0.0,
+      -0.454
+     ],
+     "maks": [
+      0.9,
+      0.81,
+      0.454
+     ]
+    }
+   }
+  },
+  "semak": {
+   "berkas": "semak.glb",
+   "byte": 22128,
+   "mesh": {
+    "semak": {
+     "segitiga": [
+      720,
+      320,
+      80
+     ],
+     "verteks": [
+      398,
+      180,
+      48
+     ],
+     "bahan": [
+      "daun"
+     ],
+     "panggilanGambar": 1,
+     "ukuran": [
+      1.618,
+      0.763,
+      1.412
+     ],
+     "min": [
+      -0.799,
+      0.136,
+      -0.644
+     ],
+     "maks": [
+      0.819,
+      0.899,
+      0.768
+     ]
+    }
+   }
+  },
+  "taksi": {
+   "berkas": "taksi.glb",
+   "byte": 177336,
+   "mesh": {
+    "taksi": {
+     "segitiga": [
+      2900,
+      794,
+      318
+     ],
+     "verteks": [
+      3059,
+      1212,
+      446
+     ],
+     "bahan": [
+      "abu",
+      "biru-tua",
+      "karet",
+      "logam",
+      "menyala",
+      "warna-instance"
+     ],
+     "panggilanGambar": 1,
+     "ukuran": [
+      4.716,
+      1.4,
+      2.163
+     ],
+     "min": [
+      -2.352,
+      0.2,
+      -1.081
+     ],
+     "maks": [
+      2.364,
+      1.6,
+      1.081
+     ]
+    }
+   },
+   "roda": {
+    "mesh": "mobil-roda",
+    "posisi": [
+     [
+      -1.38,
+      0.33,
+      -0.785
+     ],
+     [
+      -1.38,
+      0.33,
+      0.785
+     ],
+     [
+      1.4,
+      0.33,
+      -0.785
+     ],
+     [
+      1.4,
+      0.33,
+      0.785
+     ]
+    ],
+    "skala": 1.0
+   }
+  },
+  "tas-jinjing": {
+   "berkas": "tas-jinjing.glb",
+   "byte": 25712,
+   "mesh": {
+    "tas-jinjing": {
+     "segitiga": [
+      398,
+      126,
+      16
+     ],
+     "verteks": [
+      388,
+      196,
+      28
+     ],
+     "bahan": [
+      "karet",
+      "warna-instance"
+     ],
+     "panggilanGambar": 1,
+     "ukuran": [
+      0.6,
+      0.431,
+      0.312
+     ],
+     "min": [
+      -0.3,
+      0.0,
+      -0.156
+     ],
+     "maks": [
+      0.3,
+      0.431,
+      0.156
+     ]
+    }
+   }
+  },
+  "tiang-antre": {
+   "berkas": "tiang-antre.glb",
+   "byte": 13104,
+   "mesh": {
+    "tiang-antre": {
+     "segitiga": [
+      228,
+      70,
+      33
+     ],
+     "verteks": [
+      160,
+      74,
+      55
+     ],
+     "bahan": [
+      "biru",
+      "logam"
+     ],
+     "panggilanGambar": 1,
+     "ukuran": [
+      0.327,
+      0.95,
+      0.327
+     ],
+     "min": [
+      -0.164,
+      0.0,
+      -0.164
+     ],
+     "maks": [
+      0.164,
+      0.95,
+      0.164
+     ]
+    }
+   }
+  },
+  "timbangan": {
+   "berkas": "timbangan.glb",
+   "byte": 51376,
+   "mesh": {
+    "timbangan": {
+     "segitiga": [
+      724,
+      326,
+      104
+     ],
+     "verteks": [
+      708,
+      548,
+      208
+     ],
+     "bahan": [
+      "ban",
+      "biru",
+      "karet",
+      "logam",
+      "menyala",
+      "putih"
+     ],
+     "panggilanGambar": 1,
+     "ukuran": [
+      3.121,
+      1.06,
+      0.9
+     ],
+     "min": [
+      -1.56,
+      0.0,
+      -0.35
+     ],
+     "maks": [
+      1.56,
+      1.06,
+      0.55
+     ]
+    }
+   }
+  },
+  "traktor": {
+   "berkas": "traktor.glb",
+   "byte": 140980,
+   "mesh": {
+    "traktor": {
+     "segitiga": [
+      3512,
+      1116,
+      496
+     ],
+     "verteks": [
+      2428,
+      1372,
+      700
+     ],
+     "bahan": [
+      "biru",
+      "biru-tua",
+      "karet",
+      "logam",
+      "menyala",
+      "putih"
+     ],
+     "panggilanGambar": 1,
+     "ukuran": [
+      3.03,
+      2.062,
+      1.382
+     ],
+     "min": [
+      -1.56,
+      0.008,
+      -0.691
+     ],
+     "maks": [
+      1.47,
+      2.07,
+      0.691
+     ]
+    }
+   }
+  },
+  "troli": {
+   "berkas": "troli.glb",
+   "byte": 54704,
+   "mesh": {
+    "troli": {
+     "segitiga": [
+      1446,
+      384,
+      156
+     ],
+     "verteks": [
+      928,
+      528,
+      291
+     ],
+     "bahan": [
+      "biru",
+      "karet",
+      "logam"
+     ],
+     "panggilanGambar": 1,
+     "ukuran": [
+      1.031,
+      1.004,
+      0.58
+     ],
+     "min": [
+      -0.525,
+      0.001,
+      -0.29
+     ],
+     "maks": [
+      0.506,
+      1.005,
+      0.29
+     ]
+    }
+   }
+  },
+  "xray-koper": {
+   "berkas": "xray-koper.glb",
+   "byte": 212644,
+   "mesh": {
+    "xray-koper": {
+     "segitiga": [
+      5010,
+      1326,
+      274
+     ],
+     "verteks": [
+      5196,
+      1848,
+      548
+     ],
+     "bahan": [
+      "ban",
+      "biru",
+      "biru-tua",
+      "karet",
+      "koral",
+      "logam",
+      "menyala",
+      "putih"
+     ],
+     "panggilanGambar": 1,
+     "ukuran": [
+      3.52,
+      2.22,
+      2.212
+     ],
+     "min": [
+      -1.76,
+      0.0,
+      -1.097
+     ],
+     "maks": [
+      1.76,
+      2.22,
+      1.115
+     ]
+    }
+   }
+  },
+  "xray": {
+   "berkas": "xray.glb",
+   "byte": 211804,
+   "mesh": {
+    "xray": {
+     "segitiga": [
+      4990,
+      1494,
+      210
+     ],
+     "verteks": [
+      5168,
+      2072,
+      412
+     ],
+     "bahan": [
+      "ban",
+      "biru",
+      "biru-tua",
+      "karet",
+      "koral",
+      "logam",
+      "menyala",
+      "putih"
+     ],
+     "panggilanGambar": 1,
+     "ukuran": [
+      2.868,
+      2.089,
+      1.2
+     ],
+     "min": [
+      -1.434,
+      0.0,
+      -0.6
+     ],
+     "maks": [
+      1.434,
+      2.089,
+      0.6
+     ]
+    }
+   }
+  }
+ }
+}

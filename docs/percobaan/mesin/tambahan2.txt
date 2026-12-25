@@ -1,0 +1,22 @@
+4 meja, 24 jam | gelombang 3 8 5 2 3 3 | rata ciRata 76.9 (62-91) telat 362.1 (298-416) | gelombang ciRata 59.1 (45-76) telat 231.6 (195-284) | + baki telat 220.4 (176-275)
+5 meja, 30 jam | gelombang 3 8 5 6 6 2 | rata ciRata 35.9 (24-46) telat 174.3 (90-239) | gelombang ciRata 21.2 (14-30) telat 79.8 (52-115) | + baki telat 66.1 (32-106)
+6 meja, 36 jam | gelombang 6 8 4 8 8 2 | rata ciRata 15.1 (10-20) telat 28.3 (13-54) | gelombang ciRata 5.8 (3-10) telat 12.3 (4-27) | + baki telat 3.8 (0-16)
+7 meja, 42 jam | gelombang 8 8 7 8 8 3 | rata ciRata 7.8 (4-12) telat 12.3 (4-24) | gelombang ciRata 3.7 (1-8) telat 9.3 (3-19) | + baki telat 0.8 (0-4)
+8 meja, 48 jam | gelombang 8 8 8 8 8 8 | rata ciRata 3.5 (1-7) telat 9.2 (3-19) | gelombang ciRata 3.5 (1-7) telat 9.2 (3-19) | + baki telat 0.7 (0-4)
+--- tempat baki butuh petugas: jam diambil dari meja check-in (total tetap 36) atau diberikan juga ke kondisi awal
+paket, baki tanpa petugas (36 jam)         telat 3.8 (0-16) ciRata 5.8 (3-10) kRata 0.6 (0-1)
+paket, 1 petugas untuk 2 jalur (30+6)      telat 66.1 (32-106) ciRata 21.2 (14-30) kRata 0.3 (0-1)
+paket, 1 petugas per jalur (24+12)         telat 220.4 (176-275) ciRata 59.1 (45-76) kRata 0.3 (0-1)
+awal +6 jam ke meja (42)                   telat 12.3 (4-24) ciRata 7.8 (4-12) kRata 5.4 (3-7)
+awal +12 jam ke meja (48)                  telat 9.2 (3-19) ciRata 3.5 (1-7) kRata 7.6 (6-9)
+jadwal saja 42 jam                         telat 9.3 (3-19) ciRata 3.7 (1-8) kRata 7.5 (6-9)
+jadwal saja 36 jam                         telat 12.3 (4-27) ciRata 5.8 (3-10) kRata 6.8 (5-9)
+--- beban 70-140%
+0.7 awal ciRata 2.2 (1-6) telat 0.2 (0-2) | paket ciRata 0.5 (0-2) telat 0.1 (0-1)
+0.85 awal ciRata 7.2 (4-12) telat 2.9 (0-7) | paket ciRata 1.6 (1-4) telat 0.0 (0-0)
+1 awal ciRata 15.2 (12-19) telat 27.7 (13-52) | paket ciRata 5.7 (3-9) telat 3.8 (0-16)
+1.15 awal ciRata 29.0 (22-36) telat 172.9 (112-221) | paket ciRata 17.2 (10-26) telat 71.4 (20-114)
+1.3 awal ciRata 48.7 (41-59) telat 403.9 (361-446) | paket ciRata 42.8 (32-58) telat 238.7 (187-305)
+1.4 awal ciRata 61.9 (52-72) telat 563.0 (527-618) | paket ciRata 63.9 (50-80) telat 351.4 (286-425)
+telat per seed awal 36 16 43 37 25 17 30 19 15 32 44 25 29 34 13 32 14 24 52 17 33 20 24 14 16 39 31 22 31 32 18 37 27 39 33 36 23 54 30 20
+telat per seed paket 4 0 16 1 4 1 2 0 0 0 10 7 4 6 0 4 2 2 13 0 0 2 1 1 2 11 7 1 2 7 1 8 2 2 8 2 1 11 7 0

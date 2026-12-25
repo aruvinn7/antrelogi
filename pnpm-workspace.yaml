@@ -1,0 +1,6 @@
+packages:
+  - .
+# Satu versi three untuk semua paket; dua versi tipe membuat tipe drei bentrok.
+overrides:
+  three: 0.187.0
+  "@types/three": 0.187.0

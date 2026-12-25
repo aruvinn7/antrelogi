@@ -1,0 +1,4 @@
+satu jalur tutup (preset)              puncakCI 73 (maks 96) puncakK 494 (maks 520) telat 872 (maks 886) tunggu keamanan 114 mnt
+beban 140%, 4 loket, 2 jalur           puncakCI 480 (maks 518) puncakK 58 (maks 74) telat 739 (maks 767) tunggu keamanan 4 mnt
+beban 140%, 8 loket, 1 jalur, 1 baki   puncakCI 107 (maks 130) puncakK 1333 (maks 1349) telat 1565 (maks 1570) tunggu keamanan 606 mnt
+beban 130% (mudik)                     puncakCI 211 (maks 244) puncakK 97 (maks 117) telat 403 (maks 433) tunggu keamanan 9 mnt

@@ -1,0 +1,17 @@
+mepet maks per kasus 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1
+satu antrean, jarak 5 ciRata 14.80 ciMaks 34.12 lebih cepat di 40 hari
+satu antrean, jarak 6 ciRata 15.13 ciMaks 34.78 lebih cepat di 15 hari
+satu antrean, jarak 7 ciRata 15.48 ciMaks 35.45 lebih cepat di 0 hari
+satu antrean, jarak 10 ciRata 16.61 ciMaks 37.47 lebih cepat di 0 hari
+jadwal ikut vs +1 meja: tunggu lebih pendek di 40 hari; telat telat 12.32 telat 12.35
+dtk per baki 7 X-ray kRata 6.45 | baki kRata 0.56
+dtk per baki 9 X-ray kRata 6.54 | baki kRata 1.46
+dtk per baki 11 X-ray kRata 6.66 | baki kRata 3.50
+dtk per baki 12 X-ray kRata 6.72 | baki kRata 5.08
+dtk per baki 13 X-ray kRata 6.81 | baki kRata 7.03
+dtk per baki 14 X-ray kRata 6.90 | baki kRata 9.40
+eskalator 6000 orang/jam esk 4.86 dtk telat 2.80
+eskalator 3000 orang/jam esk 9.72 dtk telat 2.80
+eskalator 1500 orang/jam esk 19.44 dtk telat 2.80
+eskalator 750 orang/jam esk 39.70 dtk telat 2.70
+eskalator 500 orang/jam esk 63.79 dtk telat 3.00

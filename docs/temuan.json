@@ -1,0 +1,352 @@
+{
+  "_info": {
+    "arti": "rata = rata-rata 40 hari simulasi; min dan maks = hari terkecil dan terbesar. Data simulasi, bukan bandara nyata.",
+    "kondisiAwal": "8 penerbangan dalam 2 gelombang, 1.224 penumpang, 6 meja check-in rata 04.00-10.00 (36 jam petugas), antrean terpisah per meja, 2 jalur keamanan dengan 2 tempat baki per jalur",
+    "jadwalIkutGelombang": [
+      6,
+      8,
+      4,
+      8,
+      8,
+      2
+    ],
+    "perbaikan": "jadwal gelombang + 1 tempat baki tambahan per jalur; antrean check-in tetap terpisah (kontrak, K1)",
+    "hariContoh": {
+      "arti": "semua = setelah perbaikan",
+      "seed": 16,
+      "awal": {
+        "ciRata": 16,
+        "ciP95": 35.1,
+        "kRata": 3.2,
+        "telat": 32,
+        "bagTelat": 66,
+        "puncakCI": 84,
+        "puncakK": 50
+      },
+      "jadwal": {
+        "ciRata": 6.5,
+        "ciP95": 21.9,
+        "kRata": 7.1,
+        "telat": 11,
+        "bagTelat": 13,
+        "puncakCI": 48,
+        "puncakK": 80
+      },
+      "semua": {
+        "ciRata": 6.5,
+        "ciP95": 21.9,
+        "kRata": 0.6,
+        "telat": 4,
+        "bagTelat": 13,
+        "puncakCI": 48,
+        "puncakK": 20
+      }
+    }
+  },
+  "T0": {
+    "judul": "Gelombang kedatangan",
+    "satuan": "orang per jam",
+    "kondisi": "puncak = 30 menit tersibuk dikali dua; rata = rata-rata 04.00-09.30",
+    "sumber": "40 hari simulasi (seed 1-40), docs/percobaan/mesin/hasil.json [U]",
+    "varian": "gelombang",
+    "jumlahVariasi": 40,
+    "nilai": {
+      "puncak": {
+        "rata": 373,
+        "min": 336,
+        "maks": 422
+      },
+      "rata": 223,
+      "jumlahPuncak": 2,
+      "jamPuncak": [
+        "05.00-05.30",
+        "08.00-08.30"
+      ]
+    },
+    "putusan": "Pola ini berasal dari jadwal terbang dan waktu datang yang diasumsikan. Ini penjelasan masukan, bukan penemuan."
+  },
+  "T1": {
+    "judul": "Satu antrean vs banyak antrean",
+    "satuan": "menit",
+    "kondisi": "6 meja, orang memilih antrean terpendek dan tidak pindah; jalan ke meja: antrean terpisah 5 detik, antrean tunggal 6-13 detik menurut jarak di denah",
+    "sumber": "40 hari simulasi (seed 1-40), docs/percobaan/mesin/hasil.json [U]",
+    "varian": "hampir-sama",
+    "jumlahVariasi": 40,
+    "arahSama": 40,
+    "nilai": {
+      "tungguRataBanyak": {
+        "rata": 15.1,
+        "min": 9.7,
+        "maks": 20.2
+      },
+      "tungguRataSatu": {
+        "rata": 16,
+        "min": 10.1,
+        "maks": 21.4
+      },
+      "p95Banyak": {
+        "rata": 32.8,
+        "min": 23.8,
+        "maks": 42.6
+      },
+      "p95Satu": {
+        "rata": 33.8,
+        "min": 23.5,
+        "maks": 43.2
+      },
+      "palingLamaBanyak": {
+        "rata": 38.9,
+        "min": 29.1,
+        "maks": 50
+      },
+      "palingLamaSatu": {
+        "rata": 36.4,
+        "min": 26.8,
+        "maks": 46.1
+      },
+      "persenDisalipBanyak": {
+        "rata": 58,
+        "min": 53,
+        "maks": 62
+      },
+      "persenDisalipSatu": {
+        "rata": 0,
+        "min": 0,
+        "maks": 0
+      },
+      "tungguRataAsalPilih": {
+        "rata": 21.1,
+        "min": 14.7,
+        "maks": 27.1
+      },
+      "tungguRataSatuBilaJarak15Detik": {
+        "rata": 18.9,
+        "min": 11.9,
+        "maks": 25.9
+      }
+    },
+    "putusan": "Tidak terbukti lebih cepat: hampir sama, dan satu antrean sedikit lebih lama di 40 dari 40 hari karena orang berjalan lebih jauh ke meja. Bedanya keadilan: di banyak antrean lebih dari separuh orang disalip oleh yang datang belakangan, di satu antrean tidak ada."
+  },
+  "T2": {
+    "judul": "Petugas rata vs mengikuti gelombang",
+    "satuan": "menit",
+    "kondisi": "jam petugas sama, 36 jam; jadwal per jam, 2-8 meja; jadwal disusun dari 6 hari lain",
+    "sumber": "40 hari simulasi (seed 1-40), docs/percobaan/mesin/hasil.json [U]",
+    "varian": "gelombang-lebih-cepat",
+    "jumlahVariasi": 40,
+    "arahSama": 40,
+    "nilai": {
+      "jamPetugas": 36,
+      "tungguRataJadwalRata": {
+        "rata": 15.1,
+        "min": 9.7,
+        "maks": 20.2
+      },
+      "tungguRataIkutGelombang": {
+        "rata": 5.8,
+        "min": 2.6,
+        "maks": 10
+      },
+      "p95JadwalRata": {
+        "rata": 32.8,
+        "min": 23.8,
+        "maks": 42.6
+      },
+      "p95IkutGelombang": {
+        "rata": 16.8,
+        "min": 7.8,
+        "maks": 31.9
+      },
+      "tungguRataTambah1MejaSepanjangPagi": {
+        "rata": 7.8,
+        "min": 4.1,
+        "maks": 12.3
+      },
+      "jamPetugasTambah1Meja": 42,
+      "antreKeamananSebelum": {
+        "rata": 2.7,
+        "min": 1.2,
+        "maks": 4.2
+      },
+      "antreKeamananSesudah": {
+        "rata": 6.8,
+        "min": 4.8,
+        "maks": 8.8
+      }
+    },
+    "putusan": "Terbukti di 40 dari 40 hari. Tunggunya juga lebih pendek daripada menambah satu meja sepanjang pagi (40 dari 40 hari); jumlah yang terlambat ke gate sama. Efek samping: antrean pindah ke keamanan."
+  },
+  "T3": {
+    "judul": "Tambah X-ray vs tambah tempat baki",
+    "satuan": "orang per jam per jalur",
+    "kondisi": "satu jalur, antrean tidak pernah habis; X-ray = mesin kedua di jalur itu, tempat baki = yang ketiga",
+    "sumber": "20 ulangan, docs/percobaan/mesin/hasil.json [U]",
+    "varian": "baki-lebih-baik",
+    "jumlahVariasi": 20,
+    "nilai": {
+      "dasar": {
+        "rata": 131,
+        "min": 126,
+        "maks": 135
+      },
+      "tambahXray": {
+        "rata": 132,
+        "min": 128,
+        "maks": 137
+      },
+      "tambah1TempatBaki": {
+        "rata": 165,
+        "min": 160,
+        "maks": 171
+      },
+      "tambah2TempatBakiDan2TempatAmbil": {
+        "rata": 223,
+        "min": 214,
+        "maks": 232
+      },
+      "tungguAntreIkutGelombang": {
+        "rata": 6.8,
+        "min": 4.8,
+        "maks": 8.8
+      },
+      "tungguAntreTambahXray": {
+        "rata": 6.5,
+        "min": 4.7,
+        "maks": 8.6
+      },
+      "tungguAntreTambahBaki": {
+        "rata": 0.6,
+        "min": 0.2,
+        "maks": 1.3
+      }
+    },
+    "putusan": "Terbukti selama X-ray butuh kurang dari 13 detik per baki (bawaan 7). Mulai 13 detik hasilnya terbalik (tambahan.txt). tungguAntre* dalam menit, saat jadwal meja sudah mengikuti gelombang."
+  },
+  "T4": {
+    "judul": "Perjalanan koper",
+    "satuan": "menit",
+    "kondisi": "dari meja check-in sampai termuat di kereta; kereta terakhir berangkat 20 menit sebelum terbang",
+    "sumber": "40 hari simulasi (seed 1-40), docs/percobaan/mesin/hasil.json [U]",
+    "varian": "menunggu-kereta",
+    "jumlahVariasi": 40,
+    "nilai": {
+      "sampaiKeKereta": {
+        "rata": 4,
+        "min": 3.9,
+        "maks": 4
+      },
+      "diAtasBan": 3.3,
+      "titikMacet": "di tempat sortir, menunggu kereta berangkat",
+      "menungguKereta": 23.4,
+      "sampaiKeretaBerangkat": {
+        "rata": 27.4,
+        "min": 25.9,
+        "maks": 29.2
+      },
+      "sampaiKeKeretaBan2xCepat": {
+        "rata": 2.3,
+        "min": 2.2,
+        "maks": 2.4
+      },
+      "koperTertinggalAwal": {
+        "rata": 56,
+        "min": 20,
+        "maks": 99
+      },
+      "koperTertinggalBan2xCepat": {
+        "rata": 47,
+        "min": 16,
+        "maks": 89
+      },
+      "koperTertinggalIkutGelombang": {
+        "rata": 13,
+        "min": 1,
+        "maks": 33
+      }
+    },
+    "putusan": "Dugaan awal (ada mesin koper yang macet) tidak terbukti: ban, mesin periksa, dan sortir longgar. Koper paling lama diam menunggu kereta. Koper tertinggal karena pemiliknya lama antre di check-in, jadi yang menolong adalah jadwal petugas, bukan ban yang lebih cepat."
+  },
+  "T5": {
+    "judul": "Penumpang terlambat ke gate",
+    "satuan": "orang dari 1.224",
+    "kondisi": "terlambat = tiba di gate sesudah pintu tutup (10 menit sebelum terbang); yang tanpa antrean pun terlambat (paling banyak 1 orang sehari) tidak dihitung",
+    "sumber": "40 hari simulasi (seed 1-40), docs/percobaan/mesin/hasil.json [U]",
+    "varian": "membaik",
+    "jumlahVariasi": 40,
+    "arahSama": 40,
+    "nilai": {
+      "total": 1224,
+      "terbaik": "jadwal petugas",
+      "jamPetugasSama": true,
+      "awal": {
+        "rata": 28,
+        "min": 13,
+        "maks": 54
+      },
+      "hanyaSatuAntrean": {
+        "rata": 32,
+        "min": 14,
+        "maks": 61
+      },
+      "hanyaTempatBaki": {
+        "rata": 22,
+        "min": 4,
+        "maks": 49
+      },
+      "hanyaJadwal": {
+        "rata": 12,
+        "min": 4,
+        "maks": 27
+      },
+      "jadwalSaja": {
+        "rata": 12,
+        "min": 4,
+        "maks": 27
+      },
+      "setelahPerbaikan": {
+        "rata": 4,
+        "min": 0,
+        "maks": 16
+      },
+      "jadwalDanTempatBaki": {
+        "rata": 4,
+        "min": 0,
+        "maks": 16
+      },
+      "ketiganya": {
+        "rata": 6,
+        "min": 0,
+        "maks": 21
+      },
+      "hanyaJalurPrioritas": {
+        "rata": 22,
+        "min": 4,
+        "maks": 49
+      },
+      "kepekaanPetugasBaki": {
+        "arti": "setelah perbaikan, bila tempat baki tambahan ternyata butuh petugas dan jamnya diambil dari meja check-in (total tetap 36 jam)",
+        "satuPetugasUntukDuaJalur": {
+          "rata": 66,
+          "min": 32,
+          "maks": 106
+        },
+        "satuPetugasPerJalur": {
+          "rata": 220,
+          "min": 176,
+          "maks": 275
+        },
+        "awalBilaDiberi6JamTambahan": {
+          "rata": 12,
+          "min": 4,
+          "maks": 24
+        },
+        "awalBilaDiberi12JamTambahan": {
+          "rata": 9,
+          "min": 3,
+          "maks": 19
+        }
+      }
+    },
+    "putusan": "Terbukti di 40 dari 40 hari. setelahPerbaikan = jadwal gelombang + 1 tempat baki per jalur, antrean tetap terpisah, jam petugas check-in sama; tempat baki tambahan diasumsikan tanpa petugas baru. Klaim terkuat jadwal saja, tanpa asumsi itu. ketiganya = setelahPerbaikan + satu antrean, sedikit lebih buruk karena jalan ke meja lebih jauh."
+  }
+}

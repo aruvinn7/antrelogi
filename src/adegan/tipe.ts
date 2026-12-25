@@ -1,0 +1,54 @@
+import type { BufferGeometry, Group, Material, OrthographicCamera, WebGLRenderer } from 'three'
+import type { Rekaman } from '../mesin/tipe'
+
+export type Tampilan = 'keduanya' | 'lantai1' | 'lantai2'
+export type Pos = 'ringkasan' | 'datang' | 'checkin' | 'jadwal' | 'keamanan' | 'koper' | 'gate'
+export type Mutu = 'rendah' | 'sedang' | 'tinggi'
+
+/** Diisi ulang tiap frame oleh Panggung; jangan disimpan. */
+export interface Bingkai {
+  t: number                 // waktu simulasi, detik sejak 04.00
+  laju: number              // detik simulasi per detik nyata; 0 = berhenti
+  rekaman: Rekaman | null
+  angkat: number            // selalu 0; lantai 2 tidak pernah terangkat
+  /** tinggi muka lantai 2, selalu 7. Bagian 'L2' di daftar.ts sudah berada di sana; bagian 'T' yang isinya lintas lantai memakainya sendiri. */
+  yLantai2: number
+  pos: Pos
+  tampilan: Tampilan
+  lihatL1: number; lihatL2: number   // 0..1, untuk memudarkan lantai
+  ppm: number               // piksel per meter, dari zoom TUJUAN
+  lod: 0 | 1 | 2            // sudah memakai histeresis; dihitung Panggung
+  kamera: OrthographicCamera
+  kurangiGerak: boolean
+}
+export interface Bagian {
+  akar: Group
+  perbarui?(b: Bingkai): void
+  /** saat rekaman diganti */
+  rekaman?(r: Rekaman): void
+  mutu?(m: Mutu): void
+  buang(): void
+}
+/** hamparan: elemen HTML di atas kanvas untuk label. pilihPos: sama dengan PropsAdegan.onPilihPos. */
+export interface Alat { hamparan: HTMLElement; pilihPos(pos: Pos): void; renderer: WebGLRenderer; bahan: Bahan; aset: Aset; mutu: Mutu; /** adegan baru tampil setelah janji ini selesai */ tunggu?(p: Promise<unknown>): void }
+export type PembuatBagian = (alat: Alat) => Bagian
+
+/** Pemilik: A3 dan A4. */
+export interface Bahan { ambil(nama: NamaBahan): Material; buang(): void }
+export type NamaBahan = 'lantai' | 'dinding' | 'trim' | 'kaca' | 'baja' | 'karet' | 'kain' | 'koper' | 'cat' | 'pesawat' | 'aspal' | 'apron' | 'tanah' | 'daun'
+export interface Aset {     // nama mesh <benda>_LOD0..2; huruf besar kecil diabaikan
+  geometri(berkas: string, benda: string, lod: 0 | 1 | 2 | 3): Promise<BufferGeometry | null>
+  buang(): void
+}
+
+/** Yang dipakai antarmuka. */
+export interface PropsAdegan {
+  rekaman: Rekaman | null
+  tampilan: Tampilan
+  pos: Pos
+  jam: { t: number; laju: number }   // objek tetap, diubah di tempat; bukan state React
+  kurangiGerak: boolean
+  onSiap(): void
+  onGagal(alasan: 'webgl' | 'muat' | 'hilang'): void
+  onPilihPos(pos: Pos): void
+}

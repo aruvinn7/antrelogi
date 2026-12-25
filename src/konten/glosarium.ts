@@ -1,0 +1,54 @@
+export interface Istilah {
+  id: string
+  nama: string
+  /** padanan, ikut dicari */
+  lain?: string
+  arti: string
+  contoh: string
+}
+
+export const KETERANGAN_CONTOH = 'Angka di contoh sengaja bulat supaya mudah dihitung, bukan hasil simulasi.'
+
+/** Daftar dari PRD 7.4, urut abjad. */
+export const glosarium: Istilah[] = [
+  { id: 'aliran', nama: 'Aliran', lain: 'throughput', arti: 'Jumlah orang atau koper yang selesai dilayani per jam.', contoh: '120 orang lewat dalam satu jam berarti alirannya 120.' },
+  { id: 'aliran-nilai', nama: 'Aliran nilai', lain: 'value stream', arti: 'Seluruh perjalanan suatu barang atau orang, dipisah menjadi waktu dikerjakan dan waktu menunggu.', contoh: 'Baju dijahit 1 jam, tetapi menunggu giliran 3 hari.' },
+  { id: 'permintaan', nama: 'Permintaan', lain: 'demand', arti: 'Jumlah orang yang perlu dilayani pada suatu waktu.', contoh: 'Pukul 12.00 ada 40 orang yang mau makan siang.' },
+  { id: 'teori-antrean', nama: 'Teori antrean', lain: 'queueing theory', arti: 'Ilmu yang menghitung kenapa antrean muncul dan berapa lama orang menunggu.', contoh: 'Dipakai untuk menentukan jumlah kasir.' },
+  { id: 'antrean-ular', nama: 'Antrean ular', arti: 'Satu antrean berkelok untuk beberapa loket.', contoh: 'Orang terdepan maju ke loket mana pun yang kosong.' },
+  { id: 'apron', nama: 'Apron', arti: 'Tempat pesawat parkir di luar terminal.', contoh: 'Kereta koper berhenti di sini.' },
+  { id: 'asumsi', nama: 'Asumsi', arti: 'Nilai yang dipilih pembuat karena data nyatanya tidak ada.', contoh: 'Lama melayani satu penumpang.' },
+  { id: 'baki', nama: 'Baki', arti: 'Wadah barang untuk melewati X-ray.', contoh: 'Laptop dan jaket ditaruh di baki.' },
+  { id: 'bottleneck', nama: 'Bottleneck', lain: 'hambatan', arti: 'Langkah paling lambat yang membatasi seluruh aliran.', contoh: 'Leher botol: dituang lebih miring pun alirannya tetap kecil.' },
+  { id: 'didahului', nama: 'Didahului', arti: 'Dilayani setelah orang yang datang lebih belakangan.', contoh: 'Baris sebelah bergerak lebih cepat daripada barismu.' },
+  { id: 'data-simulasi', nama: 'Data simulasi', arti: 'Data buatan komputer, bukan catatan bandara nyata.', contoh: 'Penumpang di layar tidak pernah ada.' },
+  { id: 'gate', nama: 'Gate', arti: 'Pintu dari ruang tunggu menuju pesawat.', contoh: 'Gate ditutup sebelum pesawat berangkat.' },
+  { id: 'gelombang-kedatangan', nama: 'Gelombang kedatangan', arti: 'Saat banyak orang tiba hampir bersamaan.', contoh: 'Tiga penerbangan berdekatan membuat satu gelombang.' },
+  { id: 'hukum-little', nama: 'Hukum Little', arti: 'Isi antrean sama dengan laju datang dikali lama menunggu.', contoh: '2 orang per menit × tunggu 5 menit = 10 orang.' },
+  { id: 'jalur-keamanan', nama: 'Jalur keamanan', arti: 'Satu mesin X-ray beserta tempat menyiapkan baki dan mengambil barang.', contoh: 'Dua jalur buka berarti dua barisan pemeriksaan.' },
+  { id: 'kereta-koper', nama: 'Kereta koper', arti: 'Gerobak yang membawa koper ke pesawat.', contoh: 'Kereta terakhir berangkat sebelum pesawat terbang.' },
+  { id: 'koper-tertinggal', nama: 'Koper tertinggal', arti: 'Koper yang tiba setelah kereta terakhir berangkat.', contoh: 'Kereta pergi pukul 06.00, kopernya tiba 06.02.' },
+  { id: 'jam-petugas', nama: 'Jam petugas', arti: 'Jumlah petugas dikali lama bekerja.', contoh: '4 petugas × 3 jam = 12 jam petugas.' },
+  { id: 'kapasitas', nama: 'Kapasitas', arti: 'Jumlah paling banyak yang sanggup dilayani per jam.', contoh: 'Loket yang butuh 3 menit per orang melayani 20 orang per jam.' },
+  { id: 'kesibukan', nama: 'Kesibukan', lain: 'utilisasi', arti: 'Bagian waktu petugas yang dipakai melayani.', contoh: 'Melayani 45 dari 60 menit berarti 75%.' },
+  { id: 'line-balancing', nama: 'Line balancing', arti: 'Membagi pekerjaan supaya tiap langkah sama cepat.', contoh: 'Menambah tempat baki supaya X-ray tidak menunggu.' },
+  { id: 'loket', nama: 'Loket', arti: 'Meja petugas check-in.', contoh: 'Satu loket melayani satu rombongan.' },
+  { id: 'm-m-c', nama: 'M/M/c', arti: 'Rumus antrean sederhana untuk beberapa loket.', contoh: 'Dipakai memeriksa apakah mesin menghitung dengan benar.' },
+  { id: 'p95', nama: 'P95', arti: 'Batas yang tidak dilewati 95 dari 100 orang.', contoh: 'P95 20 menit: 5 dari 100 orang menunggu lebih lama.' },
+  { id: 'rata-rata', nama: 'Rata-rata', arti: 'Jumlah semua nilai dibagi banyaknya.', contoh: 'Tunggu 2, 4, dan 9 menit: rata-ratanya 5.' },
+  { id: 'rentang', nama: 'Rentang', arti: 'Nilai terkecil sampai terbesar dari beberapa variasi.', contoh: '12–15 menit dari 8 variasi.' },
+  { id: 'simulator', nama: 'Simulator', arti: 'Program yang meniru kejadian supaya bisa dicoba tanpa risiko.', contoh: 'Menutup satu jalur keamanan tanpa mengganggu siapa pun.' },
+  { id: 'sortir', nama: 'Sortir', arti: 'Memisahkan koper menurut penerbangan.', contoh: 'Koper ke kota yang sama naik kereta yang sama.' },
+  { id: 'terlambat-ke-gate', nama: 'Terlambat ke gate', arti: 'Tiba di gate setelah gate ditutup.', contoh: 'Gate tutup pukul 07.00, orangnya tiba 07.05.' },
+  { id: 'variasi-data', nama: 'Variasi data', lain: 'seed', arti: 'Satu susunan acak penumpang yang bisa diulang.', contoh: 'Nomor sama, penumpang sama, hasil sama.' },
+  { id: 'waktu-tunggu', nama: 'Waktu tunggu', arti: 'Lama mengantre sebelum mulai dilayani.', contoh: 'Masuk antrean 06.00, dilayani 06.08: 8 menit.' },
+]
+
+glosarium.sort((a, b) => a.nama.localeCompare(b.nama, 'id'))
+
+export const cariIstilah = (id: string) => glosarium.find((g) => g.id === id)
+
+export function saringIstilah(kata: string): Istilah[] {
+  const k = kata.trim().toLowerCase()
+  return k ? glosarium.filter((g) => `${g.nama} ${g.lain ?? ''} ${g.arti}`.toLowerCase().includes(k)) : glosarium
+}

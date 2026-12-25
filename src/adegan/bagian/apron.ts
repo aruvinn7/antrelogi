@@ -1,0 +1,343 @@
+import { Color, DynamicDrawUsage, Group, InstancedMesh, Matrix4, Mesh, Vector3, type BufferGeometry } from 'three'
+import { BAWAAN } from '../../mesin/data'
+import { buatBahanBayangan } from '../bayangan'
+import { buatJalan as buatGaris, denah, TAPAK, Y_LANTAI2, type Jalan, type Titik } from '../denah'
+import { jadwalKoper } from '../gerak-koper'
+import { LAMPU_SOROT } from '../prosedural/rencana-jalan'
+import type { Rekaman } from '../../mesin/tipe'
+import { BENDA, MUKA, pinjamBahanLuar, rincikan, RINCI_PESAWAT } from '../prosedural/bahan-luar'
+import { bahanLarut, pasangLarut, tulisMatriks } from '../prosedural/bahan'
+import { mulus } from '../prosedural/kebisingan'
+import { Penyusun } from '../prosedural/penyusun'
+import type { PembuatBagian } from '../tipe'
+
+const A = denah.benda('apron'), PZ = denah.pesawat.z, HIDUNG = denah.pesawat.hidung, AMBANG = denah.pesawat.ambang, PANJANG = denah.pesawat.panjang
+export const Y_APRON = A.y0 + A.h
+/** Setengah lebar badan pesawat (m); muka kepala garbarata berhenti tepat di sini. */
+export const SETENGAH_BADAN = 1.98
+const MUKA_KEPALA = 2.29
+
+// ---------- jadwal ----------
+export const MUNDUR = 25, LAMA_MUNDUR = 240, JEDA_GANTI = 120
+/** Jam terbang (detik) tiap gate; dua gate dipakai bergantian. */
+export const JADWAL_GATE: readonly (readonly number[])[] = [0, 1].map((g) => BAWAAN.terbang.filter((_, i) => i % 2 === g).map((m) => m * 60))
+export interface LetakPesawat { geser: number; larut: number }
+/** Setelah pintu ditutup pesawat mundur 25 m sambil larut; penggantinya muncul dari larut. */
+export function letakPesawat(gate: number, t: number, keluar: LetakPesawat): void {
+  const d = JADWAL_GATE[gate]!
+  keluar.geser = MUNDUR; keluar.larut = 1
+  for (let i = 0; i < d.length; i++) {
+    const pergi = d[i]!, datang = i ? d[i - 1]! + LAMA_MUNDUR + JEDA_GANTI : -Infinity
+    if (t < datang || t > pergi + LAMA_MUNDUR) continue
+    const k = t > pergi ? (t - pergi) / LAMA_MUNDUR : t < datang + LAMA_MUNDUR ? 1 - (t - datang) / LAMA_MUNDUR : 0
+    keluar.geser = MUNDUR * k * k * (3 - 2 * k); keluar.larut = mulus(0.35, 1, k)
+    return
+  }
+}
+
+// ---------- kereta koper ----------
+/** Pintu perut pesawat di sisi kamera, di antara garbarata dan mesin: lurus dari pintu timur. Kereta berhenti tepat di kaki ban pemuat. */
+const X_PERUT = HIDUNG + 8.6, X_HENTI = X_PERUT + 3.06, PINTU_TIMUR = denah.jalan('traktor').titikSudut.at(-1)!, X_LAYANAN = A.x0 + 3.15
+const JARI_BELOK = 4
+/** Sudut siku diganti busur 8 ruas, supaya kereta berbelok dan tidak berputar seketika. */
+function bulatkan(p: readonly (readonly [number, number])[]): [number, number][] {
+  const h: [number, number][] = [[p[0]![0], p[0]![1]]]
+  for (let i = 1; i < p.length - 1; i++) {
+    const [x, z] = p[i]!, arah = (q: readonly [number, number]) => { const l = Math.hypot(q[0] - x, q[1] - z); return [(q[0] - x) / l, (q[1] - z) / l] as const }, a = arah(p[i - 1]!), b = arah(p[i + 1]!)
+    for (let k = 0; k <= 8; k++) { const u = (k / 8) * (Math.PI / 2), m = JARI_BELOK * (1 - Math.sin(u)), n = JARI_BELOK * (1 - Math.cos(u)); h.push([x + a[0] * m + b[0] * n, z + a[1] * m + b[1] * n]) }
+  }
+  h.push([p.at(-1)![0], p.at(-1)![1]])
+  return h
+}
+/** Dari pintu timur lantai 1 langsung ke perut pesawat; untuk gate 2 lewat jalan layanan dulu. */
+export const RUTE: readonly Jalan[] = PZ.map((z, g) => buatGaris(`kereta-koper-${g + 1}`, 'T', 2.4, 0, bulatkan(g ? [[TAPAK.x, PINTU_TIMUR[1]], [X_LAYANAN, PINTU_TIMUR[1]], [X_LAYANAN, z + PINTU_TIMUR[1]], [X_HENTI, z + PINTU_TIMUR[1]]] : [[TAPAK.x, PINTU_TIMUR[1]], [X_HENTI, PINTU_TIMUR[1]]])))
+/** Sama dengan rangkaian di lantai 1: satu kereta di belakang traktor. */
+export const GERBONG = 1
+const LAJU_KERETA = 2.5, SAMBUNG = 3.06, JEDA_PINTU = 12, LAMA_MIN = 60, LAMA_MAKS = 1500
+/** keluar = saat melewati pintu timur, tiba = saat berhenti di pesawat, pulang = saat mulai kembali (detik simulasi). */
+export interface Perjalanan { gate: number; keluar: number; tiba: number; pulang: number }
+/**
+ * Perjalanan di luar gedung disusun dari keberangkatan kereta di lantai 1, jadi kereta yang keluar lewat pintu timur muncul lagi di sini.
+ * Kereta menunggu di samping pesawat sampai rangkaian berikutnya untuk gate itu hampir berangkat, atau pesawatnya hampir pergi.
+ */
+export function susunPerjalanan(berangkat: readonly { gate: number; keluar: number }[]): Perjalanan[] {
+  const urut = [...berangkat].sort((a, b) => a.keluar - b.keluar), hasil: Perjalanan[] = []
+  urut.forEach((k, n) => {
+    const tempuh = RUTE[k.gate]!.panjang / LAJU_KERETA, tiba = k.keluar + tempuh, sebelum = hasil.findLast((h) => h.gate === k.gate)
+    if (sebelum && sebelum.pulang + tempuh + JEDA_PINTU > k.keluar) return
+    // pesawat sedang mundur atau baru masuk: tempat henti harus kosong
+    if (JADWAL_GATE[k.gate]!.some((d) => tiba + LAMA_MIN + tempuh > d && k.keluar < d + 2 * LAMA_MUNDUR + JEDA_GANTI + 20)) return
+    const berikut = urut.slice(n + 1).find((q) => q.gate === k.gate && q.keluar > tiba + LAMA_MIN + tempuh + JEDA_PINTU), terbang = JADWAL_GATE[k.gate]!.find((d) => d > tiba) ?? Infinity
+    let pulang = Math.min(tiba + LAMA_MAKS, terbang - tempuh - 30, (berikut?.keluar ?? Infinity) - tempuh - JEDA_PINTU - 1)
+    // jangan berpapasan di pintu timur dengan kereta gate lain
+    const papas = (p: number) => urut.some((q) => Math.abs(q.keluar - p - tempuh) < JEDA_PINTU) || hasil.some((h) => h.gate !== k.gate && Math.abs(h.pulang + RUTE[h.gate]!.panjang / LAJU_KERETA - p - tempuh) < JEDA_PINTU)
+    while (papas(pulang) && pulang > tiba + LAMA_MIN) pulang -= 2
+    hasil.push({ gate: k.gate, keluar: k.keluar, tiba, pulang })
+  })
+  return hasil
+}
+export function perjalananRekaman(r: Rekaman): Perjalanan[] {
+  return susunPerjalanan(jadwalKoper(r).kereta.filter((k) => Number.isFinite(k.berangkat)).map((k) => {
+    const b = denah.kereta[k.cabang]!, turun = PINTU_TIMUR[1] - (b.z0 + b.z1) / 2, jauh = PINTU_TIMUR[0] - (b.x0 + b.x1) / 2 - SAMBUNG
+    return { gate: k.cabang % 2, keluar: k.berangkat + (turun + jauh) / LAJU_KERETA }
+  }))
+}
+/** Jarak traktor dari pintu; lebih dari panjang rute = sedang pulang; NaN = tidak tampak. */
+export function jarakKereta(p: Perjalanan, t: number): number {
+  const L = RUTE[p.gate]!.panjang
+  if (t < p.keluar || t > p.pulang + L / LAJU_KERETA) return NaN
+  return t < p.tiba ? (t - p.keluar) * LAJU_KERETA : t < p.pulang ? L : L + (t - p.pulang) * LAJU_KERETA
+}
+/** Ban pemuat merapat (0) atau mundur dari pesawat (1). */
+export function mundurPemuat(gate: number, t: number): number {
+  let k = 0
+  for (const d of JADWAL_GATE[gate]!) k = Math.max(k, Math.min(mulus(d - 25, d - 8, t), 1 - mulus(d + 2 * LAMA_MUNDUR + JEDA_GANTI, d + 2 * LAMA_MUNDUR + JEDA_GANTI + 17, t)))
+  return k
+}
+
+// ---------- garbarata ----------
+const v3 = (x: number, y: number, z: number) => new Vector3(x, y, z)
+/** Garis tengah garbarata (tinggi lantai di y): titik akhir digeser supaya masuk ke punggung kepala, bukan ke badan pesawat. */
+export function garisGarbarata(g: number): Vector3[] {
+  const p = denah.garbarata[g]!, akhir = p[p.length - 1]!
+  const semua = [...p.slice(0, -1).map(([x, z]) => [x, z] as const), [akhir[0], PZ[g]! + SETENGAH_BADAN + MUKA_KEPALA + 1.45] as const], jarak = [0]
+  for (let i = 1; i < semua.length; i++) jarak.push(jarak[i - 1]! + Math.hypot(semua[i]![0] - semua[i - 1]![0], semua[i]![1] - semua[i - 1]![1]))
+  // turun merata sejak pintu gate; ujungnya 10 cm di atas lantai kepala (ada pelat ambang), sehingga landainya 1:11,6
+  const L = jarak[jarak.length - 1]!
+  return semua.map(([x, z], i) => v3(x, Y_LANTAI2 + (AMBANG + 0.1 - Y_LANTAI2) * (jarak[i]! / L), z))
+}
+/** Satu potong lorong: lantai, atap, dinding berjendela, dan rusuk. */
+function lorong(p: Penyusun, a: Vector3, b: Vector3, lebar: number, tinggi: number) {
+  const d = b.clone().sub(a), L = d.length(), x = d.normalize(), z = x.clone().cross(v3(0, 1, 0)).normalize(), y = z.clone().cross(x), m = new Matrix4().makeBasis(x, y, z).setPosition(a), h = lebar / 2, n = Math.max(1, Math.round(L / 2.4))
+  p.bulat('#F7F9FA', 0, L, -0.3, 0.02, -h - 0.04, h + 0.04, 0.05, 1, { m }); p.bulat('#FFFFFF', 0, L, tinggi - 0.2, tinggi, -h - 0.06, h + 0.06, 0.08, 2, { m })
+  for (const s of [-1, 1]) {
+    p.kotak('#FFFFFF', 0, L, 0, 0.85, s * h - 0.05, s * h + 0.05, { m }); p.kotak('#9FC6DF', 0, L, 0.85, tinggi - 0.45, s * h - 0.02, s * h + 0.02, { m, kasar: 0.12, tint: BENDA.kaca }); p.kotak('#FFFFFF', 0, L, tinggi - 0.45, tinggi - 0.15, s * h - 0.05, s * h + 0.05, { m })
+    p.kotak('#6EC6F0', 0, L, 0.62, 0.76, s * h - 0.06, s * h + 0.06, { m })
+    for (let i = 0; i <= n; i++) { const u = Math.min(L - 0.05, Math.max(0.05, (i * L) / n)); p.kotak('#FFFFFF', u - 0.05, u + 0.05, 0, tinggi - 0.1, s * h - 0.08, s * h + 0.08, { m }) }
+    for (let i = 0; i < n * 2; i++) { const u = ((i + 0.5) * L) / (n * 2); p.kotak('#C3CED4', u - 0.012, u + 0.012, 0.05, 0.58, s * h - 0.056, s * h + 0.056, { m }) }
+  }
+  for (let i = 1; i < n; i++) { const u = (i * L) / n; p.kotak('#E9EEF0', u - 0.03, u + 0.03, tinggi, tinggi + 0.03, -h, h, { m }) }
+  p.kotak('#C3CED4', 0.2, L - 0.2, tinggi, tinggi + 0.09, h * 0.35, h * 0.35 + 0.18, { m })
+}
+export function buatGarbarata(): { tetap: BufferGeometry; ikut: BufferGeometry } {
+  const p = new Penyusun(), q = new Penyusun(); q.dasar = new Matrix4().makeTranslation(0, -Y_LANTAI2, 0)
+  for (const g of [0, 1]) {
+    const [a, b, c, e] = garisGarbarata(g) as [Vector3, Vector3, Vector3, Vector3], arah = Math.sign(c.z - b.z)
+    lorong(q, a.clone().setX(a.x + 0.45), b.clone().setX(b.x + 1.35), 2.8, 2.8)
+    const mula = b.clone(); mula.z += arah * 1.45
+    lorong(p, mula, c, 2.7, 2.72)
+    // rotunda di belokan, tiang, dan dua tahap teleskop
+    p.tabung('#F7F9FA', c.x, c.z, c.y - 0.45, c.y + 0.02, 2.05, 2.05, 28); p.tabung('#9FC6DF', c.x, c.z, c.y, c.y + 2.5, 1.86, 1.86, 28, { kasar: 0.12, tint: BENDA.kaca }); p.tabung('#FFFFFF', c.x, c.z, c.y, c.y + 0.85, 1.92, 1.92, 28); p.tabung('#FFFFFF', c.x, c.z, c.y + 2.45, c.y + 2.95, 2.1, 1.95, 28)
+    for (let i = 0; i < 12; i++) { const u = (i * Math.PI) / 6, x = c.x + Math.cos(u) * 1.88, z = c.z + Math.sin(u) * 1.88; p.kotak('#FFFFFF', x - 0.05, x + 0.05, c.y, c.y + 2.6, z - 0.05, z + 0.05) }
+    const tengah = c.clone().lerp(e, 0.52)
+    lorong(p, c, c.clone().lerp(e, 0.58), 2.95, 2.9); lorong(p, tengah, e, 2.55, 2.55)
+    for (const [t, r] of [[c, 0.55], [mula.clone().setZ(mula.z + arah * 1.2), 0.32]] as const) { p.tabung('#FFFFFF', t.x, t.z, 0, t.y - 0.3, r, r * 0.85, 20, { ao: 0.75 }); p.tabung('#EEF2F4', t.x, t.z, 0, 0.3, r + 0.4, r + 0.35, 20, { tint: BENDA.beton }); p.tabung('#FFCB52', t.x, t.z, 0.3, 1.1, r + 0.05, r + 0.05, 20) }
+  }
+  return { tetap: p.jadi('garbarata'), ikut: q.jadi('garbarata-pangkal') }
+}
+
+// ---------- muka dan perabot apron ----------
+const SEGMEN: Record<string, string> = { '1': 'bc', '2': 'abged' }
+function angka(p: Penyusun, s: string, x: number, z: number, u: number, y: number) {
+  const b = u * 0.28, g = { a: [-u / 2, u / 2, -u, -u + b], b: [u / 2 - b, u / 2, -u, 0], c: [u / 2 - b, u / 2, 0, u], d: [-u / 2, u / 2, u - b, u], e: [-u / 2, -u / 2 + b, 0, u], g: [-u / 2, u / 2, -b / 2, b / 2] } as Record<string, number[]>
+  for (const k of SEGMEN[s]!) { const q = g[k]!; p.rata('#2F8FCB', x + q[0]!, x + q[1]!, z + q[2]!, z + q[3]!, y) }
+}
+export function buatMuka(): BufferGeometry {
+  const p = new Penyusun(), y = Y_APRON, m = y + 0.012, kuning = '#FFC23D', putih = '#FFFFFF', koral = '#E08573', biru = '#71BBE8'
+  p.rata(putih, A.x0, A.x1, A.z0, A.z1, y, { tint: MUKA.beton })
+  p.jenis = MUKA.marka
+  // jalan layanan sejajar terminal
+  p.rata(putih, A.x0 + 0.6, A.x0 + 4, A.z0, A.z1, y + 0.004, { tint: MUKA.aspal })
+  for (const x of [A.x0 + 0.6, A.x0 + 4]) p.rata(putih, x - 0.06, x + 0.06, A.z0, A.z1, m)
+  for (let z = A.z0 + 1; z < A.z1 - 2; z += 4) p.rata(putih, A.x0 + 2.24, A.x0 + 2.36, z, z + 2, m)
+  // garis pandu
+  const tx = A.x1 - 5; p.rata('#7F8E98', tx - 0.2, tx + 0.2, A.z0, A.z1, y + 0.006); p.rata(kuning, tx - 0.1, tx + 0.1, A.z0, A.z1, m)
+  PZ.forEach((z, g) => {
+    p.rata('#7F8E98', HIDUNG - 0.5, tx - 6, z - 0.17, z + 0.17, y + 0.006); p.rata(kuning, HIDUNG - 0.5, tx - 6, z - 0.09, z + 0.09, m)
+    for (let i = 0; i < 10; i++) { const a = (i / 10) * Math.PI / 2, b = ((i + 1) / 10) * Math.PI / 2; p.garis(kuning, tx - 6 + 6 * Math.sin(a), z + 6 - 6 * Math.cos(a), tx - 6 + 6 * Math.sin(b), z + 6 - 6 * Math.cos(b), 0.18, m) }
+    p.rata(kuning, HIDUNG + 4.5, HIDUNG + 4.75, z - 1.6, z + 1.6, m); p.rata(kuning, HIDUNG - 0.6, HIDUNG - 0.4, z - 1, z + 1, m)
+    // batas aman mengikuti bentuk pesawat, putus-putus
+    const S = denah.pesawat.bentang / 2 + 1.8, x0 = HIDUNG - 1.4, x1 = HIDUNG + PANJANG + 1.6, batas = [[x0, 2.6], [HIDUNG + 11, 6.5], [HIDUNG + 18, S], [HIDUNG + 24, S], [x1 - 6, 8], [x1, 6.8]] as const
+    for (const s of [-1, 1]) for (let i = 0; i < batas.length; i++) {
+      const a = batas[i]!, b = batas[i + 1] ?? ([x1, 0] as const), L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.floor(L / 1.6))
+      for (let k = 0; k < n; k++) { const u = k / n, v = (k + 0.62) / n, z0 = z + s * (a[1] + (b[1] - a[1]) * u), z1 = z + s * (a[1] + (b[1] - a[1]) * v); if (Math.min(z0, z1) > A.z0 + 0.3) p.garis(koral, a[0] + (b[0] - a[0]) * u, z0, a[0] + (b[0] - a[0]) * v, z1, 0.14, m) }
+    }
+    p.garis(koral, x0, z - 2.6, x0, z + 2.6, 0.14, m)
+    angka(p, String(g + 1), HIDUNG + 5, z + 17.6, 1.7, m)
+  })
+  // tempat alat
+  const pz = PZ[0]! + 25
+  p.rata(biru, A.x0 + 6.5, A.x0 + 24.5, pz - 0.08, pz + 0.08, m); p.rata(biru, A.x0 + 6.5, A.x0 + 24.5, pz + 6, pz + 6.16, m)
+  for (let i = 0; i <= 6; i++) p.rata(biru, A.x0 + 6.5 + i * 3 - 0.08, A.x0 + 6.5 + i * 3 + 0.08, pz, pz + 6, m)
+  // jalur kereta koper: menyambung pita koper di lantai 1 (lebar, warna, dan panah yang sama), dari pintu timur sampai ujung ban pemuat
+  const PITA = 0.6, ym = m + 0.004
+  const T: Titik = { x: 0, z: 0, arah: 0 }
+  RUTE.forEach((r, g) => {
+    // sampai belokan pertama gate 2 memakai pita gate 1
+    const mula = g ? X_LAYANAN - TAPAK.x - JARI_BELOK : 0.4
+    for (let i = 1, d = 0; i < r.titikSudut.length; i++) {
+      const [ax, az] = r.titikSudut[i - 1]!, [bx, bz] = r.titikSudut[i]!, L = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / L, uz = (bz - az) / L, a = Math.max(0, mula - d), e = i < r.titikSudut.length - 1 ? 0.04 : 0
+      if (a < L - 1e-6) p.garis('#FFCB52', ax + ux * a, az + uz * a, bx + ux * e, bz + uz * e, PITA, ym, { tint: MUKA.polos })
+      d += L
+    }
+    for (let d = mula + 2; d < r.panjang - 1; d += 3) {
+      r.titik(d, T); const ux = Math.cos(T.arah), uz = -Math.sin(T.arah)
+      for (const s of [-1, 1]) p.garis('#8A5A00', T.x - ux * 0.16 - uz * s * 0.16, T.z - uz * 0.16 + ux * s * 0.16, T.x, T.z, 0.08, ym + 0.004, { tint: MUKA.polos })
+    }
+  })
+  // kotak larangan parkir di kaki garbarata dan tutup hidran bahan bakar
+  for (const z of PZ) {
+    const x0 = A.x0 + 5.2, x1 = HIDUNG - 2.4, a = z + 4.6, b = z + 9
+    for (const [q, r, s, t] of [[x0, x1, a, a + 0.12], [x0, x1, b, b + 0.12], [x0, x0 + 0.12, a, b], [x1 - 0.12, x1, a, b + 0.12]] as const) if (x1 > x0) p.rata('#DB4A36', q, r, s, t, m)
+    for (const s of [-1, 1]) { p.rata('#FFCB52', HIDUNG + 14, HIDUNG + 15.1, z + s * 9.4 - 0.55, z + s * 9.4 + 0.55, m); p.rata('#73899A', HIDUNG + 14.2, HIDUNG + 14.9, z + s * 9.4 - 0.35, z + s * 9.4 + 0.35, m + 0.004) }
+  }
+  return p.jadi('muka-apron')
+}
+/** Kerucut, ganjal roda, truk bahan bakar, tangga, peti muatan, dan lampu sorot. */
+export function buatPerabot(): BufferGeometry {
+  const p = new Penyusun(), y = Y_APRON
+  const kerucut = (x: number, z: number) => { p.kotak('#DB4A36', x - 0.2, x + 0.2, y, y + 0.04, z - 0.2, z + 0.2); p.tabung('#DB4A36', x, z, y + 0.04, y + 0.7, 0.15, 0.03, 10); p.tabung('#FFFFFF', x, z, y + 0.3, y + 0.45, 0.112, 0.08, 10) }
+  const roda = (x: number, z: number, r: number, m: Matrix4) => {
+    const bundar = (k: number) => Array.from({ length: 18 }, (_, i) => [x + k * Math.cos((i / 18) * 6.283), r + k * Math.sin((i / 18) * 6.283)] as const)
+    p.sayat('#2B3940', bundar(r), 0.3, 0.04, 1, { m }, z); p.sayat('#EBF0F4', bundar(r * 0.55), 0.33, 0.01, 1, { m }, z); p.sayat('#8FA1AD', bundar(r * 0.2), 0.36, 0.01, 1, { m }, z)
+  }
+  for (const z of PZ) {
+    for (const s of [-1, 1]) {
+      if (z + s * 18.9 > A.z0) kerucut(HIDUNG + 20.8, z + s * 18.9)
+      kerucut(HIDUNG + 10.4, z + s * 5.8)
+      for (const d of [-0.75, 0.75]) p.bulat('#FFCB52', HIDUNG + 17.4 + d - 0.12, HIDUNG + 17.4 + d + 0.12, y, y + 0.2, z + s * 2.9 - 0.5, z + s * 2.9 + 0.5, 0.04, 1)
+    }
+    kerucut(HIDUNG - 1.6, z); kerucut(HIDUNG + PANJANG + 0.8, z)
+  }
+  const pz = PZ[0]! + 28
+  { // truk bahan bakar
+    const m = new Matrix4().makeRotationY(Math.PI / 2).setPosition(A.x0 + 23, y, pz + 0.6)
+    p.bulat('#FFFFFF', 2.2, 4, 0.5, 2.5, -1.15, 1.15, 0.18, 3, { m, kasar: 0.3 }); p.bulat('#2B5D8A', 3, 4.03, 1.5, 2.25, -1.17, 1.17, 0.08, 2, { m, kasar: 0.15 }); p.kotak('#8FA1AD', -3.9, 2.4, 0.55, 0.8, -0.9, 0.9, { m, bawah: true })
+    // gril, lampu, kaca depan, spion, tangga, selang, dan pelat
+    p.kotak('#2B3940', 4, 4.02, 0.75, 1.15, -0.6, 0.6, { m }); for (const s of [-0.9, 0.9]) { p.kotak('#FFFFFF', 4, 4.03, 0.8, 1, s - 0.16, s + 0.16, { m, menyala: 0.7 }); p.batang('#2B3940', v3(3.95, 1.9, s * 1.25), v3(3.95, 1.9, s * 1.5), 0.03, 0.03, 5, { m }); p.kotak('#2B3940', 3.88, 4, 1.6, 2.15, s * 1.62 - 0.05, s * 1.62 + 0.05, { m, bawah: true }) }
+    p.kotak('#F9FCFD', 4.02, 4.04, 0.56, 0.68, -0.25, 0.25, { m }); p.tabung('#EBF0F4', -1, 0, 2.66, 2.78, 0.35, 0.35, 16, { m }); p.kotak('#8FA1AD', -3.4, 1.5, 2.7, 2.74, -0.36, 0.36, { m }); for (const s of [-0.36, 0.36]) p.batang('#EBF0F4', v3(-3.4, 3.05, s), v3(1.5, 3.05, s), 0.02, 0.02, 5, { m }); for (let i = 0; i < 6; i++) for (const s of [-0.36, 0.36]) p.batang('#EBF0F4', v3(-3.4 + i * 0.98, 2.7, s), v3(-3.4 + i * 0.98, 3.05, s), 0.02, 0.02, 5, { m })
+    p.kotak('#73899A', -1.6, 1.2, 0.35, 0.95, 0.75, 1.12, { m, bawah: true }); for (let i = 0; i < 4; i++) p.kotak('#EBF0F4', -1.45 + i * 0.68, -0.95 + i * 0.68, 0.45, 0.85, 1.12, 1.14, { m })
+    const cin = [[-3.9, 0.02], [-3.85, 0.8], [-3.6, 1], [1.7, 1], [1.95, 0.8], [2, 0.02]].map(([x, k]) => Array.from({ length: 24 }, (_, i) => { const a = (i / 24) * Math.PI * 2; return v3(x!, 1.75 + Math.sin(a) * 0.95 * k!, -Math.cos(a) * 1.15 * k!) }))
+    p.cincin(cin, '#FFFFFF', { m, kasar: 0.3 }); p.kotak('#6EC6F0', -3.4, 1.5, 1.66, 1.84, -1.17, 1.17, { m }); for (const x of [-3, -1.9, 3.1]) for (const s of [-0.95, 0.95]) roda(x, s, 0.48, m)
+  }
+  { // tangga penumpang bergerak
+    const m = new Matrix4().makeRotationY(-Math.PI / 2).setPosition(A.x0 + 8, y, pz)
+    p.bulat('#FFFFFF', -2.4, 2.4, 0.5, 0.95, -0.95, 0.95, 0.1, 2, { m }); for (const x of [-1.7, 1.7]) for (const s of [-0.8, 0.8]) roda(x, s, 0.36, m)
+    for (let i = 0; i < 14; i++) p.kotak('#EBF0F4', -2.3 + i * 0.32, -1.96 + i * 0.32, 0.95 + i * 0.18, 1.02 + i * 0.18, -0.75, 0.75, { m, bawah: true })
+    for (const s of [-0.8, 0.8]) p.sayat('#6EC6F0', [[-2.4, 0.95], [-2, 0.95], [2.5, 3.4], [2.5, 4.3], [-2.4, 1.75]], 0.06, 0.01, 1, { m }, s)
+  }
+  for (let i = 0; i < 3; i++) { // peti muatan
+    const x = A.x0 + 11.1 + i * 3
+    p.kotak('#8FA1AD', x - 0.95, x + 0.95, y + 0.25, y + 0.42, pz - 1.3, pz + 1.3, { bawah: true }); p.sayat(i === 1 ? '#C8E0EF' : '#FCFEFF', [[x - 0.85, y + 0.44], [x + 0.55, y + 0.44], [x + 0.88, y + 0.8], [x + 0.88, y + 2], [x - 0.85, y + 2]], 2.3, 0.05, 2, { kasar: 0.35 }, pz)
+    for (const q of [-1.16, 1.16]) for (const u of [-0.62, -0.2, 0.22, 0.62]) p.kotak('#B4C0C6', x + u - 0.015, x + u + 0.015, y + 0.5, y + 1.94, pz + q - 0.005, pz + q + 0.005)
+    for (const q of [-0.55, 0, 0.55]) p.kotak('#B4C0C6', x - 0.82, x + 0.85, y + 2, y + 2.012, pz + q - 0.015, pz + q + 0.015); p.kotak('#6EC6F0', x - 0.86, x - 0.85, y + 1.3, y + 1.65, pz - 0.6, pz + 0.6)
+    for (const s of [-0.9, 0.9]) p.kotak('#2B3940', x - 0.8, x + 0.8, y, y + 0.26, pz + s - 0.1, pz + s + 0.1)
+  }
+  for (const { x, z } of LAMPU_SOROT) {
+    p.tabung('#EEF2F4', x, z, y, y + 0.5, 0.5, 0.4, 14); p.tabung('#F7F9FA', x, z, y + 0.5, 15, 0.22, 0.12, 12); p.tabung('#FFFFFF', x, z, 14.9, 15.15, 0.9, 0.9, 18)
+    for (let i = 0; i < 6; i++) { const m = new Matrix4().makeRotationY((i * Math.PI) / 3).setPosition(x, 14.8, z); p.bulat('#FFFFFF', 0.6, 1.2, -0.2, 0.15, -0.22, 0.22, 0.05, 1, { m }); p.kotak('#FFF6DC', 0.68, 1.12, -0.23, -0.19, -0.17, 0.17, { m, bawah: true, menyala: 0.6 }) }
+  }
+  return p.jadi('perabot-apron')
+}
+const PANJANG_BAN = 9, NAIK_BAN = 1.75, SUDUT_BAN = Math.atan2(NAIK_BAN, PANJANG_BAN), Z_BAN = SETENGAH_BADAN - 0.45, Y_BAN = 0.85
+/** Mobil ban pemuat. Titik nol = ujung atas ban di pintu perut, memanjang ke +z. */
+function buatPemuat(): BufferGeometry {
+  const p = new Penyusun(), L = Math.hypot(PANJANG_BAN, NAIK_BAN), m = new Matrix4().makeRotationX(SUDUT_BAN).setPosition(0, Y_BAN + NAIK_BAN, 0)
+  p.bulat('#FFFFFF', -0.52, 0.52, -0.22, -0.02, 0, L, 0.05, 2, { m, kasar: 0.35 }); p.kotak('#4A5A64', -0.36, 0.36, -0.02, 0.01, 0.04, L - 0.04, { m })
+  for (const s of [-0.45, 0.45]) { p.kotak('#6EC6F0', s - 0.05, s + 0.05, -0.02, 0.1, 0, L, { m }); if (s < 0) { for (let u = 0.7; u < L; u += 1.2) p.batang('#EBF0F4', new Vector3(s, 0.1, u), new Vector3(s, 0.85, u), 0.022, 0.022, 6, { m }); p.batang('#EBF0F4', new Vector3(s, 0.85, 0.7), new Vector3(s, 0.85, L - 0.4), 0.025, 0.025, 6, { m }) } }
+  for (let u = 0.4; u < L; u += 0.8) p.kotak('#74858F', -0.36, 0.36, 0.01, 0.018, u - 0.03, u + 0.03, { m })
+  // badan mobil dan kabin
+  p.bulat('#FFFFFF', -0.85, 0.85, 0.32, 0.78, 4.6, 9.1, 0.1, 2, { kasar: 0.35 }); p.bulat('#FFCB52', -0.87, 0.87, 0.42, 0.54, 4.8, 8.9, 0.04, 1)
+  p.bulat('#FFFFFF', 0.55, 1.35, 0.32, 1, 7, 8.6, 0.1, 2, { kasar: 0.35 }); p.bulat('#2F8FCB', 0.68, 1.22, 0.95, 1.12, 7.4, 7.9, 0.05, 1); p.bulat('#2F8FCB', 0.68, 1.22, 1, 1.55, 7.9, 8.05, 0.05, 1)
+  for (const x of [-0.74, 0.74]) for (const z of [5.3, 8.3]) p.sayat('#2B3940', Array.from({ length: 16 }, (_, i) => [z + 0.34 * Math.cos((i / 16) * 6.283), 0.34 + 0.34 * Math.sin((i / 16) * 6.283)] as const), 0.26, 0.03, 1, { m: new Matrix4().set(0, 0, 1, x, 0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1) })
+  p.batang('#8FA1AD', new Vector3(-0.4, 0.7, 4.8), new Vector3(-0.4, 1.8, 3.6), 0.05, 0.05, 6); p.batang('#8FA1AD', new Vector3(0.4, 0.7, 4.8), new Vector3(0.4, 1.8, 3.6), 0.05, 0.05, 6)
+  return p.jadi('pemuat')
+}
+/** Pintu perut yang terbuka: lubang gelap mengikuti lengkung badan, dan daun pintu terangkat. Titik nol = sumbu badan. */
+function buatPintuPerut(): BufferGeometry {
+  const p = new Penyusun(), y = 3.9, busur = (r: number, a: number) => [y + r * Math.sin(a), r * Math.cos(a)] as const
+  const kulit = (w: string, r: number, x0: number, x1: number, a0: number, a1: number) => { for (let i = 0; i < 6; i++) { const [y0, z0] = busur(r, a0 + ((a1 - a0) * i) / 6), [y1, z1] = busur(r, a0 + ((a1 - a0) * (i + 1)) / 6); p.segi4(w, [x0, y0, z0], [x1, y0, z0], [x1, y1, z1], [x0, y1, z1]) } }
+  kulit('#EBF0F4', SETENGAH_BADAN + 0.015, -1.02, 1.02, -0.86, -0.1); kulit('#33424B', SETENGAH_BADAN + 0.025, -0.9, 0.9, -0.8, -0.16)
+  p.bulat('#FFFFFF', -0.9, 0.9, 3.52, 3.6, 1.95, 3.05, 0.03, 1)
+  return p.jadi('pintu-perut')
+}
+function buatKoperNaik(): BufferGeometry {
+  const p = new Penyusun(), m = new Matrix4().makeRotationX(SUDUT_BAN)
+  p.bulat('#FFFFFF', -0.24, 0.24, 0.02, 0.32, -0.36, 0.36, 0.06, 2, { m, tint: 1 }); for (const z of [-0.2, 0.2]) p.kotak('#4A5A64', -0.245, 0.245, 0.02, 0.325, z - 0.02, z + 0.02, { m }); p.bulat('#4A5A64', -0.09, 0.09, 0.14, 0.2, 0.35, 0.41, 0.02, 1, { m })
+  return p.jadi('koper-naik')
+}
+/** Bentuk sederhana selama model belum termuat atau bila berkasnya hilang. */
+function pesawatCadangan(): BufferGeometry {
+  const p = new Penyusun(), n = 24, cin = [[0, 0.05, 3.3], [0.6, 0.8, 3.4], [2, 1.5, 3.7], [5, 1.98, 3.9], [26, 1.98, 3.9], [32, 1.3, 4.5], [37.6, 0.25, 5]].map(([x, r, y]) => Array.from({ length: n }, (_, i) => v3(x!, y! + Math.sin((i / n) * 6.283) * r!, -Math.cos((i / n) * 6.283) * r!)))
+  p.kasar = 0.25; p.cincin(cin, '#FFFFFF')
+  for (const s of [-1, 1]) { const q = [[12.5, 3, s * 1.7], [20.5, 4.2, s * 17.9], [22, 4.2, s * 17.9], [19, 3, s * 1.7]] as const; if (s > 0) p.segi4('#F9FCFD', q[0], q[1], q[2], q[3]); else p.segi4('#F9FCFD', q[3], q[2], q[1], q[0]) }
+  p.sayat('#6EC6F0', [[30, 5], [34.5, 11.6], [37, 11.6], [36, 5]], 0.35, 0.08)
+  return p.jadi('pesawat')
+}
+const MAKS_KERETA = 6, KOPER_NAIK = 5, JEDA_NAIK = PANJANG_BAN / KOPER_NAIK, LAJU_NAIK = 0.5
+function kotakCadangan(nama: string, warna: string): BufferGeometry { const p = new Penyusun(); p.bulat(warna, -1.2, 1.2, 0.3, 1.2, -0.7, 0.7, 0.1, 2); return p.jadi(nama) }
+
+export const buatApron: PembuatBagian = (alat) => {
+  const akar = new Group(); akar.name = 'apron'
+  const milik = new Set<BufferGeometry>(), luar = pinjamBahanLuar(alat), larut = bahanLarut(alat, 'pesawat'), badan = rincikan(bahanLarut(alat, 'pesawat'), 'pesawat-luar', RINCI_PESAWAT), gelap = buatBahanBayangan({ kaki: '#96A4AD', ujung: '#B7C3CA', tinggi: 9, angkat: 0.02 })
+  const dinding = luar.benda, g = buatGarbarata(), pasang = (q: BufferGeometry, b: Mesh['material']) => { milik.add(q); const m = new Mesh(q, b); m.name = q.name; akar.add(m); return m }
+  pasang(buatMuka(), luar.muka).renderOrder = 4; pasang(buatPerabot(), dinding); pasang(g.tetap, dinding)
+  const pangkal = pasang(g.ikut, dinding)
+
+  // Benda ber-instance: pesawat 2, traktor dan kereta, ban pemuat; masing-masing dengan bayangan rata
+  const buat = (nama: string, n: number, q: BufferGeometry, larut: Mesh['material']) => {
+    milik.add(q); const la = pasangLarut(q, n), m = new InstancedMesh(q, larut, n), b = new InstancedMesh(q, gelap, n)
+    m.name = nama; b.name = `bayangan-${nama}`; m.instanceMatrix.setUsage(DynamicDrawUsage); b.instanceMatrix.setUsage(DynamicDrawUsage); m.frustumCulled = b.frustumCulled = false; b.renderOrder = 1; akar.add(m, b)
+    return { nama, m, b, la, geo: [q, q, q] }
+  }
+  const pesawat = buat('pesawat', 2, pesawatCadangan(), badan), traktor = buat('traktor', MAKS_KERETA, kotakCadangan('traktor', '#6EC6F0'), larut), kereta = buat('kereta', MAKS_KERETA * GERBONG, kotakCadangan('kereta', '#FFCB52'), larut), benda = [pesawat, traktor, kereta], pemuat = buat('pemuat', 2, buatPemuat(), larut)
+  const pintu = buat('pintu-perut', 2, buatPintuPerut(), larut), naik = buat('koper-naik', 2 * KOPER_NAIK, buatKoperNaik(), larut); for (const x of [pintu, naik]) akar.remove(x.b)
+  for (let i = 0; i < 2 * KOPER_NAIK; i++) naik.m.setColorAt(i, new Color(['#2F8FCB', '#2B5D8A', '#FFFFFF', '#6EC6F0', '#73899A'][(i * 3) % 5]!))
+  let perjalanan: Perjalanan[] = []
+  let lod: 0 | 1 | 2 = 2, mutu = alat.mutu, dibuang = false
+  // Pesawat besar di layar, jadi pada tampilan luas pun memakai LOD1
+  const pilih = () => { for (const x of benda) { x.m.geometry = x.geo[mutu === 'rendah' ? 2 : x === pesawat && lod === 2 ? 1 : lod]!; x.b.geometry = x.geo[2]! } }
+  for (const x of benda) for (const l of [0, 1, 2] as const) void alat.aset.geometri(x.nama, x.nama, l).then((q) => { if (q && !dibuang) { const s = q.clone(); s.setAttribute('larut', x.la); milik.add(s); x.geo[l] = s; pilih() } })
+  const kepala: InstancedMesh[] = []
+  void Promise.all([alat.aset.geometri('kepala-garbarata', 'kepala-garbarata', 1), alat.aset.geometri('kepala-garbarata', 'kepala-garbarata-kaca', 1)]).then((isi) => isi.forEach((q, i) => {
+    if (!q || dibuang) return
+    const m = new InstancedMesh(q, alat.bahan.ambil(i ? 'kaca' : 'dinding'), 2); m.name = i ? 'kepala-garbarata-kaca' : 'kepala-garbarata'
+    for (const k of [0, 1]) tulisMatriks(m, k, denah.garbarata[k]!.at(-1)![0], Y_APRON, PZ[k]! + SETENGAH_BADAN + MUKA_KEPALA, Math.PI / 2)
+    m.computeBoundingSphere(); kepala.push(m); akar.add(m)
+  }))
+  const L: LetakPesawat = { geser: 0, larut: 0 }, T: Titik = { x: 0, z: 0, arah: 0 }
+  const taruh = (x: typeof pesawat, i: number, px: number, pz: number, arah: number, l: number) => {
+    tulisMatriks(x.m, i, px, Y_APRON, pz, arah, l < 1 ? 1 : 0); (x.la.array as Float32Array)[i] = l
+    // bayangan hilang di tengah peralihan: bahan MIN tidak mengenal alfa
+    tulisMatriks(x.b, i, px, Y_APRON, pz, arah, l > 0.5 ? 0 : 1)
+  }
+  return {
+    akar,
+    rekaman(r) { perjalanan = perjalananRekaman(r) },
+    mutu(m) { mutu = m; pilih() },
+    perbarui(b) {
+      if (b.lod !== lod) { lod = b.lod; pilih() }
+      pangkal.position.y = b.yLantai2; pangkal.visible = b.lihatL2 > 0.5
+      for (let k = 0; k < 2; k++) {
+        letakPesawat(k, b.t, L); taruh(pesawat, k, HIDUNG + L.geser, PZ[k]!, 0, L.larut)
+        const mundur = mundurPemuat(k, b.t), rapat = mundur === 0 && L.geser === 0, muat = rapat && perjalanan.some((p) => p.gate === k && b.t > p.tiba + 4 && b.t < p.pulang - 4)
+        taruh(pemuat, k, X_PERUT, PZ[k]! + Z_BAN + mundur * 2.5, 0, 0); taruh(pintu, k, X_PERUT, PZ[k]!, 0, rapat ? 0 : 1)
+        for (let i = 0; i < KOPER_NAIK; i++) { const d = (i * JEDA_NAIK + b.t * LAJU_NAIK) % PANJANG_BAN, sisa = PANJANG_BAN - d; tulisMatriks(naik.m, k * KOPER_NAIK + i, X_PERUT, Y_APRON + Y_BAN + (d / PANJANG_BAN) * NAIK_BAN + 0.02, PZ[k]! + Z_BAN + sisa, 0, muat ? Math.min(1, d / 0.4, sisa / 0.3) : 0) }
+      }
+      let n = 0
+      for (const p of perjalanan) {
+        const r = RUTE[p.gate]!, d = jarakKereta(p, b.t); if (Number.isNaN(d) || n >= MAKS_KERETA) continue
+        for (let i = 0; i <= GERBONG; i++) {
+          // pulang: traktor tetap di depan, kereta menyusul dari arah pesawat
+          const pulang = d > r.panjang, s = pulang ? 2 * r.panjang - d + i * SAMBUNG : d - i * SAMBUNG, x = i ? kereta : traktor
+          if (!(s >= 0 && s <= r.panjang + 0.01)) { taruh(x, n, 0, 0, 0, 1); continue }
+          r.titik(s, T); taruh(x, n, T.x, T.z, T.arah + (pulang ? Math.PI : 0), pulang && s < 3 ? 1 - s / 3 : 0)
+        }
+        n++
+      }
+      for (let i = n; i < MAKS_KERETA; i++) { taruh(traktor, i, 0, 0, 0, 1); taruh(kereta, i, 0, 0, 0, 1) }
+      for (const x of [...benda, pemuat, pintu, naik]) { x.m.instanceMatrix.needsUpdate = true; x.b.instanceMatrix.needsUpdate = true; x.la.needsUpdate = true }
+    },
+    buang() { dibuang = true; for (const q of milik) q.dispose(); larut.dispose(); badan.dispose(); luar.lepas(); gelap.dispose(); for (const x of [...benda, pemuat, pintu, naik]) { x.m.dispose(); x.b.dispose() } for (const m of kepala) m.dispose(); akar.clear() },
+  }
+}
