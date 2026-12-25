@@ -5,7 +5,7 @@ import { buatAspal, buatStruktur } from '../../src/adegan/bagian/jalan'
 import { buatGedung } from '../../src/adegan/bagian/sekitar'
 import { sidik } from '../../src/adegan/prosedural/penyusun'
 import { dataDaun, dataRinci } from '../../src/adegan/prosedural/lukis-luar'
-import { buatTanah } from '../../src/adegan/prosedural/terrain'
+import { buatTanah } from '../../src/adegan/prosedural/tanah'
 import { buatPohon, buatRumpun, rimbun } from '../../src/adegan/prosedural/tumbuhan'
 
 it('jenis permukaan sama di tiga verteks tiap segitiga, jadi varying-nya tidak perlu flat', () => {

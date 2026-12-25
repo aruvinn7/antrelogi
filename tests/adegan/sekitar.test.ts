@@ -5,7 +5,8 @@ import { BATAS } from '../../src/adegan/peta'
 import { simplex } from '../../src/adegan/prosedural/kebisingan'
 import { sidik } from '../../src/adegan/prosedural/penyusun'
 import { sebar } from '../../src/adegan/prosedural/sebaran'
-import { ALAS, buatTanah, jarakBangunan, tinggiTanah, TINGGI_MAKS, TROTOAR, Y_TANAH } from '../../src/adegan/prosedural/terrain'
+import { buatTanah } from '../../src/adegan/prosedural/tanah'
+import { ALAS, jarakBangunan, tinggiTanah, TINGGI_MAKS, TROTOAR, Y_TANAH } from '../../src/adegan/prosedural/terrain'
 
 describe('sekitar', () => {
   it('seed sama menghasilkan bentuk sama', () => {

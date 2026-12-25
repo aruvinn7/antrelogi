@@ -13,13 +13,13 @@ import { denah, TAPAK, type Lantai } from './denah'
 export interface PetaCahaya { L1: Texture; L2: Texture; T: Texture; /** gambarnya selesai */ siap: Promise<void>; buang(): void }
 export const BATAS: Readonly<Record<Lantai, readonly [x0: number, x1: number, z0: number, z1: number]>> = { L1: [-TAPAK.x, TAPAK.x, -TAPAK.z, TAPAK.z], L2: [-TAPAK.x, TAPAK.x, -TAPAK.z, TAPAK.z], T: [-56, 96, -60, 60] }
 
-export interface Penghalang { x0: number; x1: number; z0: number; z1: number; y0: number; y1: number; bola: boolean }
+export interface Penghalang { x0: number; x1: number; z0: number; z1: number; y0: number; y1: number; bola: boolean; /** dua ujungnya setengah lingkaran, memanjang searah x */ lonjong?: boolean }
 const LEWATI = new Set(['kaca', 'cadangan', 'jalan', 'apron'])
 /** Benda berkaki: kolongnya terbuka, jadi lantai di bawahnya tidak segelap di bawah kotak penuh. */
 const kolong = (id: string) => (id.startsWith('kursi') || id.startsWith('bangku') ? 0.35 : id.startsWith('rol-') || id.startsWith('ban-') || id.startsWith('cabang') ? 0.4 : 0)
 export function penghalang(l: Lantai): Penghalang[] {
-  const h: Penghalang[] = denah.semuaBenda.filter((b) => b.l === l && !LEWATI.has(b.m) && !/^(kereta|karusel)\d/.test(b.id) && b.h > 0.1) // kereta bergerak (koper.ts) dan karusel lonjong (lantai1.ts) menggambar bayangannya sendiri
-    .map((b) => ({ x0: b.x0, x1: b.x1, z0: b.z0, z1: b.z1, y0: b.y0 + (b.y0 > 0.5 ? 0 : Math.min(kolong(b.id), b.h * 0.8)), y1: b.y0 + b.h, bola: false }))
+  const h: Penghalang[] = denah.semuaBenda.filter((b) => b.l === l && !LEWATI.has(b.m) && !/^kereta\d/.test(b.id) && b.h > 0.1) // kereta bergerak, bayangannya digambar koper.ts
+    .map((b) => ({ x0: b.x0, x1: b.x1, z0: b.z0, z1: b.z1, y0: b.y0 + (b.y0 > 0.5 ? 0 : Math.min(kolong(b.id), b.h * 0.8)), y1: b.y0 + b.h, bola: false, ...(/^karusel\d/.test(b.id) ? { lonjong: true } : {}) }))
   if (l === 'T') for (const p of denah.pohon) h.push({ x0: p.x - p.r, x1: p.x + p.r, z0: p.z - p.r, z1: p.z + p.r, y0: 3.4 - p.r * 1.3, y1: 3.4 + p.r * 1.3, bola: true })
   else {
     // Lantai 1 berdinding rapat; dinding lantai 2 kaca, jadi hanya kakinya yang menahan cahaya
@@ -50,9 +50,19 @@ float sisi( vec3 a, vec3 b ) { // satu tepi rumus Lambert, komponen y
   return s < 1e-6 ? 0. : c.y / s * atan( s, dot( a, b ) );
 }
 float bidang( vec3 a, vec3 b, vec3 c, vec3 d ) { return abs( sisi( a, b ) + sisi( b, c ) + sisi( c, d ) + sisi( d, a ) ) / 6.2831853; }
+float lonjong( vec2 p ) {
+  vec2 a = abs( p - vec2( vK.x + vK.y, vK.z + vK.w ) * .5 ), u = vec2( vK.y - vK.x, vK.w - vK.z ) * .5;
+  return length( vec2( max( a.x - u.x + u.y, 0. ), a.y ) ) - u.y;
+}
 void main() {
   float langit = 1., surya = 1., kontak = 1.;
-  if ( vT.z > .5 ) {
+  if ( vT.z > 1.5 ) { // lonjong rendah: jarak ke garis tengahnya dikurangi jari-jari
+    float h = vT.y, d = lonjong( vP ), j = max( d, 0. );
+    langit = 1. - .5 * ( 1. - j / sqrt( j * j + h * h ) );
+    kontak = 1. - .34 * exp( - j / .13 );
+    vec2 g = uS.xz / uS.y * h;
+    surya = smoothstep( -.03, .08, min( d, min( lonjong( vP + g * .5 ), lonjong( vP + g ) ) ) );
+  } else if ( vT.z > .5 ) {
     vec3 p = vec3( ( vK.x + vK.y ) * .5, ( vT.x + vT.y ) * .5, ( vK.z + vK.w ) * .5 ), r = vec3( vK.y - vK.x, vT.y - vT.x, vK.w - vK.z ) * .5;
     vec3 k = p - vec3( vP.x, 0., vP.y ); float d2 = dot( k, k );
     langit = 1. - clamp( r.x * r.y / d2 * k.y / sqrt( d2 ), 0., .8 );
@@ -94,7 +104,7 @@ export function buatPeta(renderer: WebGLRenderer, kecil: boolean): PetaCahaya {
   const rt: Record<Lantai, WebGLRenderTarget> = { L1: sasaran(2048, 796), L2: sasaran(2304, 896), T: sasaran(2048, 1616) }
   const benda = (l: Lantai) => {
     const daftar = penghalang(l), g = new InstancedBufferGeometry(), k = new Float32Array(daftar.length * 4), t = new Float32Array(daftar.length * 3)
-    daftar.forEach((b, i) => { k.set([b.x0, b.x1, b.z0, b.z1], i * 4); t.set([b.y0, b.y1, b.bola ? 1 : 0], i * 3) })
+    daftar.forEach((b, i) => { k.set([b.x0, b.x1, b.z0, b.z1], i * 4); t.set([b.y0, b.y1, b.bola ? 1 : b.lonjong ? 2 : 0], i * 3) })
     g.index = bidang.index
     g.setAttribute('position', bidang.getAttribute('position'))
     g.setAttribute('aKotak', new InstancedBufferAttribute(k, 4))

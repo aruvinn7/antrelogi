@@ -1,3 +1,4 @@
 import { defineConfig } from 'vitest/config'
 
-export default defineConfig({ test: { include: ['tests/**/*.test.{ts,tsx}'] } })
+export default defineConfig({ test: { testTimeout: 20_000, // laptop yang sedang sibuk; batas kinerja diuji tersendiri
+    include: ['tests/**/*.test.{ts,tsx}'] } })

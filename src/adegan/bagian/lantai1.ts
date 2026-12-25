@@ -7,8 +7,9 @@ import {
   alurKarusel, BANGKU, KAKI_TIBA, KARUSEL, KELILING_KARUSEL, LAJU_BAN, LAJU_KARUSEL, LEBAR_KARUSEL, letakForklift, MEJA_LAYANAN, MESIN_MINUM, OPERATOR, PAPAN_DATANG, PINTU_DEPAN, SETENGAH_PINTU, TANAMAN, TEMPAT_PALET, tiapKereta, tiapKoperTiba,
   TROLI, warnaKoperTiba, X_DATANG, X_LERENG, Y_RENDAH, yBan, yTurun, Z_BAN, Z_LERENG, type LetakForklift,
 } from '../gerak-tiba'
+import { rakit } from '../rakit'
 import type { Bingkai, PembuatBagian } from '../tipe'
-import { Bentuk, pagarKaca, W, type Hex } from './gedung'
+import { Bentuk, BentukBisu, pagarKaca, W, type Hex } from './gedung'
 import { instans, ModelLod, PudarInstans, tulisMatriks } from './keamanan'
 import { geometriKoper, geometriTraktor, rebahkan } from './koper'
 import { Rambu } from './lantai2'
@@ -134,8 +135,9 @@ export const LETAK_PALET: readonly (readonly [number, number, number])[] = [[5.5
 /** Traktor yang sedang mengisi daya dan gerbong kosong di tempat parkirnya. */
 export const PARKIR = { gerbong: [3.4, 6.2], traktor: [9.4, 12.9], z: -12.4 } as const
 
-function isi(rendah: boolean) {
-  const c = new Bentuk(), g = new Bentuk(), r = new Rambu(1024, 768), rinci = rendah ? 0 : 1, Z = TAPAK.z
+/** `B` = BentukBisu bila hanya rambunya yang diperlukan. */
+function isi(rendah: boolean, B = Bentuk) {
+  const c = new B(), g = new B(), r = new Rambu(1024, 768), rinci = rendah ? 0 : 1, Z = TAPAK.z
   banTiba(c); karusel(c, rinci); kendali(c, g, r)
 
   // Sekat antara aula dan ruang kerja; terbuka di bawah ban tinggi
@@ -268,11 +270,13 @@ function kemiringan(x: number, z: number): number {
   return z > Z_BAN && z <= Z_LERENG[1] + 0.02 ? MIRING_TURUN * halus((z - Z_LERENG[0]) / 0.7 + 0.5) * halus((Z_LERENG[1] - z) / 0.5) : 0
 }
 
+const geometriIsi = rakit('lantai1.isi', (rendah: boolean) => { const { c, g } = isi(rendah); return { c: c.jadi(), g: g.jadi(false) } }, [[false]])
+
 export const buatLantai1: PembuatBagian = (alat) => {
   const akar = new Group(), pudar = new PudarInstans(akar), rendah = alat.mutu === 'rendah', dinding = alat.bahan.ambil('dinding'), polos = alat.bahan.ambil('koper')
   akar.name = 'lantai1'
-  const i = isi(rendah), pasang = (nama: string, g: BufferGeometry, b: Material, urut = 0) => { const m = new Mesh(g, b); m.name = nama; m.renderOrder = urut; return pudar.tambah(m) }
-  pasang('lantai1-isi', i.c.jadi(), dinding); pasang('lantai1-kaca-dalam', i.g.jadi(false), alat.bahan.ambil('kaca'), 3)
+  const geo = geometriIsi(rendah), i = isi(rendah, BentukBisu), pasang = (nama: string, g: BufferGeometry, b: Material, urut = 0) => { const m = new Mesh(g, b); m.name = nama; m.renderOrder = urut; return pudar.tambah(m) }
+  pasang('lantai1-isi', geo.c, dinding); pasang('lantai1-kaca-dalam', geo.g, alat.bahan.ambil('kaca'), 3)
   const rambu = i.r.jadi(() => alat.hamparan?.dispatchEvent(new Event('gambar')))
   rambu.mesh.name = 'lantai1-rambu'; pudar.tambah(rambu.mesh)
 

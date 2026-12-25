@@ -23,6 +23,8 @@ if (typeof __MODEL__ !== 'undefined') unduhAwal(__MODEL__)
 /** Diimpor terpisah supaya satu bagian yang rusak tidak mematikan halaman uji, yang membawa daftarnya sendiri. Berkasnya dimuat awal oleh vite.config.ts. */
 const daftarBawaan = import('./daftar').then((m) => m.DAFTAR)
 daftarBawaan.catch(() => {})
+/** Rambu di dalam adegan digambar ke kanvas dengan huruf ini; menunggunya paling lama 1,5 detik. */
+const huruf = Promise.race([Promise.resolve(document.fonts?.load('800 40px "Overpass Variable"')).catch(() => {}), new Promise((r) => setTimeout(r, 1500))])
 /** Geometri statis mulai dihitung sekarang juga; pemasangan ulang memulai Worker baru. */
 let rakitanAwal: ReturnType<typeof mulaiRakit> | null = mulaiRakit()
 
@@ -239,6 +241,7 @@ function pasang(wadah: HTMLElement, hamparan: HTMLElement, props: { current: Pro
       // Pembuka yang dekat butuh LOD0 sejak awal; dihitung pada kerapatan piksel tertinggi yang mungkin dipilih kalibrasi
       const perluRinci = !hp && pilihLod(kamera.ppm(Math.min(devicePixelRatio, rasioMaks)), 2) === 0
       if (perluRinci) bukaRinci()
+      await huruf
       for (const d of p0.daftar ?? await daftarBawaan) {
         const m = performance.now()
         await rakitan.siap(d.nama)
@@ -316,7 +319,7 @@ function pasang(wadah: HTMLElement, hamparan: HTMLElement, props: { current: Pro
       rakitan.buang()
       gelung?.buang(); lepas.forEach((f) => f())
       bagian.forEach((x) => x.buang()); aset.buang(); bahan.buang(); cahaya.buang()
-      renderer.dispose(); renderer.forceContextLoss(); kanvas.remove(); hamparan.replaceChildren()
+      renderer.dispose(); if (!renderer.getContext().isContextLost()) renderer.forceContextLoss(); kanvas.remove(); hamparan.replaceChildren()
     },
   }
 }

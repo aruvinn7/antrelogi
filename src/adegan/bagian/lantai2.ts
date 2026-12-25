@@ -9,9 +9,10 @@ import { URUTAN_BUKA } from '../../mesin/tetapan'
 import type { Rekaman } from '../../mesin/tipe'
 import { aturRinci, KELAS, tandai } from '../bahan'
 import { denah, TAPAK, type Benda } from '../denah'
+import { rakit } from '../rakit'
 import type { Aset, Bingkai, PembuatBagian } from '../tipe'
 import { lukisLantai } from './alur-lantai'
-import { Bentuk, linear, Pudar, TEBAL_PELAT, W, type Hex } from './gedung'
+import { Bentuk, BentukBisu, linear, Pudar, TEBAL_PELAT, W, type Hex } from './gedung'
 
 /** Loket yang buka pada t sebagai bit 0-7 (loket 1-8). `loketBuka` berisi jumlah tiap 30 menit; urutannya URUTAN_BUKA. */
 export function loketMenyala(r: Rekaman, t: number): number {
@@ -176,8 +177,9 @@ function toko(cat: Bentuk, kaca: Bentuk) {
   for (const x of [x0 + 0.16, x1 - 0.16]) cat.kotak(W.putih, x - 0.05, x + 0.05, 0.04, 2.62, tz - 0.1, tz)
 }
 
-function isi() {
-  const cat = new Bentuk(), kaca = new Bentuk(), karet = new Bentuk(), rambu = new Rambu(), alas = pelat(cat), semak: Tempat[] = []
+/** `B` = BentukBisu bila hanya rambu, lampu, dan letak semaknya yang diperlukan. */
+function isi(B = Bentuk) {
+  const cat = new B(), kaca = new B(), karet = new B(), rambu = new Rambu(), semak: Tempat[] = []
   toko(cat, kaca)
 
   // Ban pengumpul: badan putih, bibir biru, karet beralur searah +x, ujungnya terbuka ke tabung
@@ -275,18 +277,20 @@ function isi() {
   for (const z of [h.z0 + 0.1, h.z1 - 0.1]) cat.batang(W.putih, [h.x1 - 0.1, h.h, z], [h.x1 - 0.1, 2.3, z], 0.035, 8)
   cat.kotak(W.kuning, h.x1 - 0.17, h.x1 - 0.03, 2.2, 2.75, h.z0, h.z1, { r: 0.03, nyala: 1 }).kotak(W.karet, h.x0 + 0.42, h.x0 + 0.47, h.h + 0.1, h.h + 0.42, hz - 0.27, hz + 0.27).kotak(W.baja, h.x0 + 0.42, h.x0 + 0.47, h.h, h.h + 0.12, hz - 0.04, hz + 0.04)
   rambu.tegakX(tBantuan, h.x1 - 0.175, 2.475, hz, 1.5, 0.46, -1, W.kuning); rambu.tegakX(tBantuan, h.x1 - 0.025, 2.475, hz, 1.5, 0.46, 1, W.kuning)
-  return { cat, kaca, karet, rambu, alas, lampu, semak, aturJaga(v: ArrayLike<number>) { jaga = v } }
+  return { cat, kaca, karet, rambu, lampu, semak, aturJaga(v: ArrayLike<number>) { jaga = v } }
 }
+
+const geometriIsi = rakit('lantai2.isi', () => { const { cat, kaca, karet } = isi(), alas = pelat(cat); return { alas, cat: cat.jadi(), kaca: kaca.jadi(false), karet: karet.jadi(false) } })
 
 const NYALA = linear(W.kuning), PADAM = linear(W.abu), LAMPU = linear(W.biru)
 
 export const buatLantai2: PembuatBagian = ({ bahan, aset, hamparan }) => {
-  const akar = new Group(), pudar = new Pudar(akar), i = isi(), dinding = bahan.ambil('dinding')
+  const akar = new Group(), pudar = new Pudar(akar), geo = geometriIsi(), i = isi(BentukBisu), dinding = bahan.ambil('dinding')
   akar.name = 'lantai2'
   const pasang = (nama: string, g: BufferGeometry, m: Material, urut = 0) => { const o = new Mesh(g, m); o.name = nama; o.renderOrder = urut; return pudar.tambah(o) }
   // Lantai digambar terakhir, supaya piksel yang tertutup orang dan perabot tidak dihitung
-  pasang('lantai2-alas', i.alas, bahan.ambil('lantai'), 2); pasang('lantai2-isi', i.cat.jadi(), dinding)
-  pasang('lantai2-ban', i.karet.jadi(false), bahan.ambil('karet')); pasang('lantai2-kaca', i.kaca.jadi(false), bahan.ambil('kaca'), 3)
+  pasang('lantai2-alas', geo.alas, bahan.ambil('lantai'), 2); pasang('lantai2-isi', geo.cat, dinding)
+  pasang('lantai2-ban', geo.karet, bahan.ambil('karet')); pasang('lantai2-kaca', geo.kaca, bahan.ambil('kaca'), 3)
   const { mesh: rambu, segar, buang: buangRambu } = i.rambu.jadi(() => hamparan.dispatchEvent(new Event('gambar')))
   pudar.tambah(rambu)
 

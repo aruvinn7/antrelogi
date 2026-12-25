@@ -4,6 +4,7 @@ import { BENDA, MUKA, pinjamBahanLuar } from '../prosedural/bahan-luar'
 import { kabutkan, Penyusun } from '../prosedural/penyusun'
 import { LAJUR_DEPAN, LAJUR_LAYANG, LAMPU_JALAN } from '../prosedural/rencana-jalan'
 import { ALAS, DEPAN as depan, PUTARAN, Y_TANAH } from '../prosedural/terrain'
+import { rakit } from '../rakit'
 import type { PembuatBagian } from '../tipe'
 
 export { LAJUR_DEPAN, LAJUR_LAYANG }
@@ -37,7 +38,7 @@ function zebraX(p: Penyusun, x: number, z0: number, z1: number, y: number, lebar
 function zebraZ(p: Penyusun, x0: number, x1: number, z: number, y: number, lebar = 3) { for (let x = x0 + 0.4; x + 0.5 < x1; x += 1) p.rata(PUTIH, x, x + 0.5, z - lebar / 2, z + lebar / 2, y) }
 
 /** Badan jalan dan semua marka. Tambalan, jejak ban, dan noda ada di tekstur makro. */
-export function buatAspal(): BufferGeometry {
+export const buatAspal = rakit('jalan.aspal', (): BufferGeometry => {
   const p = new Penyusun(), y = Y_JALAN, m = y + MARKA
   p.rata(ASPAL, depan.x0, depan.x1, depan.z0, depan.z1, y)
   p.rata(ASPAL, parkir.x0, parkir.x1, parkir.z0, parkir.z1, y); p.rata(ASPAL, akses.x0, akses.x1, akses.z0, akses.z1, y)
@@ -73,7 +74,7 @@ export function buatAspal(): BufferGeometry {
   p.rata(KUNING, dek.x0 + 0.42, dek.x0 + 0.72, dek.z0, dek.z1, Y + 0.127, { tint: MUKA.ubin }) // ubin pemandu
   for (const id of ['masuk', 'langsung']) { const z = denah.jalan(id).titikSudut[0]![1]; for (let x = L.datang - 1.6; x + 0.5 < layang.x1 - 0.5; x += 1) p.rata(PUTIH, x, x + 0.5, z - 1.1, z + 1.1, M) }
   return p.jadi('aspal')
-}
+})
 
 const o3 = (x: number, y: number, z: number) => new Vector3(x, y, z)
 /** Tiang lampu; (dx, dz) arah lengan. */
@@ -108,7 +109,7 @@ function bundaran(p: Penyusun, y: number) {
 }
 
 /** Bibir jalan, struktur jalan layang, pagar, lampu, rambu, dan perabot dek. */
-export function buatStruktur(): BufferGeometry {
+export const buatStruktur = rakit('jalan.struktur', (): BufferGeometry => {
   const p = new Penyusun(), y = Y_JALAN
   /** Kanstin beton pracetak: potongan 1,2 m dengan nat. */
   const bibir = (x0: number, x1: number, z0: number, z1: number) => {
@@ -163,7 +164,7 @@ export function buatStruktur(): BufferGeometry {
   p.bulat('#FFFFFF', akses.x1 - 0.1, akses.x1 + 0.35, y, y + 1.15, akses.z0 + 3, akses.z0 + 3.4, 0.05, 1); p.kotak('#FFCB52', akses.x0 + 3.1, akses.x1, y + 0.92, y + 1.02, akses.z0 + 3.16, akses.z0 + 3.24, { bawah: true }); for (const x of [0.4, 1.4]) p.kotak('#2B5D8A', akses.x0 + 3.1 + x, akses.x0 + 3.6 + x, y + 0.915, y + 1.025, akses.z0 + 3.155, akses.z0 + 3.245)
   for (const id of ['pagar-apron', 'pagar-belakang']) pagar(p, denah.jalan(id).titikSudut)
   return kabutkan(p.jadi('struktur-jalan'), 0.18)
-}
+})
 export const TEPI_MAKET = { awal: ALAS.z0, akhir: ALAS.z1 } as const
 
 export const buatJalan: PembuatBagian = (alat) => {

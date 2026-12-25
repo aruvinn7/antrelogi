@@ -5,6 +5,7 @@ import { buatBahanBayangan } from '../bayangan'
 import { denah, Y_LANTAI2, type Benda, type Jalan } from '../denah'
 import { CABANG, DI_MESIN, jadwalKoper, jalan, jalurMaju, letak, maju, MASUK, mesin, posisiKereta, posisiKoper, posisiTraktor, spiral, tabung, tengahX, tengahZ, TIADA, traktor, TURUN_PER_PUTARAN, UKURAN, XM, XT, Y_BAN, ZS, ZT, type JadwalKoper, type PosisiKoper } from '../gerak-koper'
 import { klipPos } from '../klip'
+import { rakit } from '../rakit'
 import type { Bingkai, PembuatBagian } from '../tipe'
 import { TEBAL_PELAT } from './gedung'
 import { gabung, instans, kotak, kotakBenda, ModelLod, PudarInstans, tulisMatriks, warnai, WARNA } from './keamanan'
@@ -131,6 +132,8 @@ function geometriKereta(): BufferGeometry {
   return gabung(isi)
 }
 
+const geometriTetap = rakit('koper.tetap', () => { const { kaca, rangka } = geometriTabung(); return { kaca, statis: gabung([geometriStatis(), rangka]), peluncur: geometriPeluncur() } })
+
 export const buatKoper: PembuatBagian = (alat) => {
   const akar = new Group(), g1 = new Group(), g2 = new Group()
   akar.name = 'koper'
@@ -138,9 +141,9 @@ export const buatKoper: PembuatBagian = (alat) => {
   const p1 = new PudarInstans(g1), p2 = new PudarInstans(g2), bahan = alat.bahan.ambil('koper'), kaca = alat.bahan.ambil('kaca').clone(), gelap = buatBahanBayangan({ tinggi: 1.5 })
   kaca.side = DoubleSide
   const pasangMesh = (nama: string, g: BufferGeometry, b: Material) => { const m = new Mesh(g, b); m.name = nama; return p1.tambah(m) }
-  const silinder = geometriTabung()
-  pasangMesh('statis', gabung([geometriStatis(), silinder.rangka]), bahan); pasangMesh('spiral', geometriPeluncur(), bahan)
-  pasangMesh('tabung', silinder.kaca, kaca).renderOrder = 3
+  const tetap = geometriTetap()
+  pasangMesh('statis', tetap.statis, bahan); pasangMesh('spiral', tetap.peluncur, bahan)
+  pasangMesh('tabung', tetap.kaca, kaca).renderOrder = 3
   const mXray = p1.tambah(instans('xray-koper', geometriXray(), bahan, 1))
   mXray.setMatrixAt(0, new Matrix4().makeTranslation(XM, 0, ZS))
   mXray.count = 1

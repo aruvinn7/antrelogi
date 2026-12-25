@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { BoxGeometry, type BufferGeometry } from 'three'
 import { describe, expect, it } from 'vitest'
 import { DAFTAR } from '../../src/adegan/daftar'
@@ -6,10 +7,12 @@ import { buka, kemas, pekerjaan, rakit } from '../../src/adegan/rakit'
 
 /** Sama dengan yang dialami data saat dikirim Worker. */
 const pindahkan = (x: unknown) => { const p = new Set<ArrayBufferLike>(), k = kemas(x, p); return buka(structuredClone(k, { transfer: [...p] as ArrayBuffer[] })) }
+/** Jenis larik dan sidik seluruh bitanya. */
+const bita = (a: ArrayBufferView) => `${a.constructor.name} ${a.byteLength} ${createHash('sha1').update(new Uint8Array(a.buffer, a.byteOffset, a.byteLength)).digest('hex')}`
 /** Bentuk yang bisa dibandingkan persis. */
 const isi = (x: unknown): unknown => {
   const g = x as BufferGeometry
-  if (g?.isBufferGeometry) return { nama: g.name, atribut: Object.fromEntries(Object.entries(g.attributes).map(([n, a]) => [n, [a.array, a.itemSize, a.normalized]])), indeks: g.index?.array, jari: g.boundingSphere?.radius }
+  if (g?.isBufferGeometry) return { nama: g.name, atribut: Object.fromEntries(Object.entries(g.attributes).map(([n, a]) => [n, [bita(a.array), a.itemSize, a.normalized]])), indeks: g.index && bita(g.index.array), jari: g.boundingSphere?.radius }
   if (Array.isArray(x)) return x.map(isi)
   return typeof x === 'object' && x !== null ? Object.fromEntries(Object.entries(x).map(([n, y]) => [n, isi(y)])) : x
 }

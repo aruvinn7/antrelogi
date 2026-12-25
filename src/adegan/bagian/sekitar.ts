@@ -6,24 +6,26 @@ import { BENDA, MUKA, pinjamBahanLuar } from '../prosedural/bahan-luar'
 import { menara } from '../prosedural/fasad'
 import { kabut, kabutkan, Penyusun } from '../prosedural/penyusun'
 import { sebar } from '../prosedural/sebaran'
-import { ALAS, buatTanah, jarakBangunan, PELATARAN, SEED, tinggiTanah, TROTOAR, Y_TANAH } from '../prosedural/terrain'
+import { buatTanah } from '../prosedural/tanah'
+import { ALAS, jarakBangunan, PELATARAN, SEED, tinggiTanah, TROTOAR, Y_TANAH } from '../prosedural/terrain'
 import { buatPohon, buatRumpun, buatSemak, rimbun } from '../prosedural/tumbuhan'
+import { rakit } from '../rakit'
 import type { PembuatBagian } from '../tipe'
 
 const APRON = denah.benda('apron').x0
 /** Ruang di muka lantai 1 yang terbuka: tidak boleh ada pohon atau semak tinggi di sini. */
 export const TAPAK_KOSONG = { x0: -14, x1: 36, z0: 14, z1: 30 } as const
 /** Semak tersebar Poisson di taman: tidak menyentuh jalan, gedung, trotoar, atau batang pohon. */
-export const semak = () => sebar({
+export const semak = rakit('sekitar.letak-semak', () => sebar({
   x0: ALAS.x0 + 2, x1: APRON - 3, z0: ALAS.z0 + 2, z1: ALAS.z1 - 2, rMin: 0.45, rMaks: 0.95, maks: 90, coba: 5000, seed: SEED,
   boleh: (x, z, r) => jarakBangunan(x, z) > r + 0.5 && denah.pohon.every((p) => Math.hypot(p.x - x, p.z - z) > r + 0.6) && denah.pohon.some((p) => Math.hypot(p.x - x, p.z - z) < 3.4) && !(x > TAPAK_KOSONG.x0 && x < TAPAK_KOSONG.x1 && z > TAPAK_KOSONG.z0 && z < TAPAK_KOSONG.z1),
-})
+}))
 /** Satu-satunya bangunan lain di tapak: menara pengawas. Kota di sekeliling bandara sengaja tidak digambar. */
-export function buatGedung(rinci: boolean): BufferGeometry {
+export const buatGedung = rakit('sekitar.gedung', (rinci: boolean): BufferGeometry => {
   const p = new Penyusun(); menara(p, denah.benda('menara'), rinci)
   return kabutkan(p.jadi('menara'), 0.2)
-}
-function buatTrotoar(): BufferGeometry {
+}, [[true]])
+const buatTrotoar = rakit('sekitar.trotoar', (): BufferGeometry => {
   const p = new Penyusun(), y = 0.05, ubin = { tint: MUKA.ubin }, beton = { tint: MUKA.polos }
   for (const t of TROTOAR) {
     p.kotak('#EEF1F2', t.x0, t.x1, Y_TANAH - 0.2, y, t.z0, t.z1, beton)
@@ -39,14 +41,14 @@ function buatTrotoar(): BufferGeometry {
   p.kotak('#F3F5F6', t.x0, t.x1, Y_TANAH - 0.2, 0.03, t.z0, t.z1, beton)
   for (let z = t.z0 + 4.8; z < t.z1 - 1; z += 4.8) p.rata('#D3DBDF', t.x0, t.x1, z - 0.02, z + 0.02, 0.034, beton)
   return p.jadi('trotoar')
-}
+})
 function bangku(p: Penyusun, x: number, z: number) {
   for (let i = 0; i < 4; i++) p.bulat(i % 2 ? '#D9BE9C' : '#E2CBAC', x, x + 1.7, 0.45, 0.5, z + 0.12 + i * 0.12, z + 0.22 + i * 0.12, 0.015, 1)
   for (let i = 0; i < 3; i++) p.bulat(i % 2 ? '#D9BE9C' : '#E2CBAC', x, x + 1.7, 0.6 + i * 0.13, 0.7 + i * 0.13, z + 0.05, z + 0.09, 0.015, 1)
   for (const u of [0.15, 1.45]) { p.kotak('#6F828D', x + u, x + u + 0.08, 0.05, 0.45, z + 0.12, z + 0.56); p.kotak('#6F828D', x + u, x + u + 0.08, 0.45, 0.98, z + 0.02, z + 0.06) }
 }
 /** Tepi maket, bak tanaman, dan bangku. */
-function buatAlas(): BufferGeometry {
+const buatAlas = rakit('sekitar.alas', (): BufferGeometry => {
   const p = new Penyusun(), a = ALAS
   // hanya keempat sisinya: muka atas tertutup tanah, dan menggambarnya berarti sekali lagi selayar penuh
   const b = -a.tebal, y1 = Y_TANAH, o = { tint: BENDA.beton }, w = '#FFFFFF'
@@ -80,7 +82,7 @@ function buatAlas(): BufferGeometry {
     p.tabung('#7F919B', x + 2.25, s.z0 + 0.35, 0.05, 0.8, 0.2, 0.22, 14); p.tabung('#6EC6F0', x + 2.25, s.z0 + 0.35, 0.8, 0.88, 0.24, 0.2, 14)
   }
   return p.jadi('alas')
-}
+})
 
 export const buatSekitar: PembuatBagian = (alat) => {
   const akar = new Group(); akar.name = 'sekitar'

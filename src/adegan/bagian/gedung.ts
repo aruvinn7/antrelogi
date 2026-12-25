@@ -4,6 +4,7 @@ import {
 import { KELAS, kelasBenda, type Kelas } from '../bahan'
 import { denah, TAPAK, Y_LANTAI2 } from '../denah'
 import { PINTU_DEPAN, SETENGAH_PINTU } from '../gerak-tiba'
+import { rakit } from '../rakit'
 import type { Bingkai, PembuatBagian } from '../tipe'
 import { lukisLantai } from './alur-lantai'
 
@@ -110,6 +111,15 @@ export class Bentuk {
     g.computeBoundingSphere()
     return g
   }
+}
+
+/** Tidak membuat geometri apa pun. Untuk mengambil hal lain (rambu, letak tanaman) dari fungsi yang geometrinya sudah dihitung Worker. */
+export class BentukBisu extends Bentuk {
+  override kotak(): this { return this }
+  override tambah(_w: Hex, g: BufferGeometry): this { g.dispose(); return this }
+  override batang(): this { return this }
+  override prisma(): this { return this }
+  override rentang(): this { return this }
 }
 
 /** Melarutkan sekumpulan mesh dengan pola derau layar. Saat tidak memudar, bahan aslinya yang dipakai (tanpa `discard`). */
@@ -356,16 +366,20 @@ function lantai1() {
   return { cat, kaca, alas }
 }
 
+const geometriSatu = rakit('gedung.lantai1', () => { const { cat, kaca, alas } = lantai1(); return { cat: cat.jadi(), kaca: kaca.jadi(false), alas: alas.jadi(false) } })
+const geometriDua = rakit('gedung.lantai2', () => { const { cat, kaca } = kulit2(); return { cat: cat.jadi(), kaca: kaca.jadi(false) } })
+const geometriKanopi = rakit('gedung.kanopi', () => kanopi().jadi())
+
 /** Kulit gedung, atap sayap, dan kanopi. Pelat dan isi lantai 2 ada di lantai2.ts. */
 export const buatGedung: PembuatBagian = ({ bahan }) => {
   const akar = new Group(), g1 = new Group(), g2 = new Group()
   akar.name = 'gedung'; akar.add(g1, g2)
   const cat = bahan.ambil('dinding'), kaca = bahan.ambil('kaca'), p1 = new Pudar(g1), p2 = new Pudar(g2)
-  const pasang = (p: Pudar, nama: string, b: Bentuk, m: Material) => { const o = new Mesh(b.jadi(m === cat), m); o.name = nama; if (m === kaca) o.renderOrder = 3; return p.tambah(o) }
-  const satu = lantai1(), dua = kulit2()
+  const pasang = (p: Pudar, nama: string, g: BufferGeometry, m: Material) => { const o = new Mesh(g, m); o.name = nama; if (m === kaca) o.renderOrder = 3; return p.tambah(o) }
+  const satu = geometriSatu(), dua = geometriDua()
   pasang(p1, 'lantai1-alas', satu.alas, bahan.ambil('lantai')).renderOrder = 2; pasang(p1, 'lantai1-kulit', satu.cat, cat); pasang(p1, 'lantai1-kaca', satu.kaca, kaca)
   pasang(p2, 'lantai2-kulit', dua.cat, cat); pasang(p2, 'lantai2-kaca', dua.kaca, kaca)
-  const k = new Mesh(kanopi().jadi(), cat)
+  const k = new Mesh(geometriKanopi(), cat)
   k.name = 'kanopi'; akar.add(k)
   return {
     akar,
