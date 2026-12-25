@@ -1,87 +1,70 @@
-import { BufferGeometry, Float32BufferAttribute, IcosahedronGeometry, Matrix4, Uint32BufferAttribute, Vector3 } from 'three'
-import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
+import { BufferGeometry, Float32BufferAttribute, Uint16BufferAttribute, Uint8BufferAttribute, Vector3 } from 'three'
 import { acak } from '../../mesin/acak'
 import { rakit } from '../rakit'
-import { simplex } from './kebisingan'
-import { Penyusun } from './penyusun'
+import { BARIS, KOLOM, SEL } from './lukis-daun'
+import { JENIS, POHON } from './taman'
+import { SEED, tinggiTanah } from './terrain'
 
-const DAUN = '#93BF9A', DAUN_TUA = '#7FAF8A', DAUN_MUDA = '#A6CDA8', BATANG = '#A58A72'
-const bola = new Map<number, BufferGeometry>()
-/** Bola segi tiga yang verteksnya sudah disatukan, sekali per tingkat rinci. */
-function bolaDasar(d: number): BufferGeometry {
-  let g = bola.get(d)
-  if (!g) { const a = new IcosahedronGeometry(1, d); a.deleteAttribute('uv'); a.deleteAttribute('normal'); bola.set(d, (g = mergeVertices(a, 1e-4))); a.dispose() }
-  return g.clone()
-}
-/** Gumpalan daun: bola yang digeser derau, normal tetap membulat supaya bayangannya lembut. */
-function gumpal(p: Penyusun, x: number, y: number, z: number, r: number, gepeng: number, warna: string, d: number, seed: number) {
-  const g = bolaDasar(d)
-  const a = g.attributes.position!, n = simplex(seed), v = new Vector3()
-  for (let i = 0; i < a.count; i++) { v.fromBufferAttribute(a, i); const k = r * (1 + 0.13 * n(v.x * 1.6 + v.y, v.z * 1.6 - v.y) + 0.05 * n(v.x * 4 + 9, v.z * 4 + v.y * 3)); a.setXYZ(i, v.x * k, v.y * k * gepeng, v.z * k) }
-  g.computeVertexNormals(); g.applyMatrix4(new Matrix4().makeTranslation(x, y, z))
-  p.tempel(g, warna, { tint: 1, ao: 0.74, aoTinggi: r * 1.3, kasar: 0.95 })
-}
-
-/** Pohon cadangan bila model Blender tidak ada: jari-jari tajuk 1,05 dan tinggi 3. */
-export const buatPohon = rakit('sekitar.pohon', (lod: 0 | 1 | 2): BufferGeometry => {
-  const p = new Penyusun(), r = acak(31), d = [3, 2, 1][lod]!, sisi = [10, 7, 5][lod]!, n = [8, 6, 4][lod]!
-  p.batang(BATANG, new Vector3(0, -0.2, 0), new Vector3(0.03, 1.15, 0), 0.13, 0.08, sisi, { ao: 0.7 })
-  for (let i = 0; i < n; i++) {
-    const a = (i / n) * 6.283 + r() * 0.5, q = 0.46 + r() * 0.12, y = 1.75 + r() * 0.42, x = Math.cos(a) * q, z = Math.sin(a) * q
-    if (lod < 2) p.batang(BATANG, new Vector3(0.03, 1, 0), new Vector3(x * 0.8, y - 0.1, z * 0.8), 0.055, 0.025, 5)
-    gumpal(p, x, y, z, 0.47 + r() * 0.08, 0.86, i % 3 === 0 ? DAUN_TUA : DAUN, Math.max(1, d - 1), 40 + i)
+/** Kumpulan kartu tanaman. Atribut dan artinya sama dengan model dari pohon.py; bacaannya ada di DAUN_V (bahan-luar.ts). */
+class Kartu {
+  private p: number[] = []; private n: number[] = []; private u: number[] = []; private c: number[] = []; private d: number[] = []; private i: number[] = []
+  private titik(p: Vector3, n: Vector3, u: number, v: number, terang: number, acak: number, kayu: number, lentur: number, musim: number) {
+    this.p.push(p.x, p.y, p.z); this.n.push(n.x, n.y, n.z); this.u.push(u, v); this.c.push(terang, terang, acak); this.d.push(255, kayu * 255, Math.round(lentur * 255), Math.round(musim * 255))
   }
-  gumpal(p, 0, 2.25, 0, 0.68, 0.92, DAUN_MUDA, d, 50)
-  return p.jadi('pohon')
-}, [[0], [1], [2], [1]])
-export const buatSemak = rakit('sekitar.semak', (): BufferGeometry => {
-  const p = new Penyusun()
-  gumpal(p, 0, 0.42, 0, 0.62, 0.82, DAUN, 2, 81); gumpal(p, 0.5, 0.3, 0.2, 0.42, 0.85, DAUN_MUDA, 1, 82); gumpal(p, -0.38, 0.28, 0.36, 0.4, 0.8, DAUN_TUA, 1, 83)
-  return p.jadi('semak')
+  private segi(balik = false) { const o = this.p.length / 3 - 4; if (balik) this.i.push(o, o + 2, o + 1, o, o + 3, o + 2); else this.i.push(o, o + 1, o + 2, o, o + 2, o + 3) }
+  daun(sel: number, pusat: Vector3, atas: Vector3, x: Vector3, lebar: number, tinggi: number, normal: (q: Vector3) => Vector3, acak: number, terang: (j: number) => number, lentur: (j: number) => number, musim = 1) {
+    for (const [i, j] of [[0, 0], [1, 0], [1, 1], [0, 1]] as const) {
+      const q = pusat.clone().addScaledVector(x, (i - 0.5) * lebar).addScaledVector(atas, j * tinggi)
+      this.titik(q, normal(q).normalize(), ((sel % KOLOM) + (i ? 0.985 : 0.015)) / KOLOM, (Math.floor(sel / KOLOM) + (j ? 0.985 : 0.015)) / BARIS, terang(j), acak, 0, lentur(j), musim)
+    }
+    this.segi()
+  }
+  batang(a: Vector3, b: Vector3, r0: number, r1: number, sisi: number) {
+    for (let k = 0; k < sisi; k++) {
+      for (const [q, w] of [[k, 0], [k + 1, 0], [k + 1, 1], [k, 1]] as const) { const t = (q / sisi) * 6.283, n = new Vector3(Math.cos(t), 0, Math.sin(t)); this.titik((w ? b : a).clone().addScaledVector(n, w ? r1 : r0), n, q / sisi, w, w ? 0.35 : 0.8, 0.1, 1, w * 0.1, 1) }
+      this.segi(true)
+    }
+  }
+  jadi(nama: string): BufferGeometry {
+    const g = new BufferGeometry(); g.name = nama
+    g.setAttribute('position', new Float32BufferAttribute(this.p, 3)); g.setAttribute('normal', new Float32BufferAttribute(this.n, 3)); g.setAttribute('uv', new Float32BufferAttribute(this.u, 2)); g.setAttribute('color', new Float32BufferAttribute(this.c, 3)); g.setAttribute('aData', new Uint8BufferAttribute(this.d, 4, true))
+    g.setIndex(new Uint16BufferAttribute(this.i, 1)); g.computeBoundingSphere()
+    return g
+  }
+}
+/** Kubah kartu daun di sekitar `c`. */
+function kubah(k: Kartu, c: Vector3, j: Vector3, banyak: number, besar: number, sel: number, seed: number) {
+  const r = acak(seed)
+  for (let i = 0; i < banyak; i++) {
+    const y = 1 - 1.6 * ((i + 0.5) / banyak), t = i * 2.39996, q = Math.sqrt(1 - y * y), a = new Vector3(Math.cos(t) * q, y, Math.sin(t) * q), p = a.clone().multiply(j).multiplyScalar(0.8).add(c)
+    const atas = a.clone().add(new Vector3(r() - 0.5, 0.4, r() - 0.5)).normalize(), x = new Vector3(r() - 0.5, r() - 0.5, r() - 0.5).cross(atas).normalize()
+    k.daun(sel, p.addScaledVector(atas, -besar / 2), atas, x, besar, besar, (v) => v.clone().sub(c).add(new Vector3(0, 0.2, 0)), r(), (w) => 0.45 + 0.3 * y + 0.2 * w, (w) => 0.2 + 0.2 * w)
+  }
+}
+/** Pengganti sederhana bila model Blender tidak ada: jari-jari tajuk 1,7 m. */
+export const buatPohon = rakit('sekitar.pohon', (): BufferGeometry => {
+  const k = new Kartu(), c = new Vector3(0, 3.2, 0)
+  k.batang(new Vector3(0, -0.15, 0), new Vector3(0.05, 3, 0), 0.16, 0.05, 6); kubah(k, c, new Vector3(1.6, 1.4, 1.6), 110, 1, SEL.lebar, 31)
+  return k.jadi('pohon')
 })
-
-/**
- * Menabur helai daun di permukaan tajuk supaya siluetnya berjumbai, bukan bola mulus. Helai kira-kira menempel pada permukaan, terangnya
- * berbeda-beda, dan bernormal permukaan supaya cahayanya tetap lembut. `besar` dalam satuan model.
- */
-export function rimbun(g: BufferGeometry, banyak: number, besar: number, seed: number): BufferGeometry {
-  const P = g.attributes.position!, N = g.attributes.normal!, C = g.attributes.color!, D = g.attributes.aData!, I = g.index, r = acak(seed), nt = (I ? I.count : P.count) / 3
-  const sudut = (t: number, k: number) => (I ? I.getX(t * 3 + k) : t * 3 + k), a = new Vector3(), b = new Vector3(), c = new Vector3(), jumlah: number[] = [], daun: number[] = []
-  let luas = 0
-  for (let t = 0; t < nt; t++) {
-    const i = sudut(t, 0); if (C.getX(i) > C.getY(i)) continue // batang
-    a.fromBufferAttribute(P, i); b.fromBufferAttribute(P, sudut(t, 1)).sub(a); c.fromBufferAttribute(P, sudut(t, 2)).sub(a); luas += b.cross(c).length(); jumlah.push(luas); daun.push(t)
-  }
-  const pos: number[] = [], nor: number[] = [], col: number[] = [], dat: number[] = [], idx: number[] = [], n = new Vector3(), u = new Vector3(), v = new Vector3(), p = new Vector3()
-  for (let i = 0; i < P.count; i++) { pos.push(P.getX(i), P.getY(i), P.getZ(i)); nor.push(N.getX(i), N.getY(i), N.getZ(i)); col.push(C.getX(i), C.getY(i), C.getZ(i)); dat.push(D.getX(i), D.getY(i), D.getZ(i), D.getW(i)) }
-  for (let t = 0; t < nt; t++) idx.push(sudut(t, 0), sudut(t, 1), sudut(t, 2))
-  for (let q = 0; q < banyak && daun.length; q++) {
-    const cari = r() * luas; let lo = 0, hi = jumlah.length - 1; while (lo < hi) { const m = (lo + hi) >> 1; if (jumlah[m]! < cari) lo = m + 1; else hi = m }
-    let s = r(), w = r(); if (s + w > 1) { s = 1 - s; w = 1 - w }
-    const t = daun[lo]!, i = sudut(t, 0), j = sudut(t, 1), k = sudut(t, 2), z = 1 - s - w
-    p.set(0, 0, 0).addScaledVector(a.fromBufferAttribute(P, i), z).addScaledVector(b.fromBufferAttribute(P, j), s).addScaledVector(c.fromBufferAttribute(P, k), w)
-    n.set(0, 0, 0).addScaledVector(a.fromBufferAttribute(N, i), z).addScaledVector(b.fromBufferAttribute(N, j), s).addScaledVector(c.fromBufferAttribute(N, k), w).normalize()
-    // helai miring acak terhadap permukaan, ujungnya terangkat keluar
-    u.set(r() - 0.5, r() - 0.5, r() - 0.5).cross(n).normalize().addScaledVector(n, 0.15 + r() * 0.65).normalize(); v.crossVectors(n, u).normalize()
-    const L = besar * (0.7 + r() * 0.7), W = L * 0.36, o = pos.length / 3, terang = 0.8 + r() * 0.42, ao = D.getX(i) * z + D.getX(j) * s + D.getX(k) * w
-    a.crossVectors(u, v).normalize(); if (a.dot(n) < 0) { v.negate(); a.negate() }
-    a.lerp(n, 0.55).normalize(); p.addScaledVector(n, 0.004)
-    for (const [x, y] of [[-0.25, 0], [0.35, -1], [1, 0], [0.35, 1]] as const) { pos.push(p.x + u.x * L * x + v.x * W * y, p.y + u.y * L * x + v.y * W * y, p.z + u.z * L * x + v.z * W * y); nor.push(a.x, a.y, a.z); col.push(C.getX(i) * terang, C.getY(i) * (terang + 0.03), C.getZ(i) * terang * 0.97); dat.push(Math.min(1, ao + 0.1), D.getY(i), 0, D.getW(i)) }
+export const buatSemak = rakit('sekitar.semak', (): BufferGeometry => { const k = new Kartu(); kubah(k, new Vector3(0, 0.3, 0), new Vector3(0.7, 0.5, 0.65), 28, 0.55, SEL.semak, 81); return k.jadi('semak') })
+/** Rumpun rumput: tiga kartu bersilangan setinggi 1 satuan; menjadi bunga liar lewat data instance. */
+export const buatRumpun = rakit('sekitar.rumpun', (): BufferGeometry => {
+  const k = new Kartu()
+  // tiap kartu rebah keluar, supaya tetap rimbun dilihat dari atas
+  for (let i = 0; i < 3; i++) { const t = (i / 3) * 6.283 + 0.35, luar = new Vector3(Math.cos(t), 0, Math.sin(t)), x = new Vector3(-luar.z, 0, luar.x); k.daun(SEL.rumput, luar.clone().multiplyScalar(0.05), luar.clone().multiplyScalar([0.2, 0.75, 0.5][i]!).add(new Vector3(0, 0.8, 0)), x, 0.95, 1, () => new Vector3(0, 1, 0), (i + 0.5) / 3, (j) => 0.6 + 0.4 * j, (j) => 0.55 * j) }
+  return k.jadi('rumpun')
+})
+/** Daun gugur (tiap pohon yang meranggas) dan kelopak (pohon berbunga); geraknya di JATUH_V. */
+export const buatJatuh = rakit('sekitar.jatuh', (daun: number, kelopak: number): BufferGeometry => {
+  const r = acak(SEED + 80), pos: number[] = [], asal: number[] = [], ac: number[] = [], idx: number[] = [], rontok = POHON.filter((p) => p.palet > 0), bunga = POHON.filter((p) => p.mekar > 0)
+  for (let q = 0; q < daun + kelopak; q++) {
+    const d = q < daun, isi = d ? rontok : bunga, p = isi[Math.floor(r() * isi.length)]!, t = r() * 6.283, l = Math.sqrt(r()) * p.r * 1.15, a = [r(), r(), r(), r()]
+    const x = p.x + Math.cos(t) * l, z = p.z + Math.sin(t) * l, o = pos.length / 3
+    for (const [u, v] of [[-0.5, -0.5], [0.5, -0.5], [0.5, 0.5], [-0.5, 0.5]] as const) { pos.push(u, v, 0); asal.push(x, tinggiTanah(x, z) + p.ky * (JENIS[p.jenis] === 'pohon-sakura' ? 2.3 : 2.6) + r() * 0.01, z, d ? 1 : 0); ac.push(...a) }
     idx.push(o, o + 1, o + 2, o, o + 2, o + 3)
   }
-  const h = new BufferGeometry(); h.name = g.name
-  h.setAttribute('position', new Float32BufferAttribute(pos, 3)); h.setAttribute('normal', new Float32BufferAttribute(nor, 3)); h.setAttribute('color', new Float32BufferAttribute(col, 3)); h.setAttribute('aData', new Float32BufferAttribute(dat, 4)); h.setIndex(new Uint32BufferAttribute(idx, 1)); h.computeBoundingSphere()
-  return h
-}
-/** Rumpun rumput: bilah lancip dua sisi, menyebar dari satu titik. Tinggi 1 satuan. */
-export function buatRumpun(): BufferGeometry {
-  const p = new Penyusun(), r = acak(97)
-  for (let i = 0; i < 9; i++) {
-    const a = (i / 9) * 6.283 + r() * 0.6, c = Math.cos(a), s = Math.sin(a), q = 0.08 + r() * 0.16, t = 0.55 + r() * 0.45, k = 0.25 + r() * 0.35, w = 0.055, x = c * q, z = s * q, w1 = ['#93BE93', '#86B28A', '#A3C79D'][i % 3]!
-    const kiri = [x - s * w, 0, z + c * w] as const, kanan = [x + s * w, 0, z - c * w] as const, ujung = [x + c * k, t, z + s * k] as const
-    p.segi4(w1, kiri, kanan, ujung, ujung); p.segi4(w1, kanan, kiri, ujung, ujung)
-  }
-  const g = p.jadi('rumpun'), n = g.attributes.normal!
-  for (let i = 0; i < n.count; i++) n.setXYZ(i, n.getX(i) * 0.2, 0.96, n.getZ(i) * 0.2)
+  const g = new BufferGeometry(); g.name = 'jatuh'
+  g.setAttribute('position', new Float32BufferAttribute(pos, 3)); g.setAttribute('aAsal', new Float32BufferAttribute(asal, 4)); g.setAttribute('aAcak', new Float32BufferAttribute(ac, 4)); g.setIndex(new Uint16BufferAttribute(idx, 1))
   return g
-}
+}, [[540, 130]])

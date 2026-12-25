@@ -16,7 +16,7 @@ export const W = {
 } as const
 export type Hex = `#${string}`
 
-export interface Opsi { r?: number; m?: Matrix4; bawah?: Hex; kasar?: number; nyala?: number; ao?: number; /** jenis permukaan (bahan.ts); bawaannya ditebak dari warna */ kelas?: Kelas }
+export interface Opsi { r?: number; m?: Matrix4; bawah?: Hex; kasar?: number; nyala?: number; ao?: number; /** pengali warna menurut letak, untuk gradasi pada bidang luas */ rona?: (x: number, y: number, z: number) => readonly [number, number, number]; /** jenis permukaan (bahan.ts); bawaannya ditebak dari warna */ kelas?: Kelas }
 const cache = new Map<string, Color>()
 export const linear = (h: string) => { let c = cache.get(h); if (!c) cache.set(h, (c = new Color(h))); return c }
 const v = new Vector3(), vn = new Vector3()
@@ -29,7 +29,7 @@ export class Bentuk {
   private simpul(x: number, y: number, z: number, nx: number, ny: number, nz: number, a: number, b: number, w: Color, o: Opsi) {
     if (o.m) { v.set(x, y, z).applyMatrix4(o.m); vn.set(nx, ny, nz).transformDirection(o.m); this.p.push(v.x, v.y, v.z); this.n.push(vn.x, vn.y, vn.z) }
     else { this.p.push(x, y, z); this.n.push(nx, ny, nz) }
-    this.u.push(a, b); this.c.push(w.r, w.g, w.b); this.d.push((o.ao ?? 1) * 255, 0, (o.nyala ?? 0) * 255, (o.kasar ?? 0.55) * 255)
+    const q = o.rona?.(x, y, z); this.u.push(a, b); if (q) this.c.push(w.r * q[0], w.g * q[1], w.b * q[2]); else this.c.push(w.r, w.g, w.b); this.d.push((o.ao ?? 1) * 255, 0, (o.nyala ?? 0) * 255, (o.kasar ?? 0.55) * 255)
     this.b.push(o.kelas ?? (o.nyala ? KELAS.polos : kelasBenda(w.r, w.g, w.b)))
   }
 
@@ -257,8 +257,26 @@ const sayap = (x: number) => {
   const e = halus((Math.abs(x) - 30) / (X_SAYAP - 30))
   return { zb: -17.7 + 2.6 * e * e, zd: -11.9 - 1.5 * e * e, dasar: 5.15 + 1.25 * (x / 36) ** 2, naik: 1.35 }
 }
+/** Tepi depan atap penuh (atap.ts): melengkung di denah, sudutnya sedikit terangkat seperti sayap. */
+const DEPAN = 16.9
+/** Lengkung dari bibir sayap sampai tepi depan atap, y dari muka lantai 2. Rusuk sayap menjulur sepanjang garis ini, jadi atap duduk tepat di atasnya. */
+const lengkung = (x: number, z: number): number => {
+  const q = sayap(x), e = halus((Math.abs(x) - 30) / (X_SAYAP - 30)), zf = DEPAN - 1.6 * e * e, L = zf - q.zd, t = Math.min(1, (z - q.zd) / L)
+  const y0 = q.dasar + q.naik, y1 = 5.3 + 0.95 * (x / 36) ** 2, m0 = Math.min(0.42, 1.79 / (q.zd - q.zb)), m1 = -0.2, t2 = t * t, t3 = t2 * t
+  return (2 * t3 - 3 * t2 + 1) * y0 + (t3 - 2 * t2 + t) * L * m0 + (3 * t2 - 2 * t3) * y1 + (t3 - t2) * L * m1
+}
 /** Muka atas sayap; s = 0 di belakang, 1 di bibir depan, lebih dari 1 untuk rusuk yang menjulur. */
-const atasSayap = (x: number, s: number): [number, number] => { const q = sayap(x); return [q.zb + (q.zd - q.zb) * s, q.dasar + q.naik * s ** 1.7 + 0.16 * Math.sin(Math.min(1, s) * Math.PI)] }
+const atasSayap = (x: number, s: number): [number, number] => {
+  const q = sayap(x), z = q.zb + (q.zd - q.zb) * s
+  return [z, s > 1 ? lengkung(x, z) : q.dasar + q.naik * s ** 1.7 + 0.16 * Math.sin(s * Math.PI)]
+}
+/** Ukuran bersama untuk atap penuh: batasnya di x, tepi belakang (di atas sayap) dan depan, dan tinggi garisnya. */
+export const garisAtap = {
+  x: X_SAYAP,
+  belakang: (x: number) => atasSayap(x, 0.86)[0],
+  depan: (x: number) => DEPAN - 1.6 * halus((Math.abs(x) - 30) / (X_SAYAP - 30)) ** 2,
+  y: (x: number, z: number) => { const q = sayap(x), s = (z - q.zb) / (q.zd - q.zb); return s > 1 ? lengkung(x, z) : atasSayap(x, s)[1] },
+}
 const tebalSayap = (s: number) => 0.1 + 0.46 * Math.sin(Math.PI * jepit(s) ** 0.75)
 const bawahSayap = (x: number, s: number): [number, number] => { const q = atasSayap(x, s); return [q[0], q[1] - tebalSayap(s)] }
 /** Tinggi dinding belakang: tepat masuk ke sisi bawah sayap. */
@@ -280,7 +298,7 @@ function atap(cat: Bentuk) {
     for (let i = 0; i <= 12; i++) { const t = i / 12, q = atasSayap(x, 0.55 + (ujung - 0.55) * t); a.push([q[0], q[1] - 0.06]); c.push([q[0], q[1] - 0.13 - 0.62 * (1 - t) ** 0.8]) }
     cat.prisma(W.putih, [...a, ...c.reverse()], x - lebar, x + lebar, 'zy', { r: 0.012 })
     // lipatan atap di atas tiap rusuk, dan jendela atap biru pucat berselang-seling
-    cat.rentang('#CFE3EE', [x - 0.05, x + 0.05], (u) => S.map((s) => { const q = atasSayap(u, s); return [q[0], q[1] + 0.05] as const }), 'x', [0, 1, 0], { kasar: 0.5 })
+    cat.rentang('#CFE3EE', [x - 0.05, x + 0.05], (u) => S.map((s) => { const q = atasSayap(u, s); return [q[0], q[1] + 0.05] as const }), 'x', [0, 1, 0], { kasar: 0.5, kelas: KELAS.polos })
     if (x < 35.9 && besar) cat.rentang('#D5EEFB', [x + 0.45, x + 1, x + 1.55], (u) => [0.3, 0.42, 0.54, 0.66, 0.78].map((s) => { const q = atasSayap(u, s); return [q[0], q[1] + 0.022] as const }), 'x', [0, 1, 0], { kasar: 0.15, kelas: KELAS.polos })
     if (Math.round(x + 36) % 8 === 0) {
       // penopang luar: dari tanah condong ke tepi belakang sayap
@@ -291,9 +309,9 @@ function atap(cat: Bentuk) {
 }
 
 /** Dinding barat dan timur melandai ke depan seperti potongan maket. */
-const tinggiBarat = (z: number) => 3.35 + (tinggiDinding(-TAPAK.x) - 3.35) * jepit(1 - (z + TAPAK.z) / (2 * TAPAK.z)) ** 2.2
-const Z_TIMUR = -6
-const tinggiTimur = (z: number) => 1.12 + (tinggiDinding(TAPAK.x) - 1.12) * jepit((Z_TIMUR - z) / (Z_TIMUR + TAPAK.z)) ** 1.8
+export const tinggiBarat = (z: number) => 3.35 + (tinggiDinding(-TAPAK.x) - 3.35) * jepit(1 - (z + TAPAK.z) / (2 * TAPAK.z)) ** 2.2
+export const Z_TIMUR = -6
+export const tinggiTimur = (z: number) => 1.12 + (tinggiDinding(TAPAK.x) - 1.12) * jepit((Z_TIMUR - z) / (Z_TIMUR + TAPAK.z)) ** 1.8
 /** Pintu masuk: yang dilewati orang, dan kembarannya di dekat papan jadwal. */
 export const PINTU_MASUK = (() => { const z = denah.jalan('masuk').titikSudut[0]![1]; return [z - 4, z] as const })()
 
@@ -330,7 +348,7 @@ function kanopi(): Bentuk {
   cat.rentang(W.biru, st, (z) => { const a = muka(z, 1), b = bawah(z, 1); return [a, [a[0] - 0.05, a[1] - 0.03], [b[0] - 0.05, b[1] - 0.04], [b[0], b[1] - 0.06]] }, 'z', [-1, 0.4, 0], { kasar: 0.35 })
   for (const e of [-1, 1]) { const z = zt + e * P, x0 = muka(z, 0)[0], x1 = muka(z, 1)[0]; cat.rentang(W.biru, S.map((s) => x0 + (x1 - x0) * s), (x) => { const s = (x - x0) / (x1 - x0), a = muka(z, s)[1], b = bawah(z, s)[1]; return [[z, a], [z + e * 0.03, (a + b) / 2], [z, b]] }, 'x', [0, 0, e], { kasar: 0.35 }) }
   for (let i = -3; i <= 3; i++) cat.rentang('#D5EEFB', [-0.5, 0, 0.5].map((q) => zt + i * 1.6 + q), (z) => [0.25, 0.4, 0.55, 0.7, 0.82].map((s) => { const q = muka(z, s); return [q[0], q[1] + 0.02] as const }), 'z', [0, 1, 0], { kasar: 0.15, kelas: KELAS.polos })
-  for (let i = -3; i <= 4; i++) cat.rentang('#CFE3EE', [-0.035, 0.035].map((q) => zt + (i - 0.5) * 1.6 + q), (z) => S.map((s) => { const q = muka(z, s); return [q[0], q[1] + 0.03] as const }), 'z', [0, 1, 0], { kasar: 0.5 })
+  for (let i = -3; i <= 4; i++) cat.rentang('#CFE3EE', [-0.035, 0.035].map((q) => zt + (i - 0.5) * 1.6 + q), (z) => S.map((s) => { const q = muka(z, s); return [q[0], q[1] + 0.03] as const }), 'z', [0, 1, 0], { kasar: 0.5, kelas: KELAS.polos })
   const xt = d.x0 + 0.45, sT = (xt - xd) / (xl - xd), y = Y_LANTAI2 + 2.3
   for (const e of [-1, 1]) {
     const z = zt + e * 3.9

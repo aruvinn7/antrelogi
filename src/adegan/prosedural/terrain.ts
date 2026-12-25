@@ -39,6 +39,8 @@ export const TROTOAR: readonly { x0: number; x1: number; z0: number; z1: number 
   { x0: parkir.x1 + 1.3, x1: parkir.x1 + 1.3 + L, z0: parkir.z0 - 0.3, z1: depan.z0 - 1.9 },
   { x0: akses.x1 + 0.3, x1: depan.x1 - 0.4, z0: depan.z0 - 1.9, z1: depan.z0 - 0.3 },
   { x0: denah.benda('jalan-layang').x1 + 1, x1: akses.x0 - 0.3, z0: depan.z0 - 1.9, z1: depan.z0 - 0.3 },
+  // sisi selatan jalan depan: tujuan orang yang menyeberang di zebra
+  { x0: -30, x1: 19, z0: depan.z1 + 0.3, z1: depan.z1 + 2.1 },
 ]
 const garisT = ['kereta-koper', 'pagar-apron', 'pagar-belakang'].map((id) => denah.jalan(id).titikSudut)
 

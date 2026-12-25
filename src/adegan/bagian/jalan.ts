@@ -3,6 +3,7 @@ import { denah } from '../denah'
 import { BENDA, MUKA, pinjamBahanLuar } from '../prosedural/bahan-luar'
 import { kabutkan, Penyusun } from '../prosedural/penyusun'
 import { LAJUR_DEPAN, LAJUR_LAYANG, LAMPU_JALAN } from '../prosedural/rencana-jalan'
+import { BAK_DEK } from '../prosedural/taman'
 import { ALAS, DEPAN as depan, PUTARAN, Y_TANAH } from '../prosedural/terrain'
 import { rakit } from '../rakit'
 import type { PembuatBagian } from '../tipe'
@@ -17,7 +18,7 @@ export const Y_LAYANG = layang.y0 + layang.h
 const halte = denah.benda('halte')
 /** Yang menunggu penumpang di depan aula bagasi: jenis 3 taksi, 4 bus. */
 export const TUNGGU_HALTE = [{ x: -31, z: 21.15, jenis: 4 }, { x: -23.45, z: 20.75, jenis: 3 }, { x: -23.45, z: 23.35, jenis: 3 }] as const
-const TEPI = 0.3, MARKA = 0.012
+const TEPI = 0.3, MARKA = 0.012, ZEBRA_X = [akses.x1 + 1.5, akses.x1 + 4.9] as const
 
 /** 9 petak tegak lurus di sisi terminal dan 4 petak sejajar di sisi jalan. arah = putaran y untuk mobil yang depannya +X. */
 export const PETAK_PARKIR: readonly { x: number; z: number; arah: number }[] = [
@@ -102,22 +103,20 @@ function bundaran(p: Penyusun, y: number) {
     p.kotak('#F1F3F4', 0, TEPI, Y_TANAH, y + 0.12, -l, l - 0.02, { ...B, atas: '#F8FAFA', m })
   }
   p.tabung('#F8FAFA', x, z, y, y + 0.2, pulau, pulau, 40, B); p.tabung('#CFC3B0', x, z, y + 0.2, y + 0.23, pulau - 0.25, pulau - 0.25, 40, { tint: BENDA.kerikil })
-  for (const [k, j, g] of [[16, 2.35, 0.42], [10, 1.45, 0.5], [4, 0.5, 0.6]] as const) for (let i = 0; i < k; i++) {
-    const a = ((i + k * 0.13) / k) * Math.PI * 2, u = x + j * Math.cos(a), w = z + j * Math.sin(a), s = g * (0.88 + ((i * 7) % 5) * 0.06)
-    p.bulat(['#A9CFA4', '#8FBB93', '#B7D6A9'][(i * 2 + k) % 3]!, u - s, u + s, y + 0.1, y + 0.45 + g * 0.8, w - s, w + s, s * 0.8, 2, { kasar: 0.95, tint: BENDA.daun, ao: 0.7, aoTinggi: 0.4 })
-  }
 }
 
 /** Bibir jalan, struktur jalan layang, pagar, lampu, rambu, dan perabot dek. */
 export const buatStruktur = rakit('jalan.struktur', (): BufferGeometry => {
   const p = new Penyusun(), y = Y_JALAN
   /** Kanstin beton pracetak: potongan 1,2 m dengan nat. */
-  const bibir = (x0: number, x1: number, z0: number, z1: number) => {
-    p.kotak('#F1F3F4', x0, x1, Y_TANAH, y + 0.12, z0, z1, { ...B, atas: '#F8FAFA' })
-    const datar = x1 - x0 > z1 - z0, h = y + 0.123, e = 0.004
+  const bibir = (x0: number, x1: number, z0: number, z1: number, tinggi = 0.12) => {
+    p.kotak('#F1F3F4', x0, x1, Y_TANAH, y + tinggi, z0, z1, { ...B, atas: '#F8FAFA' })
+    const datar = x1 - x0 > z1 - z0, h = y + tinggi + 0.003, e = 0.004
     for (let u = 1.2; u < (datar ? x1 - x0 : z1 - z0) - 0.1; u += 1.2) if (datar) { p.rata('#B4BFC5', x0 + u - 0.014, x0 + u + 0.014, z0, z1, h); p.segi4('#B4BFC5', [x0 + u - 0.014, y, z1 + e], [x0 + u + 0.014, y, z1 + e], [x0 + u + 0.014, h, z1 + e], [x0 + u - 0.014, h, z1 + e]) } else { p.rata('#B4BFC5', x0, x1, z0 + u - 0.014, z0 + u + 0.014, h); p.segi4('#B4BFC5', [x1 + e, y, z0 + u + 0.014], [x1 + e, y, z0 + u - 0.014], [x1 + e, h, z0 + u - 0.014], [x1 + e, h, z0 + u + 0.014]) }
   }
-  bibir(depan.x0, akses.x0, depan.z0 - TEPI, depan.z0); bibir(akses.x1, depan.x1, depan.z0 - TEPI, depan.z0); bibir(depan.x0, depan.x1, depan.z1, depan.z1 + TEPI)
+  bibir(depan.x0, akses.x0, depan.z0 - TEPI, depan.z0); bibir(akses.x1, ZEBRA_X[0], depan.z0 - TEPI, depan.z0); bibir(ZEBRA_X[1], depan.x1, depan.z0 - TEPI, depan.z0); bibir(depan.x0, ZEBRA_X[0], depan.z1, depan.z1 + TEPI); bibir(ZEBRA_X[1], depan.x1, depan.z1, depan.z1 + TEPI)
+  // kanstin direndahkan di kedua ujung zebra
+  for (const z of [depan.z0 - TEPI, depan.z1]) bibir(ZEBRA_X[0], ZEBRA_X[1], z, z + TEPI, 0.015)
   bundaran(p, y)
   bibir(parkir.x0 - TEPI, parkir.x1 + TEPI, parkir.z0 - TEPI, parkir.z0); bibir(parkir.x0 - TEPI, parkir.x0, halte.z1, parkir.z1); bibir(halte.x0 - TEPI, halte.x0, halte.z0 - TEPI, halte.z1 + TEPI); bibir(halte.x0, parkir.x0 - TEPI, halte.z0 - TEPI, halte.z0); bibir(halte.x0, parkir.x0 - TEPI, halte.z1, halte.z1 + TEPI); bibir(parkir.x1, parkir.x1 + TEPI, parkir.z0, parkir.z1); bibir(parkir.x0 - TEPI, akses.x0, parkir.z1, parkir.z1 + TEPI); bibir(akses.x1, parkir.x1 + TEPI, parkir.z1, parkir.z1 + TEPI)
   bibir(akses.x0 - TEPI, akses.x0, parkir.z1 + TEPI, depan.z0 - TEPI); bibir(akses.x1, akses.x1 + TEPI, parkir.z1 + TEPI, depan.z0 - TEPI)
@@ -153,9 +152,8 @@ export const buatStruktur = rakit('jalan.struktur', (): BufferGeometry => {
   for (const z of [dek.z0, dek.z1 - 0.12]) { p.kotak('#9ACEEF', dek.x0 + 0.2, dek.x1, Y + 1.05, Y + 1.12, z, z + 0.12, { bawah: true }); for (const x of [dek.x0 + 0.3, dek.x1 - 0.3]) p.kotak('#EBF0F4', x - 0.03, x + 0.03, Y + 0.1, Y + 1.06, z + 0.03, z + 0.09) }
   const pintu = ['masuk', 'langsung'].map((id) => denah.jalan(id).titikSudut[0]![1]), jauh = (z: number, d: number) => pintu.every((q) => Math.abs(q - z) > d)
   for (let z = dek.z0 + 0.9; z < dek.z1; z += 1.5) if (jauh(z, 1.2)) { p.tabung('#FFFFFF', dek.x0 + 0.2, z, Y + 0.1, Y + 0.95, 0.075, 0.075, 10); p.tabung('#6EC6F0', dek.x0 + 0.2, z, Y + 0.72, Y + 0.82, 0.08, 0.08, 10) }
-  for (const z of [-11.5, -5.5, 0.6, 12]) {
+  for (const z of BAK_DEK) {
     p.bulat('#FFFFFF', dek.x1 - 0.95, dek.x1 - 0.2, Y + 0.12, Y + 0.72, z - 0.75, z + 0.75, 0.1, 2)
-    for (let i = 0; i < 5; i++) p.bulat(i % 2 ? '#A6CDA8' : '#93BF9A', dek.x1 - 0.9 + (i % 2) * 0.16, dek.x1 - 0.42 + (i % 2) * 0.16, Y + 0.62, Y + 1.08 + (i % 3) * 0.1, z - 0.72 + i * 0.26, z - 0.3 + i * 0.26, 0.2, 2, { kasar: 0.95, tint: BENDA.daun, ao: 0.75, aoTinggi: 0.4 })
   }
   for (let i = 0; i < 6; i++) { const z = -9.4 + i * 0.42, x = dek.x1 - 0.8; p.kotak('#EBF0F4', x - 0.3, x + 0.45, Y + 0.3, Y + 0.34, z, z + 0.3, { bawah: true }); p.batang('#8FA1AD', o3(x - 0.3, Y + 0.3, z + 0.15), o3(x - 0.42, Y + 1.12, z + 0.15), 0.02, 0.02, 5); p.kotak('#6EC6F0', x - 0.46, x - 0.39, Y + 1.08, Y + 1.14, z - 0.02, z + 0.32) }
 

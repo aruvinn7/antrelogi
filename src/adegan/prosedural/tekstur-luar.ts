@@ -1,20 +1,27 @@
-import { DataTexture, LinearFilter, LinearMipmapLinearFilter, NoColorSpace, RedFormat, RepeatWrapping, RGBAFormat, SRGBColorSpace, Texture } from 'three'
-import { lukisLuar, ukuranLuar, type LukisanLuar } from './lukis-luar'
+import { DataTexture, LinearFilter, LinearMipmapLinearFilter, NoColorSpace, RepeatWrapping, RGBAFormat, RGFormat, SRGBColorSpace, Texture } from 'three'
+import { lukisMuka, lukisTanaman, ukuranLuar, type LukisanMuka, type LukisanTanaman } from './lukis-luar'
 
-export interface TeksturLuar { rinci: Texture; daun: Texture; makro: Texture; siap: Promise<void>; buang(): void }
+export interface TeksturLuar { rinci: Texture; daun: Texture; gugus: Texture; serakan: Texture; makro: Texture; siap: Promise<void>; buang(): void }
 
-function ubin(n: number, satu: boolean, anis: number, nama: string): DataTexture {
-  const t = new DataTexture(null, n, n, satu ? RedFormat : RGBAFormat)
+function ubin(n: number, dua: boolean, anis: number, nama: string): DataTexture {
+  const t = new DataTexture(null, n, n, dua ? RGFormat : RGBAFormat)
   t.name = nama; t.wrapS = t.wrapT = RepeatWrapping; t.magFilter = LinearFilter; t.minFilter = LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = anis; t.colorSpace = NoColorSpace
   return t
 }
 
 /** Teksturnya langsung bisa dipasang ke bahan; isinya menyusul saat `siap`. Tanpa Worker atau OffscreenCanvas, dilukis di utas utama. */
 export function muatTeksturLuar(rendah: boolean): TeksturLuar {
-  const u = ukuranLuar(rendah), anis = rendah ? 1 : 2, rinci = ubin(u.rinci, false, anis, 'rinci-luar'), daun = ubin(u.daun, true, 1, 'daun-luar'), makro = new Texture()
+  const u = ukuranLuar(rendah), anis = rendah ? 1 : 2, rinci = ubin(u.rinci, false, anis, 'rinci-luar'), daun = ubin(u.daun, true, 1, 'daun-luar'), makro = new Texture(), gugus = new DataTexture(null, 1, 1), serakan = new DataTexture(null, 1, 1)
+  gugus.name = 'gugus-daun'; gugus.magFilter = LinearFilter; gugus.minFilter = LinearMipmapLinearFilter; gugus.colorSpace = NoColorSpace; serakan.name = 'serakan'; serakan.magFilter = serakan.minFilter = LinearFilter
   makro.name = 'makro-luar'; makro.flipY = false; makro.colorSpace = SRGBColorSpace; makro.anisotropy = anis; makro.generateMipmaps = true; makro.minFilter = LinearMipmapLinearFilter
-  let pekerja: Worker | undefined, dibuang = false
-  const isi = (d: LukisanLuar) => {
+  const pekerja = new Set<Worker>()
+  let dibuang = false
+  const isiTanaman = (d: LukisanTanaman) => {
+    if (dibuang) return
+    gugus.image = d.gugus[0]!; gugus.mipmaps = d.gugus; gugus.needsUpdate = true
+    serakan.image = { data: d.serakan.data, width: d.serakan.w, height: d.serakan.h }; serakan.needsUpdate = true
+  }
+  const isiMuka = (d: LukisanMuka) => {
     if (dibuang) { if (d.makro && 'close' in d.makro) d.makro.close(); return }
     rinci.image.data = d.rinci; rinci.needsUpdate = true
     daun.image.data = d.daun; daun.needsUpdate = true
@@ -24,15 +31,17 @@ export function muatTeksturLuar(rendah: boolean): TeksturLuar {
     // Gambar 55 MB tidak perlu tinggal di memori sesudah terkirim ke GPU
     makro.onUpdate = () => { if ('close' in gambar) gambar.close(); else gambar.width = gambar.height = 1; makro.onUpdate = null }
   }
-  const siap = new Promise<void>((selesai) => {
-    const sendiri = () => { pekerja?.terminate(); pekerja = undefined; isi(lukisLuar(rendah)); selesai() }
+  const lukis = <T,>(tanaman: boolean, isi: (d: T) => void, langsung: () => T) => new Promise<void>((selesai) => {
+    const sendiri = () => { if (!dibuang) isi(langsung()); selesai() }
     if (typeof Worker === 'undefined' || typeof OffscreenCanvas === 'undefined') return sendiri()
     try {
-      pekerja = new Worker(new URL('./pekerja-tekstur.ts', import.meta.url), { type: 'module' })
-      pekerja.onmessage = (e: MessageEvent<LukisanLuar>) => { pekerja?.terminate(); pekerja = undefined; isi(e.data); selesai() }
-      pekerja.onerror = (e) => { e.preventDefault(); if (!dibuang) sendiri() }
-      pekerja.postMessage(rendah)
+      const p = new Worker(new URL('./pekerja-tekstur.ts', import.meta.url), { type: 'module' }), tutup = () => { p.terminate(); pekerja.delete(p) }
+      pekerja.add(p)
+      p.onmessage = (e: MessageEvent<T>) => { tutup(); isi(e.data); selesai() }
+      p.onerror = (e) => { e.preventDefault(); tutup(); sendiri() }
+      p.postMessage({ rendah, tanaman })
     } catch { sendiri() }
   })
-  return { rinci, daun, makro, siap, buang() { dibuang = true; pekerja?.terminate(); for (const t of [rinci, daun, makro]) t.dispose() } }
+  const siap = Promise.all([lukis(false, isiMuka, () => lukisMuka(rendah)), lukis(true, isiTanaman, () => lukisTanaman(rendah))]).then(() => {})
+  return { rinci, daun, gugus, serakan, makro, siap, buang() { dibuang = true; for (const p of pekerja) p.terminate(); for (const t of [rinci, daun, gugus, serakan, makro]) t.dispose() } }
 }

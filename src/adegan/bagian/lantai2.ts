@@ -1,5 +1,5 @@
 import {
-  CanvasTexture, ExtrudeGeometry, Group, IcosahedronGeometry, InstancedMesh, LinearMipmapLinearFilter, Matrix4, Mesh, MeshBasicMaterial, Path, Quaternion,
+  CanvasTexture, ExtrudeGeometry, Group, InstancedMesh, LinearMipmapLinearFilter, Matrix4, Mesh, MeshBasicMaterial, Path, Quaternion,
   Shape, ShapeGeometry, SRGBColorSpace, TorusGeometry, CylinderGeometry, Vector3, BufferGeometry, BufferAttribute, type Material,
 } from 'three'
 import { jam } from '../../konten/format'
@@ -11,6 +11,8 @@ import { aturRinci, KELAS, tandai } from '../bahan'
 import { denah, TAPAK, type Benda } from '../denah'
 import { rakit } from '../rakit'
 import type { Aset, Bingkai, PembuatBagian } from '../tipe'
+import { pinjamBahanLuar } from '../prosedural/bahan-luar'
+import { buatSemak } from '../prosedural/tumbuhan'
 import { lukisLantai } from './alur-lantai'
 import { Bentuk, BentukBisu, linear, Pudar, TEBAL_PELAT, W, type Hex } from './gedung'
 
@@ -65,7 +67,6 @@ export function letakBangku(): Tempat[] {
 const loketPengganti = () => new Bentuk().kotak(W.putih, -0.4, 0.34, 0.08, 1, -0.75, 0.75).kotak(W.biru, 0.33, 0.39, 0.16, 1, -0.72, 0.72).kotak(W.putih, -0.45, 0.4, 1, 1.08, -0.78, 0.78, { r: 0.03 }).kotak(W.karet, -0.2, -0.14, 1.12, 1.45, 0, 0.55).jadi()
 const banPengganti = () => new Bentuk().kotak(W.putih, -1.55, 1.55, 0, 0.35, -0.33, 0.33).kotak(W.biru, -1.55, 1.55, 0.3, 0.45, -0.35, -0.29).kotak(W.biru, -1.55, 1.55, 0.3, 0.45, 0.29, 0.35).jadi()
 const bangkuPengganti = () => { const b = new Bentuk(); for (let i = -1; i < 2; i++) b.kotak(W.biru, -0.2, 0.27, 0.4, 0.46, i * 0.55 - 0.24, i * 0.55 + 0.24).kotak(W.biru, -0.3, -0.22, 0.45, 0.85, i * 0.55 - 0.24, i * 0.55 + 0.24); return b.kotak(W.baja, -0.06, 0.02, 0, 0.38, -0.81, 0.81).jadi() }
-const semakPengganti = () => { const b = new Bentuk(); for (const [x, y, z, r] of [[0, 0.35, 0, 0.42], [0.2, 0.25, 0.3, 0.3], [-0.2, 0.28, -0.28, 0.32]] as const) b.tambah(W.daun, new IcosahedronGeometry(r, 2).translate(x, y, z)); return b.jadi() }
 
 /* ------------------------------------------------------------------ rambu: semua teks dalam satu tekstur dan satu mesh */
 
@@ -221,8 +222,8 @@ function isi(B = Bentuk) {
   // Bak tanaman: di tepi depan, di kaki dinding belakang, dan di dua ujung ruang tunggu
   const bak = (x0: number, x1: number, z0: number, z1: number) => {
     cat.kotak(W.putih, x0, x1, 0.06, 0.46, z0, z1, { r: 0.05 }).kotak(W.tua, x0 + 0.07, x1 - 0.07, 0, 0.08, z0 + 0.07, z1 - 0.07).kotak('#8A7564', x0 + 0.07, x1 - 0.07, 0.44, 0.465, z0 + 0.07, z1 - 0.07, { r: 0 })
-    const datar = x1 - x0 > z1 - z0, L = Math.max(x1 - x0, z1 - z0), m = Math.max(1, Math.round(L / 0.74))
-    for (let k = 0; k < m; k++) { const u = ((k + 0.5) * L) / m, g = k % 2 ? 0.06 : -0.06; semak.push({ x: datar ? x0 + u : (x0 + x1) / 2 + g, y: 0.44, z: datar ? (z0 + z1) / 2 + g : z0 + u, skala: 0.82 + ((k * 5 + Math.round(x0)) & 3) * 0.06, arah: k * 1.9 }) }
+    const datar = x1 - x0 > z1 - z0, L = Math.max(x1 - x0, z1 - z0), m = Math.max(2, Math.round(L / 0.5))
+    for (let k = 0; k < m; k++) { const u = ((k + 0.5) * L) / m, g = k % 2 ? 0.06 : -0.06; semak.push({ x: datar ? x0 + u : (x0 + x1) / 2 + g, y: 0.44, z: datar ? (z0 + z1) / 2 + g : z0 + u, skala: 0.56 + ((k * 5 + Math.round(x0)) & 3) * 0.06, arah: k * 1.9 }) }
   }
   for (const x of [-29, -23, -17, -11, 4, 10, 16]) bak(x - 1.5, x + 1.5, 13, 13.75)
   for (const x of [-4.6, 3.4]) bak(x - 1.5, x + 1.5, -13.7, -12.95)
@@ -284,7 +285,8 @@ const geometriIsi = rakit('lantai2.isi', () => { const { cat, kaca, karet } = is
 
 const NYALA = linear(W.kuning), PADAM = linear(W.abu), LAMPU = linear(W.biru)
 
-export const buatLantai2: PembuatBagian = ({ bahan, aset, hamparan }) => {
+export const buatLantai2: PembuatBagian = (alat) => {
+  const { bahan, aset, hamparan } = alat, luar = pinjamBahanLuar(alat)
   const akar = new Group(), pudar = new Pudar(akar), geo = geometriIsi(), i = isi(BentukBisu), dinding = bahan.ambil('dinding')
   akar.name = 'lantai2'
   const pasang = (nama: string, g: BufferGeometry, m: Material, urut = 0) => { const o = new Mesh(g, m); o.name = nama; o.renderOrder = urut; return pudar.tambah(o) }
@@ -299,7 +301,7 @@ export const buatLantai2: PembuatBagian = ({ bahan, aset, hamparan }) => {
     model('loket', loketPengganti(), dinding, denah.loket.map((l) => ({ x: tengahX(l), z: tengahZ(l), arah: KE_DEPAN }))),
     model('timbangan', banPengganti(), dinding, denah.loket.map((_, k) => denah.benda(`ban-loket${k + 1}`)).map((b) => ({ x: tengahX(b), z: tengahZ(b), arah: KE_DEPAN }))),
     model('kursi-tunggu', bangkuPengganti(), dinding, letakBangku()),
-    model('semak', semakPengganti(), dinding, i.semak),
+    model('semak', buatSemak(), luar.daun, i.semak),
   ]
 
   const posisi = rambu.geometry.getAttribute('position') as BufferAttribute, warna = rambu.geometry.getAttribute('color') as BufferAttribute, asal = posisi.array.slice()
@@ -327,6 +329,6 @@ export const buatLantai2: PembuatBagian = ({ bahan, aset, hamparan }) => {
       if (b.rekaman) aturLampu(loketMenyala(b.rekaman, b.t))
     },
     mutu(m) { aturRinci(bahan, m) },
-    buang() { for (const m of banyak) m.buang(); pudar.buang(); buangRambu() },
+    buang() { for (const m of banyak) m.buang(); pudar.buang(); buangRambu(); luar.lepas() },
   }
 }

@@ -31,9 +31,10 @@ export function App() {
     document.title = `${judul} | ${identitas.produk}`
   }, [halaman, pos])
 
+  const musim = gunakanKeadaan((s) => s.musim)
   const terbuka = halaman !== 'metodologi'
   return (
-    <div className="aplikasi">
+    <div className="aplikasi" data-musim={musim}>
       <BilahAtas />
       <main className="isi">
         {/* Adegan tetap terpasang di balik metodologi supaya tidak dimuat ulang */}

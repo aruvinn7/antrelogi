@@ -1,4 +1,4 @@
-import { BufferGeometry, Color, ExtrudeGeometry, Group, InstancedMesh, Matrix4, Mesh, Shape, SphereGeometry, type Material } from 'three'
+import { BufferGeometry, Color, ExtrudeGeometry, Group, InstancedMesh, Matrix4, Mesh, Shape, type Material } from 'three'
 import { KELAS } from '../bahan'
 import { buatBahanBayangan } from '../bayangan'
 import { denah, TAPAK } from '../denah'
@@ -7,6 +7,8 @@ import {
   alurKarusel, BANGKU, KAKI_TIBA, KARUSEL, KELILING_KARUSEL, LAJU_BAN, LAJU_KARUSEL, LEBAR_KARUSEL, letakForklift, MEJA_LAYANAN, MESIN_MINUM, OPERATOR, PAPAN_DATANG, PINTU_DEPAN, SETENGAH_PINTU, TANAMAN, TEMPAT_PALET, tiapKereta, tiapKoperTiba,
   TROLI, warnaKoperTiba, X_DATANG, X_LERENG, Y_RENDAH, yBan, yTurun, Z_BAN, Z_LERENG, type LetakForklift,
 } from '../gerak-tiba'
+import { pinjamBahanLuar } from '../prosedural/bahan-luar'
+import { buatSemak } from '../prosedural/tumbuhan'
 import { rakit } from '../rakit'
 import type { Bingkai, PembuatBagian } from '../tipe'
 import { Bentuk, BentukBisu, pagarKaca, W, type Hex } from './gedung'
@@ -60,20 +62,24 @@ function banTiba(c: Bentuk) {
   for (const x of [27.4, 29.6, 31.4]) for (const z of [z0 + 0.15, z1 - 0.15]) c.kotak(W.putih, x - 0.045, x + 0.045, 0, Y_RENDAH - 0.2, z - 0.045, z + 0.045, { r: 0.01 })
 }
 
-function bola(c: Bentuk, x: number, y: number, z: number, r: number, rinci: number, w: Hex = W.daun) { c.tambah(w, new SphereGeometry(r, rinci ? 9 : 6, rinci ? 6 : 4).translate(x, y, z), { kasar: 0.95 }) }
-function pot(c: Bentuk, x: number, z: number, rinci: number, n: number) {
+function pot(c: Bentuk, x: number, z: number) {
   c.batang(W.putih, [x, 0, z], [x, 0.55, z], 0.24, 14, {}, 0.32).batang('#8A7564', [x, 0.54, z], [x, 0.56, z], 0.28, 12)
-  for (const [u, y, v, r] of [[0, 1, 0, 0.36], [0.2, 0.78, 0.14, 0.26], [-0.2, 0.82, -0.1, 0.27], [0.05, 1.32, -0.04, 0.22]] as const) bola(c, x + u * (n % 2 ? 1 : -1), y, z + v, r, rinci, n % 3 ? W.daun : '#A6CDA8')
 }
 
-function karusel(c: Bentuk, rinci: number) {
+/** Letak semak daun: dua tumpuk per pot, dan satu baris berseling di pulau tiap ban pengambilan. */
+export function letakSemak(): { x: number; y: number; z: number; arah: number; s: number }[] {
+  const a = TANAMAN.flatMap(([x, z], i) => [{ x, y: 0.5, z, arah: i * 1.7, s: 0.6 }, { x, y: 0.92, z, arah: i * 1.7 + 2, s: 0.4 }])
+  for (const k of KARUSEL) for (let i = 0; i < 11; i++) { const u = (i / 10 - 0.5) * 5; if (Math.abs(u) > 0.35) a.push({ x: k.x + u, y: 0.76, z: k.z + (i % 2 ? 0.24 : -0.24) * (Math.abs(u) > 2.2 ? 0.4 : 1), arah: i * 2.4, s: 0.5 + ((i * 7) % 4) * 0.04 }) }
+  return a
+}
+
+function karusel(c: Bentuk) {
   for (const k of KARUSEL) {
     c.tambah(W.tua, lonjong(k, k.R - 0.12, 0, 0.08), { kasar: 0.4 }).tambah(W.putih, lonjong(k, k.R, 0.08, 0.3), { kasar: 0.35, kelas: KELAS.polos }).tambah(W.biru, lonjong(k, k.R + 0.015, 0.25, 0.07), { kasar: 0.35, kelas: KELAS.polos })
     c.tambah('#7F95A5', lonjong(k, k.R - 0.05, 0.38, 0.04), { kelas: KELAS.polos })
     // pulau di tengah: dinding rendah, tanaman, dan tiang nomor
     const r = k.R - LEBAR_KARUSEL
     c.tambah(W.putih, lonjong(k, r, 0.4, 0.38), { kasar: 0.4, kelas: KELAS.polos }).tambah(W.biru, lonjong(k, r + 0.02, 0.72, 0.05), { kasar: 0.35, kelas: KELAS.polos }).tambah('#8A7564', lonjong(k, r - 0.12, 0.78, 0.02))
-    for (let i = 0; i < 11; i++) { const u = (i / 10 - 0.5) * 5, r0 = 0.3 + ((i * 7) % 4) * 0.035; if (Math.abs(u) > 0.35) bola(c, k.x + u, 0.86, k.z + (i % 2 ? 0.3 : -0.28) * (Math.abs(u) > 2.2 ? 0.4 : 1), r0, rinci, i % 3 ? W.daun : '#A6CDA8') }
     c.batang(W.putih, [k.x, 0.78, k.z], [k.x, 2.1, k.z], 0.07, 12).kotak(W.laut, k.x - 0.75, k.x + 0.75, 2.05, 2.95, k.z - 0.09, k.z + 0.09, { r: 0.04, kasar: 0.35 })
   }
 }
@@ -136,9 +142,9 @@ export const LETAK_PALET: readonly (readonly [number, number, number])[] = [[5.5
 export const PARKIR = { gerbong: [3.4, 6.2], traktor: [9.4, 12.9], z: -12.4 } as const
 
 /** `B` = BentukBisu bila hanya rambunya yang diperlukan. */
-function isi(rendah: boolean, B = Bentuk) {
-  const c = new B(), g = new B(), r = new Rambu(1024, 768), rinci = rendah ? 0 : 1, Z = TAPAK.z
-  banTiba(c); karusel(c, rinci); kendali(c, g, r)
+function isi(B = Bentuk) {
+  const c = new B(), g = new B(), r = new Rambu(1024, 768), Z = TAPAK.z
+  banTiba(c); karusel(c); kendali(c, g, r)
 
   // Sekat antara aula dan ruang kerja; terbuka di bawah ban tinggi
   const s = tengahX(denah.benda('sekat-bagasi')), H = denah.benda('sekat-bagasi').h
@@ -169,7 +175,7 @@ function isi(rendah: boolean, B = Bentuk) {
   KARUSEL.forEach((k, i) => { const p = papan(r, String(i + 1), 96, 72, '#2F8FCB', '#FFFFFF', 0.95); for (const a of [1, -1] as const) r.tegakZ(p, k.x, 2.5, k.z + a * 0.095, 1.1, 0.8, a, W.putih) })
   for (const [u, z, a] of BANGKU) bangku(c, u, z, a)
   for (const [u, z, n] of TROLI) for (let i = 0; i < n; i++) troli(c, u + i * 0.28, z)
-  TANAMAN.forEach(([u, z], i) => pot(c, u, z, rinci, i))
+  TANAMAN.forEach(([u, z]) => pot(c, u, z))
 
   // mesin minuman di dinding barat
   MESIN_MINUM.forEach((q, i) => {
@@ -270,12 +276,12 @@ function kemiringan(x: number, z: number): number {
   return z > Z_BAN && z <= Z_LERENG[1] + 0.02 ? MIRING_TURUN * halus((z - Z_LERENG[0]) / 0.7 + 0.5) * halus((Z_LERENG[1] - z) / 0.5) : 0
 }
 
-const geometriIsi = rakit('lantai1.isi', (rendah: boolean) => { const { c, g } = isi(rendah); return { c: c.jadi(), g: g.jadi(false) } }, [[false]])
+const geometriIsi = rakit('lantai1.isi', () => { const { c, g } = isi(); return { c: c.jadi(), g: g.jadi(false) } })
 
 export const buatLantai1: PembuatBagian = (alat) => {
   const akar = new Group(), pudar = new PudarInstans(akar), rendah = alat.mutu === 'rendah', dinding = alat.bahan.ambil('dinding'), polos = alat.bahan.ambil('koper')
   akar.name = 'lantai1'
-  const geo = geometriIsi(rendah), i = isi(rendah, BentukBisu), pasang = (nama: string, g: BufferGeometry, b: Material, urut = 0) => { const m = new Mesh(g, b); m.name = nama; m.renderOrder = urut; return pudar.tambah(m) }
+  const geo = geometriIsi(), i = isi(BentukBisu), pasang = (nama: string, g: BufferGeometry, b: Material, urut = 0) => { const m = new Mesh(g, b); m.name = nama; m.renderOrder = urut; return pudar.tambah(m) }
   pasang('lantai1-isi', geo.c, dinding); pasang('lantai1-kaca-dalam', geo.g, alat.bahan.ambil('kaca'), 3)
   const rambu = i.r.jadi(() => alat.hamparan?.dispatchEvent(new Event('gambar')))
   rambu.mesh.name = 'lantai1-rambu'; pudar.tambah(rambu.mesh)
@@ -286,6 +292,9 @@ export const buatLantai1: PembuatBagian = (alat) => {
   const mSirip = kawan('sirip-tiba', new Bentuk().kotak('#8FA8B7', -0.03, 0.03, -0.004, 0.008, -0.42, 0.42, { r: 0 }).jadi(), rendah ? 1 : 100)
   const mKoper = kawan('koper-tiba', geometriKoper(), 170), mGerbong = kawan('gerbong-tiba', geometriGerbong(), 10), mTraktor = kawan('traktor-tiba', geometriTraktor(), 6)
   const mForklift = kawan('forklift', geometriForklift(), 1), mPalet = kawan('palet', geometriPalet(), LETAK_PALET.length + 1)
+  const semak = letakSemak(), gSemak = buatSemak(), mSemak = pudar.tambah(instans('semak-lantai1', gSemak, pinjamBahanLuar(alat).daun, semak.length))
+  semak.forEach((q, i) => tulisMatriks(mSemak.instanceMatrix.array, i, q.x, q.y, q.z, q.arah, q.s)); mSemak.count = semak.length
+  const mSemakModel = new ModelLod(mSemak, alat, 'semak')
   const mKoperModel = new ModelLod(mKoper, alat, 'koper-bagasi', rebahkan), mTraktorModel = new ModelLod(mTraktor, alat, 'traktor')
   const gelap = buatBahanBayangan({ tinggi: 1.5 }), bayangan = [mGerbong, mTraktor, mForklift].map((m) => { const b = new InstancedMesh(m.geometry, gelap, m.instanceMatrix.count); b.instanceMatrix = m.instanceMatrix; b.name = `bayangan-${m.name}`; b.frustumCulled = false; b.count = 0; akar.add(b); return { b, m } })
 
@@ -303,7 +312,7 @@ export const buatLantai1: PembuatBagian = (alat) => {
       const tampak = b.lihatL1 > 0.005
       for (const x of bayangan) x.b.visible = b.lihatL1 > 0.5
       if (!tampak) return
-      mKoperModel.pilih(b.lod === 0 && b.ppm < 90 ? 1 : b.lod); mTraktorModel.pilih(b.lod)
+      mKoperModel.pilih(b.lod === 0 && b.ppm < 90 ? 1 : b.lod); mTraktorModel.pilih(b.lod); mSemakModel.pilih(rendah ? 2 : b.lod)
       const t = b.t
       mBilah.count = mSirip.count = mKoper.count = mGerbong.count = mTraktor.count = mForklift.count = 0
       for (let c = 0; c < 2; c++) for (let k = 0; k < nBilah; k++) { alurKarusel(c, k * jedaBilah + ((t * LAJU_KARUSEL) % jedaBilah), 0, q); tulis(mBilah, q.x, KARUSEL[c]!.h, q.z, q.arah) }
@@ -330,7 +339,7 @@ export const buatLantai1: PembuatBagian = (alat) => {
       mKoper.instanceColor!.needsUpdate = true
     },
     buang() {
-      pudar.buang(); rambu.buang(); mKoperModel.buang(); mTraktorModel.buang(); gelap.dispose()
+      pudar.buang(); rambu.buang(); mKoperModel.buang(); mTraktorModel.buang(); mSemakModel.buang(); mSemak.dispose(); gelap.dispose()
       for (const x of bayangan) x.b.dispose()
       for (const m of [mBilah, mSirip, mKoper, mGerbong, mTraktor, mForklift, mPalet]) m.dispose()
       akar.clear()

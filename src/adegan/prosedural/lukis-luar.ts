@@ -1,14 +1,18 @@
 import { acak, type Acak } from '../../mesin/acak'
 import { denah } from '../denah'
 import { mulus, simplex } from './kebisingan'
+import { lukisGugus, type Tingkat } from './lukis-daun'
 import { LAJUR_MAKRO, LAMPU_JALAN, LAMPU_SOROT } from './rencana-jalan'
+import { lukisSerakan, POHON, semak } from './taman'
 import { ALAS, DEPAN, jarakBangunan, jarakKotak, PELATARAN, PUTARAN, SEED } from './terrain'
 
 /*
  * Tekstur luar ruang, dilukis sekali saat memuat, di Worker (pekerja-tekstur.ts) supaya halaman tidak tertahan:
  * - RINCI: ubin 4 x 4 m berisi butir halus, satu bahan per saluran. Matahari tidak pernah bergerak, jadi relief digambar langsung sebagai
  *   terang-gelap; tidak perlu peta normal.
- * - DAUN: ubin satu saluran untuk tajuk dan semak.
+ * - DAUN: ubin helai berserakan: R terang-gelap (kulit kayu, semak pangkas), G nomor acak per helai (daun gugur di tanah).
+ * - GUGUS: atlas gugusan daun untuk kartu tanaman (lukis-daun.ts).
+ * - SERAKAN: topeng daun gugur, bunga, dan kelopak di tanah (taman.ts).
  * - MAKRO: seluruh tapak dalam satu gambar (tambalan, jejak ban, noda, rumput), ditambah satu lajur untuk muka jalan layang.
  */
 export const UBIN_RINCI = 4
@@ -40,12 +44,12 @@ function bulatan(d: Bidang, n: number, r: Acak, banyak: number, r0: number, r1: 
   }
 }
 /** Helai pipih: rumput (panjang) atau daun (lebar). */
-function helai(d: Bidang, n: number, r: Acak, banyak: number, p0: number, p1: number, lebar: number, naik: number) {
+function helai(d: Bidang, n: number, r: Acak, banyak: number, p0: number, p1: number, lebar: number, naik: number, nomor?: Bidang) {
   for (let q = 0; q < banyak; q++) {
-    const x = r() * n, y = r() * n, a = r() * 6.283, L = p0 + r() * (p1 - p0), c = Math.cos(a), s = Math.sin(a), t = (q / banyak) * naik + r() * 0.5, w = Math.ceil(lebar)
+    const x = r() * n, y = r() * n, a = r() * 6.283, L = p0 + r() * (p1 - p0), c = Math.cos(a), s = Math.sin(a), t = (q / banyak) * naik + r() * 0.5, w = Math.ceil(lebar), no = (q * 0.61803) % 1
     for (let u = 0; u < L; u += 0.7) {
       const lw = lebar * Math.sin(Math.PI * Math.min(1, 0.12 + (u / L) * 0.88))
-      for (let v = -w; v <= w; v += 0.7) { if (Math.abs(v) > lw) continue; d[((y + s * u + c * v) & (n - 1)) * n + ((x + c * u - s * v) & (n - 1))] = t + 0.35 * (u / L) - 0.12 * Math.abs(v) / lebar }
+      for (let v = -w; v <= w; v += 0.7) { if (Math.abs(v) > lw) continue; const i = ((y + s * u + c * v) & (n - 1)) * n + ((x + c * u - s * v) & (n - 1)); d[i] = t + 0.35 * (u / L) - 0.12 * Math.abs(v) / lebar; if (nomor) nomor[i] = no }
     }
   }
 }
@@ -74,9 +78,11 @@ export function dataRinci(n: number, seed = SEED): Uint8Array<ArrayBuffer> {
   return d
 }
 export function dataDaun(n: number, seed = SEED): Uint8Array<ArrayBuffer> {
-  const r = acak(seed + 90), d = tumpuk(n, r, [6, 0.7], [15, 0.4])
-  helai(d, n, r, 2600 * (n / 512) ** 2, 13 * n / 512, 25 * n / 512, 4.6 * n / 512, 0.8)
-  return new Uint8Array(sinari(d, n, 0.42, 0.26))
+  const r = acak(seed + 90), d = tumpuk(n, r, [6, 0.7], [15, 0.4]), no = new Float32Array(n * n)
+  helai(d, n, r, 2600 * (n / 512) ** 2, 13 * n / 512, 25 * n / 512, 4.6 * n / 512, 0.8, no)
+  const t = sinari(d, n, 0.42, 0.26), h = new Uint8Array(n * n * 2)
+  for (let i = 0; i < n * n; i++) { h[i * 2] = t[i]!; h[i * 2 + 1] = Math.round(no[i]! * 255) }
+  return h
 }
 // ---------- makro ----------
 const LX = ALAS.x1 - ALAS.x0, LZ = ALAS.z1 - ALAS.z0
@@ -113,23 +119,23 @@ const lengkung = (a: readonly [number, number], k: readonly [number, number], b:
 function kebun(c: C, r: Acak) {
   const k = 3, w = Math.round(LX * k), h = Math.round(LZ * k), g = kanvasBaru(w, h)
   const q = konteks(g), d = q.createImageData(w, h), a = simplex(SEED + 21), b = simplex(SEED + 22), e = simplex(SEED + 23)
-  const RUMPUT = [200, 224, 199], SEGAR = [178, 211, 178], KERING = [217, 227, 201], TANAH = [228, 221, 209], KERIKIL = [225, 230, 231]
+  const RUMPUT = [186, 214, 164], SEGAR = [158, 198, 142], KERING = [212, 220, 176], TANAH = [228, 221, 209], KERIKIL = [225, 230, 231]
   for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
     const x = ALAS.x0 + (i + 0.5) / k, z = ALAS.z0 + (j + 0.5) / k, jb = jarakBangunan(x, z), n1 = a(x / 17, z / 17), n2 = b(x / 5.5, z / 5.5), n3 = e(x / 1.7, z / 1.7), o = (j * w + i) * 4
     const segar = mulus(-0.15, 0.8, n1 + n2 * 0.4), kering = mulus(0.35, 0.95, n2 * 0.7 - n1 * 0.4 + n3 * 0.25) * 0.8
     // tanah tampak di tepi perkerasan dan di beberapa petak gundul
-    const tanah = Math.max(1 - mulus(0.12, 0.75 + n2 * 0.4, jb + n3 * 0.22), mulus(0.62, 0.8, n2 * 0.55 + n3 * 0.45 + n1 * 0.15) * 0.8)
+    const tanah = Math.max(1 - mulus(0.12, 0.75 + n2 * 0.4, jb + n3 * 0.22), mulus(0.62, 0.85, n2 * 0.55 + n3 * 0.45 + n1 * 0.15) * 0.42)
     const kolong = x > layang.x0 - 0.6 && x < layang.x1 + 0.6 ? 1 : 0, keras = Math.max(kolong * mulus(-0.9, -0.5, Math.min(x - layang.x0, layang.x1 - x) + n3 * 0.5), jarakKotak(TERMINAL, x, z) < 0.6 || jarakKotak(PELATARAN.timur, x, z) <= 0 ? 1 : 0)
     for (let m = 0; m < 3; m++) { let v = RUMPUT[m]! + (SEGAR[m]! - RUMPUT[m]!) * segar; v += (KERING[m]! - v) * kering; v += (TANAH[m]! - v) * tanah; v += (KERIKIL[m]! - v) * keras; d.data[o + m] = v + n3 * 4 }
     d.data[o + 3] = 255
   }
   q.putImageData(d, 0, 0); c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high'; c.drawImage(g, ALAS.x0, ALAS.z0, LX, LZ)
   for (let i = 0; i < 26000; i++) { const s = antara(r, 0.06, 0.2), t = r(); c.fillStyle = t < 0.5 ? 'rgba(92,140,96,.2)' : t < 0.92 ? 'rgba(236,243,214,.3)' : 'rgba(150,132,104,.26)'; c.fillRect(antara(r, ALAS.x0, ALAS.x1), antara(r, ALAS.z0, ALAS.z1), s, s * antara(r, 0.6, 1.6)) }
-  // piringan tanah dan daun gugur di bawah pohon
-  for (const p of denah.pohon) {
-    noda(c, p.x, p.z, p.r * 1.5, p.r * 1.4, '104,132,96', 0.26); for (let i = 0; i < 3; i++) noda(c, p.x + antara(r, -0.2, 0.2), p.z + antara(r, -0.2, 0.2), antara(r, 0.5, 0.85), antara(r, 0.5, 0.85), '176,155,128', 0.55)
-    for (let i = 0; i < 22; i++) { const u = r() * 6.283, l = Math.sqrt(r()) * p.r * 1.25; c.fillStyle = r() < 0.5 ? 'rgba(214,190,122,.55)' : 'rgba(128,160,110,.5)'; c.fillRect(p.x + Math.cos(u) * l, p.z + Math.sin(u) * l, 0.09, 0.07) }
+  // piringan tanah di pangkal pohon, dan bayangan lembut di kaki semak
+  for (const p of POHON) {
+    noda(c, p.x, p.z, p.r * 1.5, p.r * 1.4, '104,132,96', 0.2); for (let i = 0; i < 3; i++) noda(c, p.x + antara(r, -0.2, 0.2), p.z + antara(r, -0.2, 0.2), antara(r, 0.45, 0.8), antara(r, 0.45, 0.8), '166,140,110', 0.6)
   }
+  for (const s of semak()) { noda(c, s.x - s.r * 0.2, s.z - s.r * 0.4, s.r * 1.5, s.r * 1.4, '62,92,70', 0.5); noda(c, s.x, s.z, s.r * 0.9, s.r * 0.9, '92,84,66', 0.4) }
 }
 
 interface Lajur { sumbu: 'x' | 'z'; di: number }
@@ -238,9 +244,12 @@ export function lukisMakro(w: number): Kanvas {
   return g
 }
 
-export interface LukisanLuar { rinci: Uint8Array<ArrayBuffer>; daun: Uint8Array<ArrayBuffer>; makro: Kanvas | ImageBitmap | null }
-export const ukuranLuar = (rendah: boolean) => (rendah ? { rinci: 512, daun: 256, makro: 2048 } : { rinci: 1024, daun: 512, makro: 4096 })
-export function lukisLuar(rendah: boolean): LukisanLuar {
+/** Dua kelompok yang dilukis bersamaan di dua Worker: permukaan, dan segala yang tumbuh atau berserakan. */
+export interface LukisanMuka { rinci: Uint8Array<ArrayBuffer>; daun: Uint8Array<ArrayBuffer>; makro: Kanvas | ImageBitmap | null }
+export interface LukisanTanaman { gugus: Tingkat[]; serakan: { data: Uint8Array<ArrayBuffer>; w: number; h: number } }
+export const ukuranLuar = (rendah: boolean) => (rendah ? { rinci: 512, daun: 256, gugus: 128, makro: 2048 } : { rinci: 1024, daun: 512, gugus: 256, makro: 4096 })
+export function lukisMuka(rendah: boolean): LukisanMuka {
   const u = ukuranLuar(rendah)
   return { rinci: dataRinci(u.rinci), daun: dataDaun(u.daun), makro: typeof document === 'undefined' && typeof OffscreenCanvas === 'undefined' ? null : lukisMakro(u.makro) }
 }
+export const lukisTanaman = (rendah: boolean): LukisanTanaman => ({ gugus: lukisGugus(ukuranLuar(rendah).gugus), serakan: lukisSerakan(rendah ? 2 : 3) })

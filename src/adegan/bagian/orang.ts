@@ -78,6 +78,9 @@ if ( giD >= vLarut || ( uLarut >= 0. ? giD >= uLarut : giD < 1. + uLarut ) ) dis
   }
 }
 
+/** Dipakai juga oleh orang di luar gedung (maket.ts). */
+export { KEPALA as KEPALA_ORANG, LETAK as LETAK_ORANG, sisipkan as sisipkanOrang }
+
 interface Kawanan { n: number; akar: Float32Array; gerak: Float32Array; warna: Float32Array; campur: Float32Array; atribut: InstancedBufferAttribute[]; rentang: { start: number; count: number }[]; mesh: Mesh<InstancedBufferGeometry, Material>[]; /** [dari dekat (LOD2), biasa (LOD3)] */ bayangan: Mesh<InstancedBufferGeometry, Material>[]; asal: (BufferGeometry | null)[] }
 
 /** Isian per orang: aAkar, aGerak, aWarna, aCampur. */

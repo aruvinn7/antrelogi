@@ -80,9 +80,9 @@ export function tempatPos(): Record<PosTur, Tempat> {
   const masuk = denah.jalan('masuk').titikSudut[0]!, antre = denah.jalan('antre-tunggal').titikSudut, loket = denah.loket
   const aman = denah.jalurKeamanan, rol = denah.benda('rol-baki1'), ambil = denah.benda('rol-ambil1'), kereta = denah.kereta[1]!, sortir = denah.benda('ban-sortir'), lorong = denah.jalan('lorong-kursi').titikSudut
   return {
-    datang: { x: masuk[0], y: 2.6, z: masuk[1], lantai: 0 },
+    datang: { x: masuk[0], y: 1, z: masuk[1], lantai: 0 },
     checkin: { x: tengah(antre, 0), y: 2, z: tengah(antre, 1), lantai: 2 },
-    jadwal: { x: (loket[0]!.x0 + loket[7]!.x1) / 2, y: 2.4, z: loket[0]!.z0, lantai: 2 },
+    jadwal: { x: (loket[0]!.x0 + loket[7]!.x1) / 2, y: 4.4, z: loket[0]!.z0, lantai: 2 },
     keamanan: { x: (rol.x0 + ambil.x1) / 2, y: 2, z: (aman[0]!.titikSudut[0]![1] + aman[3]!.titikSudut[0]![1]) / 2, lantai: 2 },
     koper: { x: (kereta.x0 + kereta.x1) / 2, y: 1.6, z: (sortir.z1 + kereta.z0) / 2, lantai: 1 },
     gate: { x: tengah(lorong, 0), y: 1.6, z: lorong[0]![1], lantai: 2 },

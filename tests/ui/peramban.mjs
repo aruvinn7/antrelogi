@@ -115,7 +115,7 @@ async function keyboard() {
   await p.waitForTimeout(200)
   if (!p.url().endsWith('#gate')) masalah.push(`keyboard: N berhenti di ${p.url()}`)
   await p.keyboard.press('3')
-  if ((await p.locator('.pemilih-lantai [aria-pressed=true]').innerText()) !== 'Lantai 1') masalah.push('keyboard: 3 bukan Lantai 1')
+  if ((await p.locator('.pemilih-lantai .segmen:not(.pemilih-musim) [aria-pressed=true]').innerText()) !== 'Lantai 1') masalah.push('keyboard: 3 bukan Lantai 1')
   await p.keyboard.press('?')
   await p.locator('dialog[open]').waitFor({ timeout: 3000 }).catch(() => masalah.push('keyboard: ? tidak membuka daftar'))
   await p.keyboard.press('Escape')
