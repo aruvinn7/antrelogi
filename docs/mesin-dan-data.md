@@ -1,5 +1,7 @@
 # Mesin dan data `giliran.`
 
+> Nama situs sekarang **antrelogi** (25 Des 2026); `giliran.` di dokumen ini adalah nama lama.
+
 > Tata letak, palet, penunjuk, dan isi kartu sudah berganti sejak 25 Des 2026. Bila berbeda, yang berlaku adalah docs/rombak-2.md, lalu docs/rombak.md.
 
 Tunduk pada [kontrak.md](kontrak.md). Berwenang atas: model, parameter, tipe data, rumus KPI, dan angka temuan. Teks layar ada di [prd.md](prd.md), tampilan di [desain-3d.md](desain-3d.md), tugas di [rencana-eksekusi.md](rencana-eksekusi.md).

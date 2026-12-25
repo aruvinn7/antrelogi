@@ -13,13 +13,14 @@ export type Ruas = readonly [x0: number, z0: number, x1: number, z1: number]
 type Titik = readonly (readonly [number, number])[]
 export interface Susunan { tiang: Float32Array; pita: Float32Array }
 
-const SELA = 0.45, JARAK_TIANG = 2.1, LAMA = 500
+const SELA = 0.45, /** ujung pita di dalam belokan mundur sejauh ini, supaya koper yang ikut membelok tidak menyentuh tiangnya */ SELA_DALAM = 0.8, /** pita di luar belokan ke kanan: koper ada di kiri badan, jadi di sisi luar */ SELA_LUAR = 0.62, JARAK_TIANG = 2.1, LAMA = 500
 
-/** Garis di kiri (1) atau kanan (-1) sebuah garis antrean. Ruas panjang berjarak setengah sela antarbaris, ruas pendek di belokan 0,45 m. */
+/** Garis di kiri (1) atau kanan (-1) sebuah garis antrean. Ruas panjang berjarak setengah sela antarbaris, ruas pendek di belokan memakai SELA_LUAR atau SELA_DALAM. */
 function sejajar(p: Titik, sisi: 1 | -1, jauh: number): Ruas[] {
   const n = p.length - 1, arah: [number, number, number][] = []
   for (let i = 0; i < n; i++) {
-    const dx = p[i + 1]![0] - p[i]![0], dz = p[i + 1]![1] - p[i]![1], l = Math.hypot(dx, dz), d = sisi * (l < 3 ? SELA : jauh) // ruas pendek = belokan
+    const dx = p[i + 1]![0] - p[i]![0], dz = p[i + 1]![1] - p[i]![1], l = Math.hypot(dx, dz), o = p[i - 1], kanan = o ? (p[i]![0] - o[0]) * dz - (p[i]![1] - o[1]) * dx : 0
+    const d = sisi * (l < 3 ? (sisi * kanan > 0 ? SELA_DALAM : kanan > 0 ? SELA_LUAR : SELA) : jauh) // ruas pendek = belokan
     arah.push([(-dz / l) * d, (dx / l) * d, l])
   }
   const q: [number, number][] = []
@@ -56,7 +57,7 @@ export function buka(ruas: readonly Ruas[], pintu: Titik): Ruas[] {
   let h = [...ruas]
   for (const [px, pz] of pintu) h = h.flatMap((r): Ruas[] => {
     const datar = Math.abs(r[3] - r[1]) < 1e-6, a = datar ? r[0] : r[1], b = datar ? r[2] : r[3], c = datar ? px : pz
-    if (Math.abs(datar ? r[1] - pz : r[0] - px) > SELA + 0.01 || c + 0.5 <= a || c - 0.5 >= b) return [r]
+    if (Math.abs(datar ? r[1] - pz : r[0] - px) > SELA_LUAR + 0.01 || c + 0.5 <= a || c - 0.5 >= b) return [r]
     const potong: Ruas[] = []
     if (c - 0.5 - a > 0.3) potong.push(datar ? [a, r[1], c - 0.5, r[1]] : [r[0], a, r[0], c - 0.5])
     if (b - c - 0.5 > 0.3) potong.push(datar ? [c + 0.5, r[1], b, r[1]] : [r[0], c + 0.5, r[0], b])
@@ -85,7 +86,7 @@ export function ruasBerkelok(p: Titik): Ruas[] {
 export function ruasLajur(lajur: readonly Titik[]): Ruas[] {
   const h: Ruas[] = []
   lajur.forEach((t, i) => {
-    const x = t[t.length - 1]![0], a = t[0]![1], b = t[t.length - 1]![1], s = Math.sign(b - a)
+    const x = t[t.length > 2 ? 2 : 1]![0], a = t[0]![1], b = t[t.length - 1]![1], s = Math.sign(b - a)
     if (t.length > 2) {
       const d = Math.abs(t[0]![0] - x) / 2, lipat = t[1]![1]
       h.push([x - d, a - s * 0.3, x - d, lipat - s * SELA], [x + d, a + s * SELA, x + d, lipat])

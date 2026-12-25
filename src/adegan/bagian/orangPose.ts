@@ -2,13 +2,14 @@ import { BufferAttribute, BufferGeometry, DataTexture, DataUtils, HalfFloatType,
 
 /**
  * Tekstur gerak dan tubuh pengganti. Susunannya sama dengan buatan Blender (desain-3d.md 3.2), jadi keduanya bisa dicampur:
- * tekstur lebar 36 (12 tulang × 3 baris matriks dunia × invers ikat), tinggi 384 (12 klip × 32 bingkai).
+ * tekstur lebar 54 (18 tulang × 3 baris matriks dunia × invers ikat), tinggi 512 (16 klip × 32 bingkai). Tulang 11 = koper, 12 dan 13 = telapak kaki,
+ * 14 dan 15 = lengan yang memegang gagang koper (pengganti 4 dan 6), 16 = gagang koper (masuk saat duduk), 17 = ransel (di lantai saat duduk).
  */
-export const TULANG = 12, KLIP_BANYAK = 12, BINGKAI = 32
+export const TULANG = 18, KLIP_BANYAK = 16, BINGKAI = 32
 /** Lama satu putaran tiap klip, detik nyata. */
-export const DURASI: readonly number[] = [1.1, 1.1, 4, 1.2, 4, 3, 2.5, 3, 3, 4, 3, 4]
-const SENDI: readonly (readonly [y: number, z: number])[] = [[0.95, 0], [1.1, 0], [1.48, 0], [1.4, 0.19], [1.4, -0.19], [1.12, 0.21], [1.12, -0.21], [0.92, 0.09], [0.92, -0.09], [0.5, 0.09], [0.5, -0.09], [0, 0]]
-const INDUK = [-1, 0, 1, 1, 1, 3, 4, 0, 0, 7, 8, -1]
+export const DURASI: readonly number[] = [1.1, 1.1, 5, 1.6, 7, 3, 2.5, 3, 3, 4, 3, 6, 9, 8, 6, 1.8]
+const SENDI: readonly (readonly [y: number, z: number])[] = [[0.95, 0], [1.1, 0], [1.48, 0], [1.4, 0.19], [1.4, -0.19], [1.12, 0.21], [1.12, -0.21], [0.92, 0.09], [0.92, -0.09], [0.5, 0.09], [0.5, -0.09], [0, 0], [0.08, 0.09], [0.08, -0.09], [1.4, -0.19], [1.12, -0.21], [0, 0], [0, 0]]
+const INDUK = [-1, 0, 1, 1, 1, 3, 4, 0, 0, 7, 8, -1, 9, 10, 1, 14, -1, 1]
 
 /** Putaran tiap tulang pada sumbu z (maju-mundur), radian; isi [akarY] di indeks 11. */
 function pose(klip: number, f: number, a: Float64Array): void {
@@ -22,6 +23,8 @@ function pose(klip: number, f: number, a: Float64Array): void {
   switch (klip) {
     case 0: case 1: kaki(1); a[3] = -0.42 * s; a[4] = klip ? -0.5 : 0.42 * s; a[5] = 0.4 - 0.12 * s; a[6] = klip ? 0.1 : 0.4 + 0.12 * s; break
     case 3: { const k = Math.sin(p / 2) ** 2 * 0.9; kaki(k); a[7]! *= k; a[8]! *= k; a[3] = -0.3 * s * k; a[4] = 0.3 * s * k; a[5] = a[6] = 0.2; break }
+    case 14: a[7] = a[8] = 1.5; a[9] = a[10] = -1.5; lengan(0.55, 1.4); a[2] = -0.36; a[11] = 0.54 - 0.92; break
+    case 15: { const h = Math.min(1, f / (BINGKAI - 1)), u = h * h * (3 - 2 * h); a[7] = a[8] = 1.5 * u; a[9] = a[10] = -1.5 * u; a[1] = -0.5 * Math.sin(Math.PI * h); lengan(0.38 * u, 0.15 + 0.8 * u); a[11] = (0.54 - 0.92) * u; break }
     case 4: case 9: a[7] = a[8] = 1.5; a[9] = a[10] = -1.5; lengan(klip === 4 ? 0.38 : 0.55, 0.95); a[11] = 0.54 - 0.92; break
     case 5: case 7: case 10: { const u = 0.5 - 0.5 * Math.cos(p); a[1] = -0.25 * u; lengan(0.5 + 0.4 * u, 1.45 - u); break }
     case 6: { const u = 0.5 - 0.5 * Math.cos(p); lengan(2.6 * u, 0.2); break }
@@ -45,18 +48,18 @@ export function teksturGerakPengganti(): DataTexture {
     pose(k, f, a)
     SENDI.forEach(([y, z], b) => {
       const M = m[b]!
-      if (b === 11) M.makeTranslation(-0.02, 0, -0.42)
+      if (b === 11 || b === 16) M.makeTranslation(-0.02, 0, -0.42)
       else {
         if (INDUK[b]! < 0) M.makeTranslation(0, a[11]!, 0); else M.copy(m[INDUK[b]!]!)
-        M.multiply(u.makeTranslation(0, y, z)).multiply(u.makeRotationZ(a[b]!)).multiply(u.makeTranslation(0, -y, -z))
+        M.multiply(u.makeTranslation(0, y, z)).multiply(u.makeRotationZ(b < 11 ? a[b]! : b === 14 ? a[4]! : b === 15 ? a[6]! : 0)).multiply(u.makeTranslation(0, -y, -z))
       }
     })
     // Telapak terendah selalu menyentuh lantai, kecuali saat duduk
-    if (k !== 4 && k !== 9) {
+    if (k !== 4 && k !== 9 && k < 14) {
       let rendah = Infinity
       for (const b of [9, 10]) for (const x of [-0.09, 0.16]) rendah = Math.min(rendah, v.set(x, 0, b === 9 ? 0.087 : -0.087).applyMatrix4(m[b]!).y)
       u.makeTranslation(0, -rendah, 0)
-      for (let b = 0; b < 11; b++) m[b]!.premultiply(u)
+      for (let b = 0; b < TULANG; b++) if (b !== 11 && b !== 16) m[b]!.premultiply(u)
     }
     for (let b = 0; b < TULANG; b++) for (let r = 0; r < 3; r++) {
       const e = m[b]!.elements, o = ((k * BINGKAI + f) * TULANG * 3 + b * 3 + r) * 4
@@ -80,7 +83,7 @@ const TUBUH: readonly Bagian[] = [
   [0, 0.84, 1.12, 0.115, 0.165, 0, 0, '*'], [1, 1.05, 1.46, 0.125, 0.19, 0, 0, '*'], [1, 1.44, 1.54, 0.05, 0.05, 0, 0, KULIT], [2, 1.5, 1.68, 0.09, 0.078, 0, 0, KULIT], [2, 1.6, 1.72, 0.105, 0.09, -0.012, 0, RAMBUT],
   [3, 1.1, 1.43, 0.052, 0.05, 0, 0.215, '*'], [4, 1.1, 1.43, 0.052, 0.05, 0, -0.215, '*'], [5, 0.88, 1.14, 0.042, 0.04, 0, 0.225, '*'], [6, 0.88, 1.14, 0.042, 0.04, 0, -0.225, '*'], [5, 0.76, 0.89, 0.036, 0.02, 0.01, 0.227, KULIT], [6, 0.76, 0.89, 0.036, 0.02, 0.01, -0.227, KULIT],
   [7, 0.48, 0.94, 0.082, 0.078, 0, 0.09, GELAP], [8, 0.48, 0.94, 0.082, 0.078, 0, -0.09, GELAP], [9, 0.06, 0.52, 0.06, 0.056, 0, 0.088, GELAP], [10, 0.06, 0.52, 0.06, 0.056, 0, -0.088, GELAP],
-  [9, 0, 0.085, 0.13, 0.046, 0.035, 0.087, RAMBUT], [10, 0, 0.085, 0.13, 0.046, 0.035, -0.087, RAMBUT],
+  [12, 0, 0.085, 0.13, 0.046, 0.035, 0.087, RAMBUT], [13, 0, 0.085, 0.13, 0.046, 0.035, -0.087, RAMBUT],
 ]
 const linear = (h: string, i: number) => { const c = parseInt(h.slice(1 + i * 2, 3 + i * 2), 16) / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4 }
 

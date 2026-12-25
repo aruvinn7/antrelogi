@@ -28,7 +28,7 @@ export function App() {
 
   useEffect(() => {
     const judul = halaman === 'simulator' ? 'Simulator' : halaman === 'metodologi' ? 'Metodologi' : pos === 'ringkasan' ? naskah.pembuka.judul : naskah.pos[pos].nama
-    document.title = `${judul} | ${identitas.produk}.`
+    document.title = `${judul} | ${identitas.produk}`
   }, [halaman, pos])
 
   const terbuka = halaman !== 'metodologi'

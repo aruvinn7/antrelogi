@@ -95,7 +95,7 @@ test('garis antre, duduk, dan kecepatan', () => {
   isiPosisi(r, 7000, o)
   const kursi = new Set<string>()
   let duduk = 0
-  for (let k = 0; k < o.jumlah; k++) if (o.klip[k] === KLIP.duduk) { duduk++; kursi.add(`${o.x[k]!.toFixed(2)},${o.z[k]!.toFixed(2)}`) }
+  for (let k = 0; k < o.jumlah; k++) if (o.klip[k] === KLIP.duduk || o.klip[k] === KLIP.dudukPonsel) { duduk++; kursi.add(`${o.x[k]!.toFixed(2)},${o.z[k]!.toFixed(2)}`) }
   expect(duduk).toBeGreaterThan(50)
   expect(kursi.size).toBe(duduk)
   for (const k of laporanKecepatan(r)) expect(k.gambar / k.orang, k.garis).toBeLessThan(0.1)

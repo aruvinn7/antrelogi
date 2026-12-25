@@ -4,8 +4,8 @@
  * disembunyikan; begitu satu saja diisi, keduanya tampil sendiri.
  */
 export const identitas = {
-  /** Ditulis huruf kecil. Titik berwarna di belakangnya digambar oleh komponen Merek. */
-  produk: 'giliran',
+  /** Ditulis huruf kecil; gambarnya di src/ui/Merek.tsx. Nama ditetapkan pemilik, 25 Des 2026. */
+  produk: 'antrelogi',
   bandara: 'Bandara Teluk Kirana',
   maskapai: 'Selasar Air',
 }

@@ -1,5 +1,7 @@
 # Desain 3D `giliran.`
 
+> Nama situs sekarang **antrelogi** (25 Des 2026); `giliran.` di dokumen ini adalah nama lama.
+
 > Tata letak, palet, penunjuk, dan isi kartu sudah berganti sejak 25 Des 2026. Bila berbeda, yang berlaku adalah docs/rombak.md.
 
 Tunduk pada [kontrak.md](kontrak.md); isi layar mengikuti [prd.md](prd.md). Percobaan ada di [percobaan/render/](percobaan/render/).
@@ -202,10 +204,11 @@ Dinding penuh hanya di belakang dan kiri (lantai 1: 5 m, lantai 2: 4,6 m). Sisi 
 | 7, 8 paha ki/ka | 0 | 0,92; ±0,09 |
 | 9, 10 betis ki/ka | 7, 8 | 0,50; ±0,09 |
 | 11 koper | akar | 0; 0 |
+| 12, 13 telapak ki/ka | 9, 10 | lihat `aset/blender/orang.py` |
 
 Tambahan atribut orang: `aTulang` (u8 ×2) dan `aBobot` (unorm8). LOD0 dua tulang per verteks, LOD1 dan LOD2 satu tulang.
 
-**Tekstur gerak** `orang-gerak.bin`: Float16 RGBA, lebar 36 (12 tulang × 3 baris matriks dunia × invers ikat), tinggi 384 (12 klip × 32 bingkai), 110 KB. Baris = `klip × 32 + bingkai`. Klip berulang mulus.
+**Tekstur gerak** `orang-gerak.bin`: Float16 RGBA, lebar 54 (18 tulang × 3 baris matriks dunia × invers ikat; tulang 12 dan 13 = telapak kiri dan kanan, 14 dan 15 = lengan yang memegang gagang koper, 16 = gagang, 17 = ransel), tinggi 512 (16 klip × 32 bingkai), 221 KB. Baris = `klip × 32 + bingkai`. Klip berulang mulus.
 
 | No | Klip | Durasi | No | Klip | Durasi |
 |---|---|---|---|---|---|

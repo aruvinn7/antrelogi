@@ -1,7 +1,7 @@
 {
  "format": "Float16 RGBA",
- "lebar": 36,
- "tinggi": 384,
+ "lebar": 54,
+ "tinggi": 512,
  "bingkaiPerKlip": 32,
  "isi": "baris = klip*32+bingkai; kolom = tulang*3+r; RGBA = baris r matriks 3x4 (dunia x invers ikat)",
  "klip": [
@@ -15,15 +15,15 @@
   },
   {
    "nama": "tunggu",
-   "durasi": 4
+   "durasi": 5
   },
   {
    "nama": "maju",
-   "durasi": 1.2
+   "durasi": 1.6
   },
   {
    "nama": "duduk",
-   "durasi": 4
+   "durasi": 7
   },
   {
    "nama": "taruh-baki",
@@ -51,11 +51,28 @@
   },
   {
    "nama": "ponsel",
-   "durasi": 4
+   "durasi": 6
+  },
+  {
+   "nama": "pindah-tumpu",
+   "durasi": 9
+  },
+  {
+   "nama": "toleh",
+   "durasi": 8
+  },
+  {
+   "nama": "duduk-ponsel",
+   "durasi": 6
+  },
+  {
+   "nama": "duduk-turun",
+   "durasi": 1.8
   }
  ],
  "jarakPerSiklusJalan": 1.4,
  "jarakMaju": 0.8,
+ "jarakDudukTurun": 0.42,
  "sendi": [
   [
    0,
@@ -116,6 +133,36 @@
    0,
    0,
    0
+  ],
+  [
+   0,
+   0.08,
+   0.09
+  ],
+  [
+   0,
+   0.08,
+   -0.09
+  ],
+  [
+   0,
+   1.4,
+   -0.19
+  ],
+  [
+   0,
+   1.12,
+   -0.21
+  ],
+  [
+   0,
+   0,
+   0
+  ],
+  [
+   0,
+   0,
+   0
   ]
  ],
  "induk": [
@@ -130,7 +177,13 @@
   0,
   7,
   8,
-  -1
+  -1,
+  9,
+  10,
+  1,
+  14,
+  11,
+  1
  ],
  "pasang": {
   "koper-kabin": {
@@ -139,8 +192,12 @@
   "koper-bagasi": {
    "tulang": 11
   },
+  "koper-gagang": {
+   "tulang": 16,
+   "putarY": 180
+  },
   "ransel": {
-   "tulang": 1,
+   "tulang": 17,
    "geser": [
     -0.215,
     0.98,

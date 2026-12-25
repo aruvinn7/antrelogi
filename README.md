@@ -1,4 +1,6 @@
-# giliran.
+<img src="aset/logo/jadi/mendatar-warna.svg" alt="antrelogi" height="72" />
+
+# antrelogi
 
 Situs 3D interaktif tentang antrean di terminal bandara. Pengunjung mengikuti penumpang lewat enam pos, menebak penyebab antreannya, lalu mengatur terminalnya sendiri.
 

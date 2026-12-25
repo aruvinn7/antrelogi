@@ -12,6 +12,7 @@ describe('bagasi datang', () => {
   })
   it('orang tidak bersentuhan dengan orang lain, benda, atau petugas, dan tidak melompat', () => {
     const o = buatPosisi(), p = buatPosisi(), lalu = new Map<number, [number, number]>()
+    // batas lompat mengikuti laju berjalan terbesar di docs/gerak-orang.md (dulu semua orang 0,85 m/s)
     let paling = 0, dekat = Infinity
     const DIAM = ORANG_TIBA + 128 + 2 * LANGSUNG // yang duduk dan menunggu sendiri termasuk HALANG
     for (let t = 5000; t < 5000 + 2 * PUTARAN; t += DT) {
@@ -24,7 +25,7 @@ describe('bagasi datang', () => {
         for (let j = 0; j < i; j++) dekat = Math.min(dekat, Math.hypot(x - o.x[j]!, z - o.z[j]!))
         for (let j = 0; j < m; j++) if (Math.hypot(x - p.x[j]!, z - p.z[j]!) <= 0.6) throw new Error(`terlalu dekat petugas: ${t} ${id}`)
         const l = lalu.get(id)
-        if (l) { if (Math.hypot(x - l[0], z - l[1]) >= 0.25) throw new Error(`orang ${id} melompat pada ${t}`) } else if (t > 5000 && o.larut[i]! > 0.35) throw new Error(`orang ${id} muncul mendadak ${o.larut[i]}`)
+        if (l) { if (Math.hypot(x - l[0], z - l[1]) >= 1.4 * DT) throw new Error(`orang ${id} melompat pada ${t}`) } else if (t > 5000 && o.larut[i]! > 0.35) throw new Error(`orang ${id} muncul mendadak ${o.larut[i]}`)
         kini.set(id, [x, z])
       }
       for (const id of lalu.keys()) if (!kini.has(id)) { const q = lalu.get(id)!; expect(q[1], 'menghilang di pelataran').toBeGreaterThan(16) }

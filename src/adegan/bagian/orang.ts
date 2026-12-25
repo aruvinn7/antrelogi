@@ -2,6 +2,7 @@ import {
   BackSide, BufferAttribute, BufferGeometry, Color, DynamicDrawUsage, Group, InstancedBufferAttribute, InstancedBufferGeometry, InstancedMesh, Matrix4, Mesh,
   MeshBasicMaterial, OctahedronGeometry, type DataTexture, type Material, type MeshStandardMaterial, type WebGLProgramParametersWithUniforms,
 } from 'three'
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import type { Rekaman } from '../../mesin/tipe'
 import type { AsetLod3 } from '../aset'
 import { tandai } from '../bahan'
@@ -9,24 +10,26 @@ import { cacah, pembaca } from '../baca'
 import { buatBahanBayangan } from '../bayangan'
 import { denah, URUTAN_JALUR, URUTAN_LOKET, Y_LANTAI2 } from '../denah'
 import { isiOrangTiba, isiPetugasTiba, MAKS_ID_TIBA, ORANG_TIBA, warnaKoperTiba } from '../gerak-tiba'
-import { buatPosisi, isiPosisi, KLIP, MAKS_ORANG, siapkanPosisi } from '../posisi'
+import { buatPosisi, isiPosisi, KLIP, MAKS_ORANG, siapkanPosisi, type PosisiOrang } from '../posisi'
 import type { Bingkai, PembuatBagian } from '../tipe'
+import { buatCampuran, type Hasil } from './orangCampur'
 import { BINGKAI, DURASI, muatTeksturGerak, teksturGerakPengganti, tubuhPengganti } from './orangPose'
 
 /** Orang, petugas, dan bawaannya: satu tekstur gerak, satu gambar per tubuh per LOD. Posisi seluruhnya dari posisi.ts. */
 
 const TUBUH = ['orang-pendek', 'orang-panjang', 'orang-hijab', 'orang-topi'] as const
-const LAMA_LOD = 0.25, LAMA_KLIP = 0.2, SIKLUS_MAKS = 2.2
+const LAMA_LOD = 0.25, SIKLUS_MAKS = 2.2
 /** Mutu rendah memakai LOD3 di bawah ppm ini; naik lagi ke LOD2 di atas PPM_LOD3_NAIK. */
 const PPM_LOD3 = 9, PPM_LOD3_NAIK = 10.5
 /** Bentuk terinci orang baru dipakai bila tingginya di layar sekitar 200 piksel; histeresis supaya tidak berkedip. */
 const PPM_LOD0_NAIK = 125, PPM_LOD0 = 115
 /** ... dan hanya bila yang tampak sedikit, supaya kerumunan tidak melewati anggaran segitiga. */
 const RAMAI_LOD0_NAIK = 30, RAMAI_LOD0 = 40
+const MAKS_PETUGAS_TIBA = 40
 const MENIT_KUNING = 10, MENIT_KORAL = 20
 
 const KEPALA = /* glsl */ `
-attribute vec4 aAkar; attribute vec4 aGerak; attribute vec4 aWarna; attribute vec2 aTulang; attribute vec2 aBobot;
+attribute vec4 aAkar; attribute vec4 aGerak; attribute vec4 aWarna; attribute vec3 aCampur; attribute vec2 aTulang; attribute vec2 aBobot;
 uniform highp sampler2D uGerak;
 mat3x4 giTulang( int b, float baris ) {
   float k = floor( baris / ${BINGKAI}. ) * ${BINGKAI}., f = baris - k;
@@ -34,14 +37,21 @@ mat3x4 giTulang( int b, float baris ) {
   return mat3x4( texelFetch( uGerak, ivec2( b * 3, f0 ), 0 ), texelFetch( uGerak, ivec2( b * 3 + 1, f0 ), 0 ), texelFetch( uGerak, ivec2( b * 3 + 2, f0 ), 0 ) ) * ( 1. - u )
     + mat3x4( texelFetch( uGerak, ivec2( b * 3, f1 ), 0 ), texelFetch( uGerak, ivec2( b * 3 + 1, f1 ), 0 ), texelFetch( uGerak, ivec2( b * 3 + 2, f1 ), 0 ) ) * u;
 }
+// aCampur.z = kuat memegang gagang koper: lengan 4 dan 6 beralih ke tulang 14 dan 15
+mat3x4 giRuas( int b, float baris ) {
+  if ( aCampur.z < .001 || ( b != 4 && b != 6 ) ) return giTulang( b, baris );
+  mat3x4 m = giTulang( b == 4 ? 14 : 15, baris );
+  return aCampur.z > .999 ? m : m * aCampur.z + giTulang( b, baris ) * ( 1. - aCampur.z );
+}
 mat3x4 giKulit( float baris ) {
-  mat3x4 m = giTulang( int( aTulang.x + .5 ), baris );
-  if ( aBobot.y > .01 ) m = m * aBobot.x + giTulang( int( aTulang.y + .5 ), baris ) * aBobot.y;
+  mat3x4 m = giRuas( int( aTulang.x + .5 ), baris );
+  if ( aBobot.y > .01 ) m = m * aBobot.x + giRuas( int( aTulang.y + .5 ), baris ) * aBobot.y;
   return m;
 }
 mat3x4 giPose() {
-  mat3x4 m = giKulit( aGerak.x );
-  if ( aGerak.z > .001 ) m = m * ( 1. - aGerak.z ) + giKulit( aGerak.y ) * aGerak.z;
+  mat3x4 m = giKulit( aGerak.x ) * ( 1. - aCampur.x - aCampur.y );
+  if ( abs( aCampur.x ) > .001 ) m += giKulit( aGerak.y ) * aCampur.x;
+  if ( abs( aCampur.y ) > .001 ) m += giKulit( aGerak.z ) * aCampur.y;
   return m;
 }
 vec3 giPutar( vec3 p ) { float c = cos( aAkar.w ), s = sin( aAkar.w ); return vec3( c * p.x + s * p.z, p.y, c * p.z - s * p.x ); }
@@ -68,8 +78,13 @@ if ( giD >= vLarut || ( uLarut >= 0. ? giD >= uLarut : giD < 1. + uLarut ) ) dis
   }
 }
 
-interface Kawanan { n: number; akar: Float32Array; gerak: Float32Array; warna: Float32Array; atribut: InstancedBufferAttribute[]; rentang: { start: number; count: number }[]; mesh: Mesh<InstancedBufferGeometry, Material>[]; /** [dari dekat (LOD2), biasa (LOD3)] */ bayangan: Mesh<InstancedBufferGeometry, Material>[]; asal: (BufferGeometry | null)[] }
+interface Kawanan { n: number; akar: Float32Array; gerak: Float32Array; warna: Float32Array; campur: Float32Array; atribut: InstancedBufferAttribute[]; rentang: { start: number; count: number }[]; mesh: Mesh<InstancedBufferGeometry, Material>[]; /** [dari dekat (LOD2), biasa (LOD3)] */ bayangan: Mesh<InstancedBufferGeometry, Material>[]; asal: (BufferGeometry | null)[] }
 
+/** Isian per orang: aAkar, aGerak, aWarna, aCampur. */
+const UKURAN = [4, 4, 4, 3] as const
+
+/** Kuat langkah dari posisi.ts; yang bergerak tanpa mengisinya dianggap melangkah penuh. */
+const kuatLangkah = (o: PosisiOrang, k: number) => o.langkah[k]! || (o.cepat[k]! > 0.4 ? 1 : 0)
 const acak = (i: number, k: number) => { const x = Math.sin(i * 12.9898 + k * 78.233) * 43758.5453; return x - Math.floor(x) }
 
 export const buatOrang: PembuatBagian = (alat) => {
@@ -89,21 +104,22 @@ export const buatOrang: PembuatBagian = (alat) => {
       const baru = new InstancedBufferGeometry()
       baru.index = g.index
       for (const a of ['position', 'normal', 'color', 'aData', 'aBahan', 'aTulang', 'aBobot']) { const x = g.getAttribute(a); if (x) baru.setAttribute(a, x) }
-      baru.setAttribute('aAkar', w.atribut[0]!); baru.setAttribute('aGerak', w.atribut[1]!); baru.setAttribute('aWarna', w.atribut[2]!)
+      baru.setAttribute('aAkar', w.atribut[0]!); baru.setAttribute('aGerak', w.atribut[1]!); baru.setAttribute('aWarna', w.atribut[2]!); baru.setAttribute('aCampur', w.atribut[3]!)
       baru.instanceCount = w.n
       m.geometry = baru
     }
   }
   const tambahKawanan = (nama: string, maks: number): Kawanan => {
-    const larik = [0, 1, 2].map(() => new Float32Array(maks * 4)), atribut = larik.map((l) => new InstancedBufferAttribute(l, 4).setUsage(DynamicDrawUsage) as InstancedBufferAttribute)
+    const larik = UKURAN.map((u) => new Float32Array(maks * u)), atribut = larik.map((l, a) => new InstancedBufferAttribute(l, UKURAN[a]!).setUsage(DynamicDrawUsage) as InstancedBufferAttribute)
     const buat = (m: Material, n: string) => { const x = new Mesh(new InstancedBufferGeometry(), m); x.name = n; x.frustumCulled = false; x.visible = false; x.matrixAutoUpdate = false; akar.add(x); return x }
-    const w: Kawanan = { n: 0, akar: larik[0]!, gerak: larik[1]!, warna: larik[2]!, atribut, rentang: atribut.map(() => ({ start: 0, count: 0 })), mesh: bahan.map((b, l) => buat(b, `${nama}_LOD${l}`)), bayangan: ['-dekat', ''].map((n) => buat(bahanBayangan, `${nama}-bayangan${n}`)), asal: [null, null, null, null] }
+    const w: Kawanan = { n: 0, akar: larik[0]!, gerak: larik[1]!, warna: larik[2]!, campur: larik[3]!, atribut, rentang: atribut.map(() => ({ start: 0, count: 0 })), mesh: bahan.map((b, l) => buat(b, `${nama}_LOD${l}`)), bayangan: ['-dekat', ''].map((n) => buat(bahanBayangan, `${nama}-bayangan${n}`)), asal: [null, null, null, null] }
     kawanan.push(w)
     return w
   }
   /** Bawaan tidak punya tulang sendiri: seluruhnya menempel pada satu tulang. */
-  const tempel = (g: BufferGeometry, tulang: number, geser: readonly [number, number, number]): BufferGeometry => {
+  const tempel = (g: BufferGeometry, tulang: number, geser: readonly [number, number, number], putarY = 0): BufferGeometry => {
     const h = g.clone(), n = h.getAttribute('position').count
+    if (putarY) h.rotateY(putarY)
     if (geser[0] || geser[1] || geser[2]) h.translate(geser[0], geser[1], geser[2])
     h.setAttribute('aTulang', new BufferAttribute(new Uint8Array(n * 2).fill(tulang), 2))
     h.setAttribute('aBobot', new BufferAttribute(new Uint8Array(n * 2).map((_, i) => (i % 2 ? 0 : 255)), 2, true))
@@ -112,7 +128,7 @@ export const buatOrang: PembuatBagian = (alat) => {
   }
   const LODS = [3, 2, 1, 0] as const, aset = alat.aset as AsetLod3
   const muat = (w: Kawanan, nama: string, olah: (g: BufferGeometry) => BufferGeometry = (g) => g) => {
-    for (const l of LODS) void aset.geometri(nama, nama, l).then((g) => { if (g && hidup) { pasangGeometri(w, l, tandai(olah(g), nama.startsWith('koper') ? 'koper' : nama === 'ransel' ? 'ransel' : 'orang')); alat.hamparan.dispatchEvent(new Event('gambar')) } })
+    for (const l of LODS) void aset.geometri(nama, nama, l).then((g) => { if (g && hidup) { pasangGeometri(w, l, tandai(olah(g), nama === 'ransel' ? 'ransel' : 'orang')); alat.hamparan.dispatchEvent(new Event('gambar')) } })
   }
   const orang = TUBUH.map((n) => tambahKawanan(n, MAKS_ORANG)), petugas = tambahKawanan('petugas', 64)
   for (const l of LODS) {
@@ -123,7 +139,14 @@ export const buatOrang: PembuatBagian = (alat) => {
   }
   orang.forEach((w, i) => muat(w, TUBUH[i]!)); muat(petugas, 'petugas')
   const bagasi = tambahKawanan('koper-bagasi', 400), kabin = tambahKawanan('koper-kabin', 500), ransel = tambahKawanan('ransel', 400)
-  muat(bagasi, 'koper-bagasi', (g) => tempel(g, 11, [0, 0, 0])); muat(kabin, 'koper-kabin', (g) => tempel(g, 11, [0, 0, 0])); muat(ransel, 'ransel', (g) => tempel(g, 1, [-0.215, 0.98, 0]))
+  // Gagang terulur hanya pada koper yang dibawa orang; koper di ban dan yang diletakkan memakai modelnya sendiri tanpa gagang
+  for (const [w, nama] of [[bagasi, 'koper-bagasi'], [kabin, 'koper-kabin']] as const) for (const l of LODS) void Promise.all([aset.geometri(nama, nama, l), aset.geometri('koper-kabin', 'koper-gagang', l)]).then(([k, t]) => {
+    if (!k || !hidup) return
+    const badan = tandai(tempel(k, 11, [0, 0, 0]), 'koper'), lengkap = t && mergeGeometries([badan, tandai(tempel(t, 16, [0, 0, 0], Math.PI), 'koper')])
+    if (lengkap) milikSendiri.push(lengkap)
+    pasangGeometri(w, l, lengkap || badan); alat.hamparan.dispatchEvent(new Event('gambar'))
+  })
+  muat(ransel, 'ransel', (g) => tempel(g, 17, [-0.215, 0.98, 0]))
   void muatTeksturGerak(`${import.meta.env?.BASE_URL ?? './'}model/orang-gerak.bin`).then((t) => { if (!t) return; if (!hidup) { t.dispose(); return } gerakAsli = uGerak.value = t; alat.hamparan.dispatchEvent(new Event('gambar')) })
 
   // Tanda belah ketupat untuk yang menunggu ≥ 20 menit; kulit luarnya menjadi garis tepi gelap
@@ -150,16 +173,16 @@ export const buatOrang: PembuatBagian = (alat) => {
   const warnaKoper = ['#2B5D8A', '#FFFFFF', '#8FA3AD', '#2F8FCB', '#4F7FA8', '#D8E2E9'].map((c) => new Color(c))
   const warnaTiba = Array.from({ length: MAKS_ID_TIBA }, (_, n) => new Color(warnaKoperTiba(ORANG_TIBA + n)))
   /** Penumpang; penumpang yang baru tiba di lantai 1; petugas lantai 1. */
-  const posisi = buatPosisi(), tiba = buatPosisi(MAKS_ID_TIBA), petugasTiba = buatPosisi(40), proyeksi = new Matrix4()
-  // Keadaan gerak tiap orang; hanya untuk peralihan klip yang halus
-  let klipKini = new Uint8Array(0), barisKini = new Float32Array(0), barisLama = new Float32Array(0), campur = new Float32Array(0), terakhir = new Float64Array(0), antre = new Float32Array(0), menit = new Float32Array(0)
+  const posisi = buatPosisi(), tiba = buatPosisi(MAKS_ID_TIBA), petugasTiba = buatPosisi(MAKS_PETUGAS_TIBA), proyeksi = new Matrix4()
+  const gerak = buatCampuran()
+  let terakhir = new Float64Array(0), antre = new Float32Array(0), genggam = new Float32Array(0), menit = new Float32Array(0)
   let rekaman: Rekaman | null = null, jam = 0, nyata = 0, waktuNyata = 0, mutu = alat.mutu, lod: 0 | 1 | 2 | 3 = 2, lodLama = -1, majuLod = 1, pertama = true, tampak = Infinity
 
-  const tulis = (w: Kawanan, x: number, y: number, z: number, arah: number, a: number, b: number, c: number, skala: number, r: number, g: number, bl: number, larut: number) => {
+  const tulis = (w: Kawanan, x: number, y: number, z: number, arah: number, h: Hasil, skala: number, r: number, g: number, bl: number, larut: number, pegang = 0) => {
     const o = w.n * 4
     if (o >= w.akar.length) return
     w.akar[o] = x; w.akar[o + 1] = y; w.akar[o + 2] = z; w.akar[o + 3] = arah
-    w.gerak[o] = a; w.gerak[o + 1] = b; w.gerak[o + 2] = c; w.gerak[o + 3] = skala
+    w.gerak[o] = h.a; w.gerak[o + 1] = h.b; w.gerak[o + 2] = h.c; w.gerak[o + 3] = skala; w.campur[w.n * 3] = h.wb; w.campur[w.n * 3 + 1] = h.wc; w.campur[w.n * 3 + 2] = pegang
     w.warna[o] = r; w.warna[o + 1] = g; w.warna[o + 2] = bl; w.warna[o + 3] = larut
     w.n++
   }
@@ -180,7 +203,7 @@ export const buatOrang: PembuatBagian = (alat) => {
     for (let l = 0; l < 4; l++) uLarut[l]!.value = l === lod ? (majuLod >= 1 ? 1 : majuLod) : -majuLod
 
     for (let k = 0; k < kawanan.length; k++) kawanan[k]!.n = 0
-    let nTanda = 0, nOrang = 0
+    let nTanda = 0, nOrang = 0, menggenggam = false
     const r = rekaman
     if (r) {
       isiPosisi(r, b.t, posisi)
@@ -202,25 +225,25 @@ export const buatOrang: PembuatBagian = (alat) => {
         const siklus = (o.cepat[k]! * b.laju) / (klip === KLIP.maju ? 0.8 : 1.4)
         if (klip === KLIP.maju && siklus > 1.6) { klip = bagasiAda ? KLIP.jalanKoper : KLIP.jalan; fase = (jam * 1.6 + acak(id, 5)) % 1 }
         else if (klip <= KLIP.jalanKoper) { if (siklus > SIKLUS_MAKS) fase = (jam * SIKLUS_MAKS + acak(id, 5)) % 1 }
-        else if (klip !== KLIP.maju && !rombongan) fase = (fase + jam / DURASI[klip]!) % 1
-        if (klip === KLIP.jalan && kabinAda) klip = KLIP.jalanKoper
-        const baris = klip * BINGKAI + Math.min(fase, 0.99999) * BINGKAI
+        else if (klip !== KLIP.maju && klip !== KLIP.dudukTurun && !rombongan) fase = (fase + (jam * (0.86 + 0.28 * acak(id, 7))) / DURASI[klip]!) % 1
+        if (klip === KLIP.jalan || klip === KLIP.jalanKoper) klip = bagasiAda || kabinAda ? KLIP.jalanKoper : KLIP.jalan
 
         // Warna berganti halus selama 0,3 detik saat masuk dan keluar antrean
         const mengantre = o.tunggu[k]! > 0, baru = waktuNyata - terakhir[i]! > 0.5
         if (mengantre) menit[i] = o.tunggu[k]! / 60
         antre[i] = baru || b.kurangiGerak ? (mengantre ? 1 : 0) : Math.max(0, Math.min(1, antre[i]! + (mengantre ? dt : -dt) / 0.3))
-        if (baru) { klipKini[i] = klip; campur[i] = 0 }
-        else if (klipKini[i] !== klip) { barisLama[i] = barisKini[i]!; campur[i] = b.kurangiGerak ? 0 : 1; klipKini[i] = klip }
-        else if (campur[i]! > 0) campur[i] = Math.max(0, campur[i]! - dt / LAMA_KLIP)
-        terakhir[i] = waktuNyata; barisKini[i] = baris
+        // Tangan mencapai gagang, atau melepasnya, dalam 0,3 detik
+        genggam[i] = baru || b.kurangiGerak ? (bagasiAda || kabinAda ? 1 : 0) : Math.max(0, Math.min(1, genggam[i]! + (bagasiAda || kabinAda ? dt : -dt) / 0.3))
+        if (genggam[i]! > 0 && genggam[i]! < 1) menggenggam = true
+        const skala = 0.92 + 0.15 * acak(id, 1), h = gerak.hitung(i, klip, fase, kuatLangkah(o, k), skala, dt, baru || b.kurangiGerak)
+        terakhir[i] = waktuNyata
 
         const m = menit[i]!, u0 = Math.min(2.999, m < MENIT_KUNING ? (m / MENIT_KUNING) * 2 : 2 + (m - MENIT_KUNING) / (MENIT_KORAL - MENIT_KUNING)), u = u0 % 1
         // Lewat hijau pucat: biru langsung ke kuning menjadi abu-abu di tengah
         const c1 = u0 < 1 ? biru : u0 < 2 ? tengah : kuning, c2 = u0 < 1 ? tengah : u0 < 2 ? kuning : koral
-        const s1 = warnaBaju[Math.floor(acak(id, 6) * warnaBaju.length)]!, q1 = antre[i]!, c = campur[i]!, bl = barisLama[i]!, a = o.arah[k]!, skala = 0.92 + 0.15 * acak(id, 1)
-        tulis(orang[Math.floor(acak(id, 2) * 4)]!, x, y, z, a, baris, bl, c, skala, s1.r + (c1.r + (c2.r - c1.r) * u - s1.r) * q1, s1.g + (c1.g + (c2.g - c1.g) * u - s1.g) * q1, s1.b + (c1.b + (c2.b - c1.b) * u - s1.b) * q1, larut)
-        if (bagasiAda || kabinAda || ranselAda) { const w = rombongan ? warnaTiba[id - ORANG_TIBA]! : warnaKoper[Math.floor(acak(id, 4) * 6)]!; tulis(bagasiAda ? bagasi : kabinAda ? kabin : ransel, x, y, z, a, baris, bl, c, skala, w.r, w.g, w.b, larut) }
+        const s1 = warnaBaju[Math.floor(acak(id, 6) * warnaBaju.length)]!, q1 = antre[i]!, a = o.arah[k]!
+        tulis(orang[Math.floor(acak(id, 2) * 4)]!, x, y, z, a, h, skala, s1.r + (c1.r + (c2.r - c1.r) * u - s1.r) * q1, s1.g + (c1.g + (c2.g - c1.g) * u - s1.g) * q1, s1.b + (c1.b + (c2.b - c1.b) * u - s1.b) * q1, larut, genggam[i])
+        if (bagasiAda || kabinAda || ranselAda) { const w = rombongan ? warnaTiba[id - ORANG_TIBA]! : warnaKoper[Math.floor(acak(id, 4) * 6)]!; tulis(bagasiAda ? bagasi : kabinAda ? kabin : ransel, x, y, z, a, h, skala, w.r, w.g, w.b, larut) }
         if (mengantre && m >= MENIT_KORAL && larut > 0.5) {
           const q = nTanda++ * 16, s = skalaTanda
           mTanda.fill(0, q, q + 16)
@@ -241,23 +264,27 @@ export const buatOrang: PembuatBagian = (alat) => {
         const gx = g.jalur >= 0 && r.coba?.xray === 2 ? xKedua : g.x
         g.larut = b.kurangiGerak || dt >= 0.05 ? (ada ? 1 : 0) : Math.max(0, Math.min(1, g.larut + (ada ? dt : -dt) / 0.3))
         const larut = g.larut * (g.lantai === 1 ? b.lihatL1 : b.lihatL2)
-        if (larut > 0.01) tulis(petugas, gx, g.lantai === 1 ? 0 : b.yLantai2, g.z, g.arah, g.klip * BINGKAI + ((jam / DURASI[g.klip]! + acak(k, 9)) % 1) * 31.999, 0, 0, 0.96 + 0.08 * acak(k, 8), 1, 1, 1, larut)
+        if (larut > 0.01) tulis(petugas, gx, g.lantai === 1 ? 0 : b.yLantai2, g.z, g.arah, gerak.satu(g.klip, (jam / DURASI[g.klip]! + acak(k, 9)) % 1), 0.96 + 0.08 * acak(k, 8), 1, 1, 1, larut)
       }
     }
 
     if (r) for (let k = 0, o = petugasTiba; k < o.jumlah; k++) {
       const klip = o.klip[k]!, id = o.orang[k]!, siklus = (o.cepat[k]! * b.laju) / 1.4
       const fase = klip === KLIP.jalan && siklus > SIKLUS_MAKS ? (jam * SIKLUS_MAKS + acak(id, 5)) % 1 : o.fase[k]!, larut = o.larut[k]! * b.lihatL1
-      if (larut > 0.01) tulis(petugas, o.x[k]!, o.y[k]!, o.z[k]!, o.arah[k]!, (klip + Math.min(fase, 0.99999)) * BINGKAI, 0, 0, 0.96 + 0.08 * acak(id, 8), 1, 1, 1, larut)
+      if (larut <= 0.01) continue
+      const i = r.jumlah + MAKS_ID_TIBA + (id % MAKS_PETUGAS_TIBA), skala = 0.96 + 0.08 * acak(id, 8), baru = waktuNyata - terakhir[i]! > 0.5
+      tulis(petugas, o.x[k]!, o.y[k]!, o.z[k]!, o.arah[k]!, gerak.hitung(i, klip, fase, kuatLangkah(o, k), skala, dt, baru || b.kurangiGerak), skala, 1, 1, 1, larut)
+      terakhir[i] = waktuNyata
     }
 
     for (let k = 0; k < kawanan.length; k++) {
       const w = kawanan[k]!
-      if (w.n) for (let a = 0; a < 3; a++) kirim(w.atribut[a]!, w.rentang[a]!, w.n * 4)
+      if (w.n) for (let a = 0; a < 4; a++) kirim(w.atribut[a]!, w.rentang[a]!, w.n * UKURAN[a]!)
       for (let l = 0; l < 4; l++) { const m = w.mesh[l]!; m.visible = w.n > 0 && w.asal[l] !== null && (l === lod || l === lodLama); m.geometry.instanceCount = w.n }
       for (let l = 0; l < 2; l++) { const m = w.bayangan[l]!; m.visible = w.n > 0 && w.asal[l + 2] !== null && (l === 0) === (lod === 0); m.geometry.instanceCount = w.n }
     }
     tampak = nOrang
+    if (gerak.berpindah() || menggenggam) alat.hamparan.dispatchEvent(ACARA) // jam berhenti di tengah peralihan: selesaikan dulu
     tanda.count = tepi.count = nTanda
     tanda.visible = tepi.visible = nTanda > 0
     if (nTanda) kirim(tanda.instanceMatrix, rentangTanda, nTanda * 16)
@@ -271,8 +298,8 @@ export const buatOrang: PembuatBagian = (alat) => {
     rekaman(r) {
       rekaman = r
       siapkanPosisi(r)
-      const n = r.jumlah + MAKS_ID_TIBA
-      if (klipKini.length < n) { klipKini = new Uint8Array(n); barisKini = new Float32Array(n); barisLama = new Float32Array(n); campur = new Float32Array(n); terakhir = new Float64Array(n); antre = new Float32Array(n); menit = new Float32Array(n) }
+      const n = r.jumlah + MAKS_ID_TIBA + MAKS_PETUGAS_TIBA
+      if (terakhir.length < n) { gerak.siapkan(n); terakhir = new Float64Array(n); antre = new Float32Array(n); genggam = new Float32Array(n); menit = new Float32Array(n) }
       terakhir.fill(-1)
     },
     buang() {

@@ -131,7 +131,7 @@ export const loketBuka = (r: Rekaman, t: number) => r.loketBuka[Math.min(r.loket
 /* ------------------------------------------------------------------ elemen */
 
 /** Bagian antarmuka yang berada di atas adegan. */
-const PENUTUP = '.kartu, .bilah-bawah, .kamera, .panduan, .pemilih-lantai'
+const PENUTUP = '.bilah-atas, .kartu, .bilah-bawah, .kamera, .panduan, .pemilih-lantai'
 /** Pos terakhir yang dibuka; bertahan saat adegan dimuat ulang. Titik sesudahnya yang disarankan. */
 let terakhirDibuka = -1
 

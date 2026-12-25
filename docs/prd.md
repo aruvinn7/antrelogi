@@ -1,5 +1,7 @@
 # PRD `giliran.`: informasi dan pengalaman pengunjung
 
+> Nama situs sekarang **antrelogi** (25 Des 2026); `giliran.` di dokumen ini adalah nama lama.
+
 > Tata letak, palet, penunjuk, dan isi kartu sudah berganti sejak 25 Des 2026. Bila berbeda, yang berlaku adalah docs/rombak.md.
 
 Versi 1.0, 25 Desember 2026. Tunduk pada [kontrak.md](kontrak.md). Mesin dan jadwal kerja ada di `mesin-dan-data.md` dan `rencana-eksekusi.md`, tampilan 3D di `desain-3d.md`. Dokumen ini memutuskan apa yang dibaca, dilihat, dan dilakukan pengunjung.

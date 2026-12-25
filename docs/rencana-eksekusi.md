@@ -1,5 +1,7 @@
 # Rencana eksekusi `giliran.`
 
+> Nama situs sekarang **antrelogi** (25 Des 2026); `giliran.` di dokumen ini adalah nama lama.
+
 > Tata letak, palet, penunjuk, dan isi kartu sudah berganti sejak 25 Des 2026. Bila berbeda, yang berlaku adalah docs/rombak.md.
 
 **Tujuan:** versi 1 yang benar-benar terbit: tur enam pos, simulator, metodologi, dan terminal 3D dua lantai yang lancar.

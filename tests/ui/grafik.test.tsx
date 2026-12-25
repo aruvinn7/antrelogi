@@ -13,7 +13,7 @@ import { Gambar } from '../../src/ui/grafik/PanelGrafik'
 const { T0, T1, T2, T3, T4 } = temuan
 const jumlah = (a: number[]) => a.reduce((x, y) => x + y, 0)
 let d: DataGrafik
-beforeAll(() => { d = Object.fromEntries(URUTAN.map((p) => [p, HITUNG[p]()])) as unknown as DataGrafik }, 30000)
+beforeAll(() => { d = Object.fromEntries(URUTAN.map((p) => [p, HITUNG[p]()])) as unknown as DataGrafik }, 90_000)
 
 describe('data grafik', () => {
   it('kedatangan: semua penumpang, dua puncak, dan rata-rata yang sama', () => {

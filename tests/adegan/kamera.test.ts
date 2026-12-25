@@ -39,7 +39,7 @@ describe('kamera', () => {
       const k = buat(w, h), c = new OrthographicCamera()
       k.bidik('checkin', 'keduanya', true); k.terapkan(c)
       const p = new Vector3(BIDIKAN.checkin.x, 7, BIDIKAN.checkin.z).project(c)
-      expect(p.x).toBeCloseTo(x, 5); expect(p.y).toBeCloseTo(w < 1024 ? -56 / h : 0, 5)
+      expect(p.x).toBeCloseTo(x, 5); expect(p.y).toBeCloseTo(w < 1024 ? -124 / h : 0, 5)
     }
   })
   it('seluruh terminal muat di layar tegak dan di samping kartu', () => {

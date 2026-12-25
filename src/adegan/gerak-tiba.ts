@@ -1,7 +1,8 @@
 import type { Rekaman } from '../mesin/tipe'
 import { buatJalan, denah, type Jalan, type Titik } from './denah'
 import { cabangKoper, halus, jadwalKoper, jepit, tengahX, tengahZ } from './gerak-koper'
-import { KLIP, type PosisiOrang } from './posisi'
+import { faseJalan, kuatLangkah, LAJU_PUTAR, PERCEPATAN as PERCEPATAN_KAKI, sisaSudut } from './gerak-lintasan'
+import { KLIP, klipDiam, MENCARI, SANTAI, SANTAI_DUDUK, type PosisiOrang } from './posisi'
 
 /**
  * Bagasi datang di lantai 1: kereta dari apron, koper di ban tinggi dan karusel, dan pemiliknya. Hanya visual, tidak memengaruhi mesin.
@@ -147,7 +148,7 @@ export interface KoperTiba extends Titik { y: number; rebah: number; skala: numb
 /** Koper genap dari gerbong depan ke karusel 1, ganjil dari gerbong belakang ke karusel 2. */
 const X_TARUH = [X_HENTI + SAMBUNG[1], X_HENTI + SAMBUNG[2]] as const
 export const Z_PEMBONGKAR = -11.1
-const AMBIL = 1.5, PUTAR = 1, TARUH = 1.1, LAMA_BONGKAR = AMBIL + PUTAR + TARUH
+const AMBIL = 1.5, PUTAR = 1.45, TARUH = 1.1, LAMA_BONGKAR = AMBIL + PUTAR + TARUH
 const Z_AKHIR_BAN = Z_LERENG[1], MASUK_KARUSEL = 1.6
 const jarakBan = (k: number) => X_TARUH[k % 2]! - tengahX(turunB[k % 2]!) + (Z_AKHIR_BAN - Z_BAN)
 /** Saat koper ke-k mulai memutar di karuselnya, dihitung dari awal pembongkaran keretanya. */
@@ -258,7 +259,23 @@ export function jarakHalang(x: number, z: number): number {
   return d
 }
 
-const LAJU_DATANG = 0.85, LAJU_PULANG = 0.75, SEBELUM = 0.8
+const SEBELUM = 0.8
+/** Laju pilihan orang ke-k; menarik koper sedikit lebih pelan. */
+const lajuTiba = (k: number, koper: boolean) => (0.95 + 0.4 * acak(k, 41)) * (koper ? 0.92 : 1)
+/** Setengah waktu mempercepat: tambahan lama tiap kali mulai dari diam atau berhenti. */
+const tambahan = (v: number) => v / (2 * PERCEPATAN_KAKI)
+/** Hasil jejakKaki: jarak, laju, fase klip jalan. */
+const kaki = { d: 0, v: 0, fase: 0 }
+/** Perjalanan sepanjang p dengan laju v, sejak s detik; mempercepat bila mulai dari diam dan melambat bila berakhir diam. */
+function jejakKaki(p: number, v: number, s: number, dariDiam: boolean, keDiam: boolean): void {
+  const a = PERCEPATAN_KAKI, ta = dariDiam ? v / a : 0, tb = keDiam ? v / a : 0, da = (v * ta) / 2, db = (v * tb) / 2, tr = (p - da - db) / v
+  if (s < ta) { const w = Math.max(0, s); kaki.v = a * w; kaki.d = (a * w * w) / 2; kaki.fase = faseJalan(0, kaki.v, w) }
+  else if (s < ta + tr || !tb) { kaki.v = v; kaki.d = Math.min(p, da + v * (s - ta)); kaki.fase = faseJalan(0, v, ta) + faseJalan(v, v, s - ta) }
+  else { const w = Math.min(tb, s - ta - tr); kaki.v = v - a * w; kaki.d = p - (a * (tb - w) ** 2) / 2; kaki.fase = faseJalan(0, v, ta) + faseJalan(v, v, tr) + faseJalan(v, kaki.v, w) }
+}
+/** Detik per putaran klip diam (sama dengan DURASI di bagian/orangPose.ts). */
+const LAMA_DIAM: Record<number, number> = { [KLIP.berdiri]: 5, [KLIP.duduk]: 7, [KLIP.ponsel]: 6, [KLIP.pindahTumpu]: 9, [KLIP.toleh]: 8, [KLIP.dudukPonsel]: 6 }
+const faseDiam = (klip: number, awal: number, t: number) => pecahan(awal + t / (LAMA_DIAM[klip] ?? 5))
 const G_DIRI = 1.12 // dari garis tengah alur ke orang yang menunggu
 /** Tujuan di pelataran depan: sisi taksi dan jalan ke parkir. */
 const TUJUAN: readonly (readonly P[])[] = [[[-26.2, 18.5], [-31.2, 18.5], [-20.2, 17.6], [-29, 18.5]], [[-12.5, 17.6], [-22.4, 18.5], [-14, 18], [-9.5, 17.4]]]
@@ -267,8 +284,16 @@ export interface Rencana {
   /** semua waktu dihitung dari awal pembongkaran keretanya */
   muncul: number; sampai: number; ambil: number; pergi: number; hilang: number
   dAmbil: number; datang: Jalan; pulang: Jalan
+  /** laju datang dan pulang */ lajuD: number; lajuP: number
 }
-export interface OrangTiba extends Titik { klip: number; fase: number; cepat: number; larut: number; bawa: boolean }
+export interface OrangTiba extends Titik { klip: number; fase: number; cepat: number; langkah: number; larut: number; bawa: boolean }
+/** Berputar di tempat selama LAJU_PUTAR: kaki menapak kecil. */
+function berputar(o: OrangTiba, a: number, b: number, sejak: number, koper: boolean): void {
+  const T = Math.abs(sisaSudut(b - a)) / LAJU_PUTAR
+  if (sejak >= T) { o.arah = b; return }
+  o.arah = campurSudut(a, b, halus(sejak / T))
+  if (T > 0.25) { o.klip = koper ? KLIP.jalanKoper : KLIP.jalan; o.langkah = 0.3; o.fase = pecahan(sejak * 0.7) }
+}
 const oA: Titik = { x: 0, z: 0, arah: 0 }, oB: Titik = { x: 0, z: 0, arah: 0 }
 function diJalan(j: Jalan, d: number, o: OrangTiba): void {
   j.titik(d - 0.35, oA); j.titik(d + 0.35, oB)
@@ -279,25 +304,30 @@ const pecahan = (v: number) => v - Math.floor(v)
 /** Orang ke-k pada saat s sejak keretanya mulai dibongkar. */
 export function letakOrangTiba(r: Rencana, k: number, s: number, o: OrangTiba): boolean {
   if (s < r.muncul || s >= r.hilang) return false
-  o.larut = 1; o.cepat = 0; o.bawa = s >= r.ambil + LAMA_AMBIL; o.fase = 0
+  o.larut = 1; o.cepat = 0; o.langkah = 0; o.bawa = s >= r.ambil + LAMA_AMBIL; o.fase = 0
   if (s < r.sampai) {
-    const d = (s - r.muncul) * LAJU_DATANG
-    diJalan(r.datang, d, o)
-    o.larut = jepit(d / 1.2, 0.02); o.klip = KLIP.jalan; o.cepat = LAJU_DATANG; o.fase = pecahan(acak(k, 9) + d / 1.4)
-    const sisa = r.sampai - s; if (sisa < 0.8) o.arah = campurSudut(o.arah, r.arah, halus(1 - sisa / 0.8))
+    jejakKaki(r.datang.panjang, r.lajuD, s - r.muncul, false, r.sampai < Infinity)
+    diJalan(r.datang, kaki.d, o)
+    o.larut = jepit(kaki.d / 1.2, 0.02); o.klip = KLIP.jalan; o.cepat = kaki.v; o.langkah = kuatLangkah(kaki.v); o.fase = pecahan(acak(k, 9) + kaki.fase)
     return true
   }
   if (s < r.pergi) {
-    o.x = r.x; o.z = r.z; o.arah = r.arah
     if (s >= r.ambil - SEBELUM && s < r.ambil + LAMA_AMBIL + 0.7) { o.klip = KLIP.ambil; o.fase = (s - r.ambil + SEBELUM) / 3 }
-    else { const lihat = acak(k, 12) < 0.35 && s < r.ambil - 6; o.klip = lihat ? KLIP.ponsel : KLIP.berdiri; o.fase = pecahan(acak(k, 9) + s / 4) }
-    // berbalik di tempat sebelum berjalan
-    if (s > r.pergi - 1) { diJalan(r.pulang, 0.05, o); const a = o.arah; o.arah = campurSudut(r.arah, a, halus(s - r.pergi + 1)); o.x = r.x; o.z = r.z }
+    // menunggu dengan santai; menjelang kopernya datang, matanya di karusel
+    else { o.klip = s < r.ambil - 6 ? klipDiam(k + 700, s, SANTAI) : KLIP.berdiri; o.fase = faseDiam(o.klip, acak(k, 9), s) }
+    // berbalik di tempat: sesudah sampai, dan sebelum pulang
+    if (s < r.sampai + 1.6) { diJalan(r.datang, r.datang.panjang, o); berputar(o, o.arah, r.arah, s - r.sampai, false) }
+    else {
+      diJalan(r.pulang, 0.05, o)
+      const a = o.arah, T = Math.abs(sisaSudut(a - r.arah)) / LAJU_PUTAR
+      if (s > r.pergi - T) berputar(o, r.arah, a, s - r.pergi + T, true); else o.arah = r.arah
+    }
+    o.x = r.x; o.z = r.z
     return true
   }
-  const d = (s - r.pergi) * LAJU_PULANG
-  diJalan(r.pulang, d, o)
-  o.larut = jepit((r.pulang.panjang - d) / 1.6); o.klip = KLIP.jalanKoper; o.cepat = LAJU_PULANG; o.fase = pecahan(acak(k, 9) + d / 1.4)
+  jejakKaki(r.pulang.panjang, r.lajuP, s - r.pergi, true, false)
+  diJalan(r.pulang, kaki.d, o)
+  o.larut = jepit((r.pulang.panjang - kaki.d) / 1.6); o.klip = KLIP.jalanKoper; o.cepat = kaki.v; o.langkah = kuatLangkah(kaki.v); o.fase = pecahan(acak(k, 9) + kaki.fase)
   return true
 }
 
@@ -343,8 +373,8 @@ function susunRencana(k: number, i: number, v: number, p: Diri, jalan: (kunci: s
   if (jauh < 1.5 || jauh > 1.75 * KELILING_KARUSEL) return null
   const vp = (v * 7 + k) % 84, datang = jalan(`d${i}-${v % 15}`, () => jalanDatang(p, v)), pulang = jalan(`p${i}-${vp}`, () => jalanPulang(p, vp))
   if (!datang || !pulang) return null
-  const sampai = ambil - 9 - 30 * acak(k, 60 + v), pergi = ambil + LAMA_AMBIL + 1.8 + 2 * acak(k, 100 + v)
-  return { x: p.x, z: p.z, arah: p.arah, muncul: sampai - datang.panjang / LAJU_DATANG, sampai, ambil, pergi, hilang: pergi + pulang.panjang / LAJU_PULANG, dAmbil: dMasuk[c]! + jauh, datang, pulang }
+  const sampai = ambil - 9 - 30 * acak(k, 60 + v), pergi = ambil + LAMA_AMBIL + 2.4 + 1.6 * acak(k, 100 + v), lajuD = lajuTiba(k, false), lajuP = lajuTiba(k, true)
+  return { x: p.x, z: p.z, arah: p.arah, muncul: sampai - datang.panjang / lajuD - tambahan(lajuD), sampai, ambil, pergi, hilang: pergi + pulang.panjang / lajuP + tambahan(lajuP), dAmbil: dMasuk[c]! + jauh, datang, pulang, lajuD, lajuP }
 }
 const jalanOrang = (kunci: string, f: () => P[]) => buatJalan(kunci, 'L1', 1, 0, bulatkan(f(), 0.9))
 
@@ -357,14 +387,14 @@ function susunLangsung(e: number, v: number, jalan: (kunci: string, f: () => P[]
   const tengah: P[] = rute === 1 ? [[-15.3, -7], [-12.6, -1.5], [-12.4 - g, 8]] : rute === 2 ? [[-29, -3], [-34.2 + g, 3.4], [-34.2 + g, 8], [-33, 10.9], [-29, 11.5]] : [[-24.6 + g, -3], [-23.6 + g, 4], [-23.6 + g, 9.8]]
   const j = jalan(`l${v}`, () => [[xd, -13.5], [xd, -10.9], ...tengah, [xp, 12.6], [xp, 15.6], [t[0], t[1]]])
   if (!j) return null
-  const muncul = (e * PUTARAN) / LANGSUNG + (v % 23) * 0.8 - 40
-  return { x: 0, z: 0, arah: 0, muncul, sampai: Infinity, ambil: Infinity, pergi: Infinity, hilang: muncul + j.panjang / LAJU_DATANG, dAmbil: 0, datang: j, pulang: j }
+  const muncul = (e * PUTARAN) / LANGSUNG + (v % 23) * 0.8 - 40, laju = lajuTiba(N + e, false)
+  return { x: 0, z: 0, arah: 0, muncul, sampai: Infinity, ambil: Infinity, pergi: Infinity, hilang: muncul + j.panjang / laju, dAmbil: 0, datang: j, pulang: j, lajuD: laju, lajuP: laju }
 }
 
 /** Mencari tempat dan ragam tiap orang supaya tidak ada yang bersinggungan. Berat (150 ms), jadi hasilnya disalin ke TEMPAT; dijaga ujinya. */
 export function cariRencana(): number[] {
   const tempat = tempatBerdiri(), hasil: number[] = [], DT = 0.25, petak = Math.round(PUTARAN / DT)
-  const isi: number[][] = Array.from({ length: petak }, () => []), o: OrangTiba = { x: 0, z: 0, arah: 0, klip: 0, fase: 0, cepat: 0, larut: 1, bawa: false }
+  const isi: number[][] = Array.from({ length: petak }, () => []), o: OrangTiba = { x: 0, z: 0, arah: 0, klip: 0, fase: 0, cepat: 0, langkah: 0, larut: 1, bawa: false }
   const jalanSimpan = new Map<string, Jalan | null>()
   const jalan = (kunci: string, f: () => P[]) => { let j = jalanSimpan.get(kunci); if (j === undefined) { j = jalanOrang(kunci, f); if (!bersih(j)) j = null; jalanSimpan.set(kunci, j) } return j }
   const jejak = (r: Rencana, k: number, f: (petak: number, x: number, z: number) => boolean) => { for (let q = Math.ceil(r.muncul / DT); q * DT < r.hilang; q++) if (letakOrangTiba(r, k, q * DT, o)) { if (!f(mod(q, petak), o.x, o.z)) return false; if (o.bawa && !f(mod(q, petak), o.x - 0.55 * Math.cos(o.arah), o.z + 0.55 * Math.sin(o.arah))) return false } return true }
@@ -389,7 +419,7 @@ export function cariRencana(): number[] {
   return hasil
 }
 /** Hasil cariRencana(): nomor tempat dan ragam tiap orang. Perbarui bila tata letak aula berubah. */
-export const TEMPAT: readonly number[] = [10, 0, 17, 0, 1, 0, 14, 0, 9, 0, 15, 0, 8, 0, 17, 0, 10, 0, 13, 3, 1, 0, 15, 0, 0, 1, 14, 0, 6, 0, 16, 2, 9, 0, 13, 1, 6, 0, 16, 0, 8, 0, 14, 1, 1, 0, 17, 0, 7, 0, 21, 5, 10, 0, 11, 2, 7, 0, 16, 4, 2, 1, 11, 71, 8, 3, 8, 3, 5, 5, 8, 8, 8, 11, 12, 18, 15, 17]
+export const TEMPAT: readonly number[] = [10, 0, 17, 0, 1, 0, 17, 0, 9, 0, 15, 1, 8, 0, 14, 1, 7, 0, 13, 1, 10, 0, 15, 0, 0, 0, 16, 1, 6, 0, 14, 2, 9, 0, 16, 0, 0, 0, 17, 1, 0, 0, 17, 0, 8, 0, 13, 3, 6, 0, 16, 1, 1, 0, 11, 2, 2, 1, 15, 7, 5, 1, 21, 8, 0, 2, 2, 5, 5, 6, 9, 8, 14, 12, 11, 14, 17, 15]
 let simpanan: Rencana[] | null = null
 /** Rencana tiap pemilik koper: tempat berdiri, saat datang, dan jalan pulang. */
 export function rencana(): readonly Rencana[] {
@@ -400,10 +430,10 @@ export function rencana(): readonly Rencana[] {
 let simpananLangsung: Rencana[] | null = null
 const rencanaLangsung = () => (simpananLangsung ??= Array.from({ length: LANGSUNG }, (_, e) => susunLangsung(e, TEMPAT[N * 2 + e]!, jalanOrang)!))
 
-const lo: OrangTiba = { x: 0, z: 0, arah: 0, klip: 0, fase: 0, cepat: 0, larut: 1, bawa: false }
-function tulis(o: PosisiOrang, n: number, orang: number, x: number, z: number, arah: number, klip: number, fase: number, cepat = 0, larut = 1, bawa = 0): number {
+const lo: OrangTiba = { x: 0, z: 0, arah: 0, klip: 0, fase: 0, cepat: 0, langkah: 0, larut: 1, bawa: false }
+function tulis(o: PosisiOrang, n: number, orang: number, x: number, z: number, arah: number, klip: number, fase: number, cepat = 0, larut = 1, bawa = 0, langkah = 0): number {
   if (n >= o.x.length) return n
-  o.x[n] = x; o.y[n] = 0; o.z[n] = z; o.arah[n] = arah; o.klip[n] = klip; o.fase[n] = fase; o.tunggu[n] = 0; o.orang[n] = orang; o.lantai[n] = 1; o.cepat[n] = cepat; o.larut[n] = larut; o.bawaKoper[n] = bawa
+  o.x[n] = x; o.y[n] = 0; o.z[n] = z; o.arah[n] = arah; o.klip[n] = klip; o.fase[n] = fase; o.tunggu[n] = 0; o.orang[n] = orang; o.lantai[n] = 1; o.cepat[n] = cepat; o.langkah[n] = langkah; o.larut[n] = larut; o.bawaKoper[n] = bawa
   return n + 1
 }
 /** Mengisi penumpang yang tiba mulai indeks `mulai`; mengembalikan jumlah baru. Semuanya di lantai 1, termasuk yang di pelataran depan. */
@@ -412,16 +442,19 @@ export function isiOrangTiba(t: number, keluar: PosisiOrang, mulai: number): num
   let n = mulai
   for (let k = 0; k < N; k++) {
     const r = R[k]!, m = Math.floor((t - r.muncul) / PUTARAN)
-    if (letakOrangTiba(r, k, t - m * PUTARAN, lo)) n = tulis(keluar, n, idOrang(m, k), lo.x, lo.z, lo.arah, lo.klip, lo.fase, lo.cepat, lo.larut, lo.bawa ? 1 : 0)
+    if (letakOrangTiba(r, k, t - m * PUTARAN, lo)) n = tulis(keluar, n, idOrang(m, k), lo.x, lo.z, lo.arah, lo.klip, lo.fase, lo.cepat, lo.larut, lo.bawa ? 1 : 0, lo.langkah)
   }
   const E = rencanaLangsung()
   for (let e = 0; e < LANGSUNG; e++) {
     const r = E[e]!, m = Math.floor((t - r.muncul) / PUTARAN), s = t - m * PUTARAN
     if (!letakOrangTiba(r, N + e, s, lo)) continue
-    lo.larut = Math.min(lo.larut, jepit(((r.hilang - s) * LAJU_DATANG) / 1.6))
-    n = tulis(keluar, n, ORANG_TIBA + 128 + mod(m, 2) * LANGSUNG + e, lo.x, lo.z, lo.arah, lo.klip, lo.fase, lo.cepat, lo.larut)
+    lo.larut = Math.min(lo.larut, jepit(((r.hilang - s) * r.lajuD) / 1.6))
+    n = tulis(keluar, n, ORANG_TIBA + 128 + mod(m, 2) * LANGSUNG + e, lo.x, lo.z, lo.arah, lo.klip, lo.fase, lo.cepat, lo.larut, 0, lo.langkah)
   }
-  for (let i = 0; i < PENUNGGU.length; i++) { const [x, z, a, k] = PENUNGGU[i]!; n = tulis(keluar, n, ORANG_TIBA + 128 + 2 * LANGSUNG + i, x, z, a, k, pecahan(acak(i, 9) + t / 5)) }
+  for (let i = 0; i < PENUNGGU.length; i++) {
+    const [x, z, a, k] = PENUNGGU[i]!, klip = klipDiam(i + 900, t, k === KLIP.duduk ? SANTAI_DUDUK : z < 0 && x > -23 && x < -20 ? MENCARI : SANTAI)
+    n = tulis(keluar, n, ORANG_TIBA + 128 + 2 * LANGSUNG + i, x, z, a, klip, faseDiam(klip, acak(i, 9), t))
+  }
   keluar.jumlah = n
   return n
 }
@@ -432,7 +465,7 @@ const kendali = denah.benda('ruang-kendali')
 /** Kursi operator menghadap layar di dinding belakang ruang kendali. */
 export const OPERATOR: readonly P[] = [-2.6, 1.1].map((x) => [x, kendali.z0 + 1.75] as const)
 /** Pemeriksa berjalan bolak-balik di depan kereta kosong. */
-const RONDA = buatJalan('ronda', 'L1', 1, 0, [[3, -9], [15.2, -9]]), LAJU_RONDA = 0.6
+const RONDA = buatJalan('ronda', 'L1', 1, 0, [[3, -9], [15.2, -9]]), LAJU_RONDA = 0.8
 interface Kerja { mulai: Float64Array }
 const kerjaSimpan = new WeakMap<Rekaman, Kerja[]>()
 /** Saat tiap koper diangkat di tiap cabang, urut naik. */
@@ -452,8 +485,8 @@ export function isiPetugasTiba(t: number, keluar: PosisiOrang, mulai: number, r:
   for (let c = 0; c < 2; c++) {
     const s = mod(t, PUTARAN) - c * JEDA, u = mod(s, 2 * JEDA), kerja = s >= 0 && s < (N / 2) * 2 * JEDA
     let arah = Math.PI / 2, fase = pecahan(t / 4), klip: number = KLIP.berdiri
-    if (kerja && u < LAMA_BONGKAR + 1.1) {
-      klip = KLIP.angkat; arah = u < LAMA_BONGKAR ? Math.PI / 2 - Math.PI * halus((u - AMBIL) / PUTAR) : -Math.PI / 2 + Math.PI * halus(u - LAMA_BONGKAR)
+    if (kerja && u < LAMA_BONGKAR + PUTAR) {
+      klip = KLIP.angkat; arah = u < LAMA_BONGKAR ? Math.PI / 2 - Math.PI * halus((u - AMBIL) / PUTAR) : -Math.PI / 2 + Math.PI * halus((u - LAMA_BONGKAR) / PUTAR)
       fase = u < AMBIL ? 0.62 * jepit(u / AMBIL) : u < AMBIL + PUTAR ? 0.62 : Math.min(0.99, 0.62 + (0.37 * (u - AMBIL - PUTAR)) / TARUH)
     }
     n = tulis(keluar, n, id++, X_TARUH[c]!, Z_PEMBONGKAR, arah, klip, fase)
@@ -467,14 +500,15 @@ export function isiPetugasTiba(t: number, keluar: PosisiOrang, mulai: number, r:
     let sejak = Infinity
     if (m) for (let i = m.length - 1; i >= 0; i--) if (m[i]! <= t) { sejak = t - m[i]!; break }
     const angkat = sejak < 3
-    n = tulis(keluar, n, id++, tengahX(b) + 0.95, 9.72, angkat ? Math.PI * (0.75 - 1 * halus((sejak - 0.8) / 1.2)) : Math.PI * 0.75, angkat ? KLIP.angkat : KLIP.berdiri, angkat ? Math.min(0.99, sejak / 3) : pecahan(t / 4 + c * 0.37))
+    n = tulis(keluar, n, id++, tengahX(b) + 0.95, 9.72, angkat ? Math.PI * (0.75 - 1 * halus((sejak - 0.8) / 1.45)) : Math.PI * 0.75, angkat ? KLIP.angkat : KLIP.berdiri, angkat ? Math.min(0.99, sejak / 3) : pecahan(t / 4 + c * 0.37))
   }
   // teknisi di traktor yang mengisi daya, dan petugas gudang yang mencocokkan palet
   for (const [x, z, a, k] of [[9.9, -10.9, Math.PI / 2, KLIP.ketik], [8.2, -2.4, Math.PI, KLIP.ponsel], [33.35, 5.2, 0, KLIP.ponsel]] as const) n = tulis(keluar, n, id++, x, z, a, k, pecahan(t / 4 + x))
   { // ronda: berjalan, berhenti memeriksa di kedua ujung
-    const L = RONDA.panjang, T = L / LAJU_RONDA, H = 9, u = mod(t + 20, 2 * (T + H)), balik = u >= T + H, q = balik ? u - T - H : u, d = Math.min(L, q * LAJU_RONDA), x = 3 + (balik ? L - d : d), jalan = q < T
-    const a0 = balik ? Math.PI : 0, arah = jalan ? a0 : a0 + Math.PI * halus((q - T - H + 1.4) / 1.4)
-    n = tulis(keluar, n, id++, x, -9, jalan || q > T + H - 1.4 ? arah : a0, jalan ? KLIP.jalan : KLIP.berdiri, jalan ? pecahan(d / 1.4) : pecahan(t / 4), jalan ? LAJU_RONDA : 0)
+    const L = RONDA.panjang, T = L / LAJU_RONDA + 2 * tambahan(LAJU_RONDA), H = 9, B = Math.PI / LAJU_PUTAR, u = mod(t + 20, 2 * (T + H)), balik = u >= T + H, q = balik ? u - T - H : u, jalan = q < T, putar = q - T - H + B
+    jejakKaki(L, LAJU_RONDA, q, true, true)
+    const d = kaki.d, x = 3 + (balik ? L - d : d), a0 = balik ? Math.PI : 0
+    n = tulis(keluar, n, id++, x, -9, a0 + Math.PI * halus(putar / B), jalan || putar > 0 ? KLIP.jalan : klipDiam(950, t, MENCARI), jalan ? pecahan(kaki.fase) : putar > 0 ? pecahan(putar * 0.7) : pecahan(t / 8), jalan ? kaki.v : 0, 1, 0, jalan ? kuatLangkah(kaki.v) : putar > 0 ? 0.3 : 0)
   }
   keluar.jumlah = n
   return n

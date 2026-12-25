@@ -5,7 +5,7 @@
  "aset": {
   "baki": {
    "berkas": "baki.glb",
-   "byte": 10544,
+   "byte": 10552,
    "mesh": {
     "baki": {
      "segitiga": [
@@ -43,7 +43,7 @@
   },
   "bus-roda": {
    "berkas": "bus-roda.glb",
-   "byte": 53388,
+   "byte": 53392,
    "mesh": {
     "bus-roda": {
      "segitiga": [
@@ -81,7 +81,7 @@
   },
   "bus": {
    "berkas": "bus.glb",
-   "byte": 201704,
+   "byte": 201720,
    "mesh": {
     "bus": {
      "segitiga": [
@@ -150,7 +150,7 @@
   },
   "gerbang-pindai": {
    "berkas": "gerbang-pindai.glb",
-   "byte": 71920,
+   "byte": 71936,
    "mesh": {
     "gerbang-pindai": {
      "segitiga": [
@@ -192,7 +192,7 @@
   },
   "kepala-garbarata": {
    "berkas": "kepala-garbarata.glb",
-   "byte": 182884,
+   "byte": 182900,
    "mesh": {
     "kepala-garbarata": {
      "segitiga": [
@@ -236,7 +236,7 @@
   },
   "kereta": {
    "berkas": "kereta.glb",
-   "byte": 119004,
+   "byte": 119020,
    "mesh": {
     "kereta": {
      "segitiga": [
@@ -317,7 +317,7 @@
   },
   "koper-kabin": {
    "berkas": "koper-kabin.glb",
-   "byte": 55192,
+   "byte": 55196,
    "mesh": {
     "koper-kabin": {
      "segitiga": [
@@ -387,7 +387,7 @@
   },
   "kursi-tunggu": {
    "berkas": "kursi-tunggu.glb",
-   "byte": 41016,
+   "byte": 41024,
    "mesh": {
     "kursi-tunggu": {
      "segitiga": [
@@ -426,7 +426,7 @@
   },
   "loket": {
    "berkas": "loket.glb",
-   "byte": 77588,
+   "byte": 77604,
    "mesh": {
     "loket": {
      "segitiga": [
@@ -468,7 +468,7 @@
   },
   "meja-baki": {
    "berkas": "meja-baki.glb",
-   "byte": 69252,
+   "byte": 69260,
    "mesh": {
     "meja-baki": {
      "segitiga": [
@@ -508,7 +508,7 @@
   },
   "mobil-mpv": {
    "berkas": "mobil-mpv.glb",
-   "byte": 164384,
+   "byte": 164396,
    "mesh": {
     "mobil-mpv": {
      "segitiga": [
@@ -576,7 +576,7 @@
   },
   "mobil-roda": {
    "berkas": "mobil-roda.glb",
-   "byte": 45640,
+   "byte": 45644,
    "mesh": {
     "mobil-roda": {
      "segitiga": [
@@ -614,7 +614,7 @@
   },
   "mobil-sedan": {
    "berkas": "mobil-sedan.glb",
-   "byte": 165092,
+   "byte": 165100,
    "mesh": {
     "mobil-sedan": {
      "segitiga": [
@@ -682,7 +682,7 @@
   },
   "mobil-suv": {
    "berkas": "mobil-suv.glb",
-   "byte": 161608,
+   "byte": 161620,
    "mesh": {
     "mobil-suv": {
      "segitiga": [
@@ -750,18 +750,18 @@
   },
   "orang-hijab": {
    "berkas": "orang-hijab.glb",
-   "byte": 173452,
+   "byte": 174732,
    "mesh": {
     "orang-hijab": {
      "segitiga": [
-      2574,
+      2614,
       842,
       393,
       118
      ],
      "verteks": [
-      2050,
-      842,
+      2070,
+      850,
       490,
       191
      ],
@@ -773,12 +773,12 @@
      ],
      "panggilanGambar": 1,
      "ukuran": [
-      0.304,
+      0.341,
       1.722,
       0.514
      ],
      "min": [
-      -0.132,
+      -0.169,
       0.0,
       -0.257
      ],
@@ -792,7 +792,7 @@
   },
   "orang-panjang": {
    "berkas": "orang-panjang.glb",
-   "byte": 170900,
+   "byte": 171224,
    "mesh": {
     "orang-panjang": {
      "segitiga": [
@@ -803,7 +803,7 @@
      ],
      "verteks": [
       2032,
-      842,
+      850,
       449,
       193
      ],
@@ -815,12 +815,12 @@
      ],
      "panggilanGambar": 1,
      "ukuran": [
-      0.293,
+      0.298,
       1.727,
       0.514
      ],
      "min": [
-      -0.121,
+      -0.126,
       0.0,
       -0.257
      ],
@@ -834,7 +834,7 @@
   },
   "orang-pendek": {
    "berkas": "orang-pendek.glb",
-   "byte": 175496,
+   "byte": 175816,
    "mesh": {
     "orang-pendek": {
      "segitiga": [
@@ -845,7 +845,7 @@
      ],
      "verteks": [
       2144,
-      842,
+      850,
       447,
       196
      ],
@@ -857,12 +857,12 @@
      ],
      "panggilanGambar": 1,
      "ukuran": [
-      0.293,
+      0.298,
       1.724,
       0.514
      ],
      "min": [
-      -0.121,
+      -0.126,
       0.0,
       -0.257
      ],
@@ -876,7 +876,7 @@
   },
   "orang-topi": {
    "berkas": "orang-topi.glb",
-   "byte": 196928,
+   "byte": 197248,
    "mesh": {
     "orang-topi": {
      "segitiga": [
@@ -887,7 +887,7 @@
      ],
      "verteks": [
       2380,
-      942,
+      950,
       499,
       199
      ],
@@ -900,12 +900,12 @@
      ],
      "panggilanGambar": 1,
      "ukuran": [
-      0.314,
+      0.316,
       1.748,
       0.514
      ],
      "min": [
-      -0.124,
+      -0.126,
       0.0,
       -0.257
      ],
@@ -919,7 +919,7 @@
   },
   "papan-berdiri": {
    "berkas": "papan-berdiri.glb",
-   "byte": 28304,
+   "byte": 28308,
    "mesh": {
     "papan-berdiri": {
      "segitiga": [
@@ -958,7 +958,7 @@
   },
   "papan-gantung": {
    "berkas": "papan-gantung.glb",
-   "byte": 35892,
+   "byte": 35900,
    "mesh": {
     "papan-gantung": {
      "segitiga": [
@@ -998,7 +998,7 @@
   },
   "pesawat": {
    "berkas": "pesawat.glb",
-   "byte": 755628,
+   "byte": 755648,
    "mesh": {
     "pesawat": {
      "segitiga": [
@@ -1042,7 +1042,7 @@
   },
   "petugas": {
    "berkas": "petugas.glb",
-   "byte": 212400,
+   "byte": 212688,
    "mesh": {
     "petugas": {
      "segitiga": [
@@ -1053,7 +1053,7 @@
      ],
      "verteks": [
       2624,
-      1070,
+      1078,
       543,
       199
      ],
@@ -1066,12 +1066,12 @@
      ],
      "panggilanGambar": 1,
      "ukuran": [
-      0.324,
+      0.329,
       1.748,
       0.514
      ],
      "min": [
-      -0.134,
+      -0.139,
       0.0,
       -0.257
      ],
@@ -1085,7 +1085,7 @@
   },
   "pita-antre": {
    "berkas": "pita-antre.glb",
-   "byte": 4460,
+   "byte": 4464,
    "mesh": {
     "pita-antre": {
      "segitiga": [
@@ -1274,7 +1274,7 @@
   },
   "rol-konveyor": {
    "berkas": "rol-konveyor.glb",
-   "byte": 65212,
+   "byte": 65224,
    "mesh": {
     "rol-konveyor": {
      "segitiga": [
@@ -1351,7 +1351,7 @@
   },
   "taksi": {
    "berkas": "taksi.glb",
-   "byte": 177336,
+   "byte": 177348,
    "mesh": {
     "taksi": {
      "segitiga": [
@@ -1457,7 +1457,7 @@
   },
   "tiang-antre": {
    "berkas": "tiang-antre.glb",
-   "byte": 13104,
+   "byte": 13112,
    "mesh": {
     "tiang-antre": {
      "segitiga": [
@@ -1495,7 +1495,7 @@
   },
   "timbangan": {
    "berkas": "timbangan.glb",
-   "byte": 51376,
+   "byte": 51388,
    "mesh": {
     "timbangan": {
      "segitiga": [
@@ -1537,7 +1537,7 @@
   },
   "traktor": {
    "berkas": "traktor.glb",
-   "byte": 140980,
+   "byte": 140992,
    "mesh": {
     "traktor": {
      "segitiga": [
@@ -1579,7 +1579,7 @@
   },
   "troli": {
    "berkas": "troli.glb",
-   "byte": 54704,
+   "byte": 54712,
    "mesh": {
     "troli": {
      "segitiga": [
@@ -1618,7 +1618,7 @@
   },
   "xray-koper": {
    "berkas": "xray-koper.glb",
-   "byte": 212644,
+   "byte": 212660,
    "mesh": {
     "xray-koper": {
      "segitiga": [
@@ -1662,7 +1662,7 @@
   },
   "xray": {
    "berkas": "xray.glb",
-   "byte": 211804,
+   "byte": 211820,
    "mesh": {
     "xray": {
      "segitiga": [

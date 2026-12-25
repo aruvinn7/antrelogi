@@ -1,6 +1,7 @@
 import { gunakanKeadaan } from '../keadaan'
 import { identitas } from '../konten/identitas'
 import { bukaDialog } from './dialogKeadaan'
+import { Merek } from './Merek'
 
 export const NAVIGASI = [
   { hash: '#ringkasan', nama: 'Tur', halaman: 'tur' },
@@ -14,11 +15,10 @@ export function BilahAtas() {
   return (
     <header className="bilah-atas">
       <a className="merek" href="#ringkasan" aria-label={`${identitas.produk}, ke halaman awal`}>
-        {identitas.produk}
-        <span aria-hidden="true">.</span>
+        <Merek />
       </a>
       <nav aria-label="Utama" className="nav-lebar">
-        {NAVIGASI.map((n) => (
+        {NAVIGASI.filter((n) => n.halaman !== 'simulator').map((n) => (
           // "Tur" kembali ke pos terakhir, bukan mengulang dari awal
           <a key={n.hash} href={n.halaman === 'tur' ? `#${pos}` : n.hash} aria-current={halaman === n.halaman ? 'page' : undefined}>
             {n.nama}
@@ -27,10 +27,16 @@ export function BilahAtas() {
         <button type="button" onClick={() => bukaDialog({ jenis: 'istilah' })}>
           Istilah
         </button>
-        <button type="button" onClick={() => bukaDialog({ jenis: 'pintasan' })} aria-label="Tombol keyboard">
+      </nav>
+      {/* Simulator adalah ajakan utamanya; dari sana tombol yang sama membawa kembali ke tur */}
+      <div className="bilah-kanan">
+        <button type="button" className="bilah-tanya" onClick={() => bukaDialog({ jenis: 'pintasan' })} aria-label="Tombol keyboard">
           ?
         </button>
-      </nav>
+        <a className="tombol utama" href={halaman === 'simulator' ? `#${pos}` : '#simulator'}>
+          {halaman === 'simulator' ? 'Kembali ke tur' : 'Buka simulator'}
+        </a>
+      </div>
       <button type="button" className="tombol ikon nav-sempit" aria-label="Menu" onClick={() => bukaDialog({ jenis: 'menu' })}>
         <svg viewBox="0 0 20 20" width="22" height="22" aria-hidden="true">
           <path d="M3 5h14M3 10h14M3 15h14" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />

@@ -12,6 +12,7 @@ import { KameraAdegan, pilihLod } from './kamera'
 import { jadwalKoper } from './gerak-koper'
 import { ikutiKoper } from './klip'
 import { layarKecil, median, PengawasMutu, pilihTangga, TANGGA, TANGGA_UJI } from './mutu'
+import { jadwalSiap, mintaJadwal } from './mulai-posisi'
 import { mulaiRakit } from './mulai-rakit'
 import { pasangSentuh } from './sentuh'
 import type { Rekaman } from '../mesin/tipe'
@@ -133,7 +134,9 @@ function pasang(wadah: HTMLElement, hamparan: HTMLElement, props: { current: Pro
       if (gantiTampilan) tundaLarut = p.kurangiGerak ? 0 : TUNDA_LARUT
       ubah = true
     }
-    if (p.rekaman !== b.rekaman) {
+    // Jadwal orang disusun di Worker; adegan berganti begitu siap
+    if (p.rekaman && p.rekaman !== b.rekaman && !jadwalSiap(p.rekaman)) void mintaJadwal(p.rekaman).then(() => gelung?.minta())
+    else if (p.rekaman !== b.rekaman) {
       b.rekaman = p.rekaman
       if (p.rekaman) jadwalLuar(p.rekaman)
       if (p.rekaman) for (const [nama, x] of bagian) try { x.rekaman?.(p.rekaman) } catch (e) { console.error(`rekaman ${nama}`, e) }
@@ -236,6 +239,7 @@ function pasang(wadah: HTMLElement, hamparan: HTMLElement, props: { current: Pro
     } finally { for (let k = 0; k < semua.length; k++) kembali(k); if (!dibuang) ukuran() }
   }
 
+  if (p0.rekaman) void mintaJadwal(p0.rekaman)
   void (async () => {
     try {
       // Pembuka yang dekat butuh LOD0 sejak awal; dihitung pada kerapatan piksel tertinggi yang mungkin dipilih kalibrasi
@@ -260,6 +264,7 @@ function pasang(wadah: HTMLElement, hamparan: HTMLElement, props: { current: Pro
       if (!rinciMenunggu) rinciSiap = true
       const r = props.current.rekaman
       if (r) {
+        await mintaJadwal(r)
         if (!await lanjut()) return
         jadwalLuar(r)
         for (const [nama, x] of bagian) if (x.rekaman) {
