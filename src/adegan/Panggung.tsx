@@ -7,11 +7,12 @@ import { pasangCahaya } from './cahaya'
 import { jeda, ukuranIrisan } from './cicil'
 import type { DAFTAR } from './daftar'
 import { Y_LANTAI2 } from './denah'
+import { Penghalus, urutanBuram } from './gambar'
 import { buatGelung, type Gelung } from './gelung'
 import { KameraAdegan, pilihLod } from './kamera'
 import { jadwalKoper } from './gerak-koper'
 import { ikutiKoper } from './klip'
-import { layarKecil, median, PengawasMutu, pilihTangga, TANGGA, TANGGA_UJI } from './mutu'
+import { layarKecil, PengawasMutu, persentil, pilihTangga, TANGGA, TANGGA_UJI } from './mutu'
 import { jadwalSiap, mintaJadwal } from './mulai-posisi'
 import { mulaiRakit } from './mulai-rakit'
 import { pasangSentuh } from './sentuh'
@@ -62,6 +63,7 @@ function pasang(wadah: HTMLElement, hamparan: HTMLElement, props: { current: Pro
   kanvas.setAttribute('aria-hidden', 'true')
   const renderer = new WebGLRenderer({ canvas: kanvas, antialias: true, powerPreference: 'high-performance', stencil: false })
   renderer.outputColorSpace = SRGBColorSpace; renderer.toneMapping = NoToneMapping
+  renderer.setOpaqueSort(urutanBuram() as unknown as Parameters<WebGLRenderer['setOpaqueSort']>[0])
   wadah.prepend(kanvas)
   const lepas: (() => void)[] = []
   const rakitan = rakitanAwal ?? mulaiRakit()
@@ -71,9 +73,10 @@ function pasang(wadah: HTMLElement, hamparan: HTMLElement, props: { current: Pro
   const hp = layarKecil()
   const rasioMaks = hp ? 1.5 : 2
   const tetap = p0.mutuTetap
-  const pengawas = new PengawasMutu(tetap ? { tinggi: 0, sedang: 2, rendah: 4 }[tetap] : TANGGA_UJI)
+  const pengawas = new PengawasMutu(tetap ? { tinggi: 0, sedang: 3, rendah: 5 }[tetap] : TANGGA_UJI)
   const tangga = () => TANGGA[pengawas.tangga]!
-  const rasio = () => Math.min(devicePixelRatio, rasioMaks, tangga().rasio)
+  /** Di laptop boleh melebihi rasio layar: gambar dikecilkan peramban. Kanvas dibatasi 9 juta piksel. Mutu tetap (halaman uji) mengikuti layar. */
+  const rasio = () => Math.min(hp || tetap ? devicePixelRatio : 2, rasioMaks, tangga().rasio, Math.sqrt(9e6 / Math.max(1, wadah.clientWidth * wadah.clientHeight)))
 
   const adegan = new Scene(); const latar = LATAR[props.current.musim ?? 'semi'].clone(); adegan.background = latar
   const kamera3 = new OrthographicCamera(), kamera = new KameraAdegan()
@@ -82,7 +85,7 @@ function pasang(wadah: HTMLElement, hamparan: HTMLElement, props: { current: Pro
   L2.position.y = Y_LANTAI2
   adegan.add(tanah, L1, L2)
 
-  const cahaya = pasangCahaya(adegan, renderer), bahan = buatBahan(renderer, tangga().mutu), asetAsli = buatAset()
+  const cahaya = pasangCahaya(adegan, renderer), penghalus = new Penghalus(renderer), bahan = buatBahan(renderer, tangga().mutu), asetAsli = buatAset()
   let menunggu = 0, rinciMenunggu = 0, bukaRinci = () => {}
   /** true sejak semua LOD0 terpasang; sebelum itu LOD0 tidak dipakai supaya bentuk pengganti yang kasar tidak pernah tampak */
   let rinciSiap = false
@@ -103,12 +106,14 @@ function pasang(wadah: HTMLElement, hamparan: HTMLElement, props: { current: Pro
   const awal = LANTAI_TAMPIL[p0.tampilan]
   const b: Bingkai = { t: p0.jam.t, laju: 0, rekaman: null, angkat: 0, yLantai2: Y_LANTAI2, pos: p0.pos, tampilan: p0.tampilan, lihatL1: awal[0], lihatL2: awal[1], atap: p0.tampilan === 'keduanya' ? 1 : 0, musim: p0.musim === 'gugur' ? 1 : 0, angin: 0, ppm: 1, lod: 2, kamera: kamera3, kurangiGerak: p0.kurangiGerak }
   let tundaLarut = 0
+  cahaya.musim(b.musim)
   let siap = false, ikut = true, masukanTerakhir = performance.now()
 
   const aturLod = () => {
     b.ppm = kamera.ppm(rasio())
     const turun = tangga().turunLod || hp ? 1 : 0
-    lodAsli = pilihLod(b.ppm, lodAsli)
+    // Piksel tambahan yang nanti dikecilkan lagi tidak butuh model lebih rinci
+    lodAsli = pilihLod(kamera.ppm(Math.min(rasio(), Math.max(1, devicePixelRatio))), lodAsli)
     b.lod = Math.min(2, Math.max(lodAsli + turun, rinciSiap ? 0 : 1)) as 0 | 1 | 2
   }
   let lodAsli: 0 | 1 | 2 = 2
@@ -164,15 +169,19 @@ function pasang(wadah: HTMLElement, hamparan: HTMLElement, props: { current: Pro
     }
     const atap = b.tampilan === 'keduanya' ? 1 : 0, musim = p.musim === 'gugur' ? 1 : 0
     if (b.atap !== atap) { const d = p.kurangiGerak ? 1 : dt / LAMA_ATAP; b.atap += Math.max(-d, Math.min(d, atap - b.atap)); ubah = true }
-    if (b.musim !== musim) { const d = p.kurangiGerak ? 1 : dt / LAMA_MUSIM; b.musim += Math.max(-d, Math.min(d, musim - b.musim)); latar.lerpColors(LATAR.semi, LATAR.gugur, b.musim); ubah = true }
+    if (b.musim !== musim) { const d = p.kurangiGerak ? 1 : dt / LAMA_MUSIM; b.musim += Math.max(-d, Math.min(d, musim - b.musim)); latar.lerpColors(LATAR.semi, LATAR.gugur, b.musim); cahaya.musim(b.musim); ubah = true }
     if (p.jam.laju > 0 && !p.kurangiGerak) b.angin += dt
     if (kamera.langkah(dt)) ubah = true
     // Transisi di dalam bagian (larut, ganti LOD) butuh beberapa frame lagi sesudah perubahan terakhir
     if (ubah) gelung?.minta()
     // Setelah 60 detik tanpa masukan di pembuka, cukup 30 fps
     if (gelung) gelung.jeda = tangga().jedaMs || (b.pos === 'ringkasan' && performance.now() - masukanTerakhir > 60_000 ? 33 : 0)
+    // Sudah dua bingkai tidak ada yang digambar: adegan diam, jadi haluskan sedikit demi sedikit
+    if (ubah) bingkaiDiam = 0
+    else if (siap && ++bingkaiDiam > 2 && !hp && tangga().mutu !== 'rendah' && !penghalus.selesai) penghalus.langkah(adegan, kamera3)
     return ubah
   }
+  let bingkaiDiam = 0
   const rusak = new Set<string>()
   const perbaruiSatu = (nama: string, x: Bagian) => { try { x.perbarui?.(b) } catch (e) { if (!rusak.has(nama)) { rusak.add(nama); console.error(`perbarui ${nama}`, e) } } }
   const lukis = () => {
@@ -180,6 +189,7 @@ function pasang(wadah: HTMLElement, hamparan: HTMLElement, props: { current: Pro
     kamera.terapkan(kamera3); aturLod()
     for (const [nama, x] of bagian) perbaruiSatu(nama, x)
     renderer.render(adegan, kamera3)
+    bingkaiDiam = 0; penghalus.ulang()
   }
   const piksel = new Uint8Array(4)
   const gambarTunggu = () => {
@@ -307,7 +317,8 @@ function pasang(wadah: HTMLElement, hamparan: HTMLElement, props: { current: Pro
       if (!tetap) {
         const catatan: number[] = [], selesai = performance.now() + (hp ? 120 : 400)
         while (catatan.length < 30 && (catatan.length < (hp ? 5 : 8) || performance.now() < selesai)) { if (!await lanjut()) return; catatan.push(gambarTunggu()) }
-        pengawas.tangga = pilihTangga(median(catatan), Math.min(devicePixelRatio, rasioMaks))
+        // Seperempat tercepat: mesin masih sibuk sehabis memuat, dan itu bukan beban adegan
+        pengawas.puncak = Math.min(TANGGA_UJI, pengawas.tangga = pilihTangga(persentil(catatan, 0.25), hp ? Math.min(devicePixelRatio, rasioMaks) : rasioMaks))
         turunMutu()
       }
       if (!await lanjut()) return
@@ -331,7 +342,7 @@ function pasang(wadah: HTMLElement, hamparan: HTMLElement, props: { current: Pro
       dibuang = true
       rakitan.buang()
       gelung?.buang(); lepas.forEach((f) => f())
-      bagian.forEach((x) => x.buang()); aset.buang(); bahan.buang(); cahaya.buang()
+      bagian.forEach((x) => x.buang()); aset.buang(); bahan.buang(); cahaya.buang(); penghalus.buang()
       renderer.dispose(); if (!renderer.getContext().isContextLost()) renderer.forceContextLoss(); kanvas.remove(); hamparan.replaceChildren()
     },
   }

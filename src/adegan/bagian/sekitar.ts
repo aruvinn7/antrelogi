@@ -4,7 +4,7 @@ import { saring, tulisMatriks } from '../prosedural/bahan'
 import { BENDA, MUKA, pinjamBahanLuar } from '../prosedural/bahan-luar'
 import { menara } from '../prosedural/fasad'
 import { kabutkan, Penyusun } from '../prosedural/penyusun'
-import { BAK, bedengan, JENIS, padang, POHON, semak, type Rumpun } from '../prosedural/taman'
+import { BAK, bedengan, JENIS, padang, POHON, semak, tanamanUtara, type Rumpun } from '../prosedural/taman'
 import { buatTanah } from '../prosedural/tanah'
 import { PELATARAN, tinggiTanah, TROTOAR, Y_TANAH } from '../prosedural/terrain'
 import { buatJatuh, buatPohon, buatRumpun, buatSemak } from '../prosedural/tumbuhan'
@@ -65,9 +65,9 @@ export const buatSekitar: PembuatBagian = (alat) => {
     isi.forEach((p, i) => { const k = p.r / lebar; tulisMatriks(m, i, p.x, p.y ?? tinggiTanah(p.x, p.z) - 0.03, p.z, (i * 2.4) % 6.283, k, p.tegak / tinggi, k); m.setColorAt(i, c.setRGB(p.palet, p.mekar, 0.92 + ((i * 7) % 5) * 0.035)) })
     return m
   }
-  const bedeng = bedengan(), liar = padang(rendah ? 120 : 420, rendah ? 0 : 1900), JAUH = rendah ? 120 : 420
-  const ms = tanam('semak', cadangan.semak, [...semak().map((p, i): Rumpun => ({ ...p, tegak: p.r * (0.95 + ((i * 5) % 7) * 0.07), palet: 0.2 + ((i * 0.618) % 1) * 0.75, mekar: i % 6 === 0 ? 0.6 : 0 })), ...bedeng.semak], 0.78, 0.82)
-  const mb = tanam('bunga', cadangan.rumpun, [...bedeng.bunga, ...liar.slice(0, JAUH)], 0.5, 1), mr = tanam('rumpun', cadangan.rumpun, liar.slice(JAUH), 0.5, 1)
+  const bedeng = bedengan(), utara = tanamanUtara(), liar = padang(rendah ? 120 : 420, rendah ? 0 : 1900), JAUH = rendah ? 120 : 420
+  const ms = tanam('semak', cadangan.semak, [...semak().map((p, i): Rumpun => ({ ...p, tegak: p.r * (0.95 + ((i * 5) % 7) * 0.07), palet: 0.2 + ((i * 0.618) % 1) * 0.75, mekar: i % 6 === 0 ? 0.6 : 0 })), ...bedeng.semak, ...utara.semak], 0.78, 0.82)
+  const mb = tanam('bunga', cadangan.rumpun, [...bedeng.bunga, ...utara.bunga, ...liar.slice(0, JAUH)], 0.5, 1), mr = tanam('rumpun', cadangan.rumpun, liar.slice(JAUH), 0.5, 1)
   mr.visible = false
   const gj = buatJatuh(540, 130), jatuh = new Mesh(gj, luar.jatuh); milik.push(gj); jatuh.name = 'jatuh'; jatuh.matrixAutoUpdate = false; jatuh.frustumCulled = false; if (!rendah) akar.add(jatuh)
 

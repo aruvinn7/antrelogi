@@ -42,7 +42,7 @@ export function letakTerbang(t: number, m: Matrix4): number {
 
 // ---------- awan
 /** x mula, y, z, setengah panjang. */
-export const AWAN = [[8, 23, -33, 8.5], [62, 26, -62, 7.5], [112, 24.5, -36, 6.2], [-20, 17, 106, 7]] as const
+export const AWAN = [[24, 23, -58, 8.5], [62, 26, -62, 7.5], [112, 24.5, -36, 6.2], [-20, 17, 106, 7]] as const
 const X_AWAN = [-84, 122] as const, LAJU_AWAN = 0.75
 /** Satu permukaan dari gabungan beberapa bola: tiap arah ditarik sampai kulit terluar, dasarnya diratakan. */
 export const buatAwan = rakit('maket.awan', (): BufferGeometry => {
@@ -107,7 +107,7 @@ function bayanganMeja(): Mesh {
     fragmentShader: /* glsl */ `
 varying vec2 vP;
 float kotak( vec2 p ) { vec2 q = abs( p ) - vec2( ${(hx - DUDUKAN.bulat).toFixed(2)}, ${(hz - DUDUKAN.bulat).toFixed(2)} ); return length( max( q, 0. ) ) + min( max( q.x, q.y ), 0. ) - ${DUDUKAN.bulat.toFixed(2)}; }
-void main() { float d = max( kotak( vP ), 0. ), e = max( kotak( vP + vec2( 2.6, 5. ) ), 0. );
+void main() { float d = max( kotak( vP ), 0. ), e = max( kotak( vP + vec2( -3.8, 4.1 ) ), 0. );
   float a = .2 * exp( - d / 1. ) + .08 * exp( - e * e / 50. ) + .085 * exp( - e / 7.5 );
   gl_FragColor = vec4( .2, .33, .43, a * ( 1. - smoothstep( ${(L * 0.55).toFixed(1)}, ${L.toFixed(1)}, d ) ) ); }`,
   }))

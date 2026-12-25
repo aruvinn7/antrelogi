@@ -49,7 +49,7 @@ export function Keamanan() {
           return (
             <>
               <path d={`M${tepi(1).join('L')}L${tepi(-1).reverse().join('L')}Z`} className="g-pipa" />
-              <rect x={0} width={l} y={tengah - lewat / 2} height={lewat} fill="var(--color-muda)" />
+              <rect x={0} width={l} y={tengah - lewat / 2} height={lewat} fill="var(--color-laut)" />
               {[-1, 1].map((s) => (
                 <rect key={s} className="g-sempit" x={sempit ? sempit * ruas + sambung / 2 : 0} width={ruas - (sempit ? sambung : sambung / 2)} y={tengah + (s * h(lebarPipa[sempit]!)) / 2 - (s < 0 ? 12 : 0)} height={12} rx={3} />
               ))}
@@ -65,7 +65,7 @@ export function Keamanan() {
                   </g>
                 )
               })}
-              <text x={l - 12} y={tengah + 5} textAnchor="end" className="g-angka">{kecil ? `${orang(k.lewat)} lewat` : `${orang(k.lewat)} orang per jam yang lewat`}</text>
+              <text x={l - 12} y={tengah + 5} textAnchor="end" className="g-angka g-terang">{kecil ? `${orang(k.lewat)} lewat` : `${orang(k.lewat)} orang per jam yang lewat`}</text>
             </>
           )
         }}

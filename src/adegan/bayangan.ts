@@ -21,8 +21,8 @@ export interface OpsiBayangan {
 }
 
 /** Di lantai terminal yang putih, dan di jalan yang lebih gelap. */
-export const BAYANGAN_LANTAI = { kaki: '#8FA1AD', ujung: '#C4D1D8' } as const
-export const BAYANGAN_JALAN = { kaki: '#8C9BA5', ujung: '#A3B1BA' } as const
+export const BAYANGAN_LANTAI = { kaki: '#94A9BB', ujung: '#C3D2DF' } as const
+export const BAYANGAN_JALAN = { kaki: '#8797A6', ujung: '#A0AFBD' } as const
 
 /** Geseran bayangan per meter tinggi, searah x dan z. */
 export const GESER_BAYANGAN = { x: -ARAH_SURYA.x / ARAH_SURYA.y, z: -ARAH_SURYA.z / ARAH_SURYA.y } as const

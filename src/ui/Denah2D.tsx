@@ -1,3 +1,4 @@
+import { alamatMode } from './tautan'
 import { memo, useMemo, type CSSProperties } from 'react'
 import { denah, TAPAK, type Benda } from '../adegan/denah'
 import { jumlahAwal, letakKoperTertinggal, letakTerlambat } from '../adegan/tertinggal'
@@ -73,7 +74,7 @@ const LETAK_TITIK: Record<PosTur, { x: number; z: number; l: 1 | 2 }> = {
 
 export function Denah2D() {
   const lantai = gunakanKeadaan((s) => s.lantai)
-  const pos = gunakanKeadaan((s) => (s.halaman === 'tur' ? s.pos : null))
+  const pos = gunakanKeadaan((s) => s.pos)
   const rekaman = gunakanKeadaan((s) => s.rekaman)
   const jam = gunakanKeadaan((s) => Math.floor(s.jam / 10) * 10)
   const awal = gunakanKeadaan((s) => (s.rekamanAwal === s.rekaman ? null : s.rekamanAwal))
@@ -89,7 +90,7 @@ export function Denah2D() {
   const tinggi = 12 - atas
   const letak = (x: number, z: number, y: number): CSSProperties => ({ left: `${((px(x, z) - kiri) / lebar) * 100}%`, top: `${((py(z, y) - atas) / tinggi) * 100}%` })
   // Sama dengan adegan 3D: titik bernomor di ringkasan, keterangan keadaan di dalam pos
-  const diPos = pos !== null && pos !== 'ringkasan'
+  const diPos = pos !== 'ringkasan'
   const ada = (l: 1 | 2) => dua || lantai === `l${l}`
 
   return (
@@ -120,7 +121,7 @@ export function Denah2D() {
       {URUTAN.map((p, i) => {
         const { x, z, l } = LETAK_TITIK[p]
         return !diPos && ada(l) ? (
-          <a key={p} className="titik ada" href={`#${p}`} aria-label={`Pos ${i + 1}: ${naskah.pos[p].nama}`} style={letak(x, z, l === 2 ? angkat : 0)}>
+          <a key={p} className="titik ada" href={alamatMode(p)} aria-label={`Pos ${i + 1}: ${naskah.pos[p].nama}`} style={letak(x, z, l === 2 ? angkat : 0)}>
             <span className="titik-bulat">{i + 1}</span>
             <span className="titik-nama" aria-hidden="true">
               {naskah.pos[p].nama}

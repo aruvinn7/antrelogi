@@ -3,6 +3,7 @@ import { denah, Y_LANTAI2 } from '../denah'
 import { rakit } from '../rakit'
 import { mulus, simplex } from './kebisingan'
 import { sebar } from './sebaran'
+import { diKolam, HOTEL, KAFE, KOLAM, PERON, PLAZA, POHON_UTARA, TEROWONGAN, tepiKolam } from './rencana-utara'
 import { ALAS, DEPAN, jarakBangunan, jarakKotak, PELATARAN, PUTARAN, SEED, TROTOAR } from './terrain'
 
 /** Rencana taman: letak dan sifat semua tanaman luar. Dipakai adegan (sekitar.ts) dan pelukis tanah (lukis-luar.ts), jadi tanpa three dan DOM. */
@@ -10,7 +11,7 @@ const APRON = denah.benda('apron').x0
 /** Ruang di muka lantai 1 yang terbuka: tidak boleh ada pohon atau semak tinggi di sini. */
 export const TAPAK_KOSONG = { x0: -14, x1: 36, z0: 14, z1: 30 } as const
 export const JENIS = ['pohon-bulat', 'pohon-rindang', 'pohon-tinggi', 'pohon-sakura', 'pohon-cemara'] as const
-const SAKURA = 3, CEMARA = 4
+const SAKURA = 3, CEMARA = 4, LEWAT = 43
 /** Jari-jari tajuk model (m). */
 const JARI = [1.6, 1.95, 1.2, 1.85, 1.4] as const
 export interface Pohon {
@@ -20,14 +21,17 @@ export interface Pohon {
   /** bagian tajuk yang berbunga di musim semi */ mekar: number
   terang: number
 }
-/** Letak dari denah; jenisnya berkelompok seperti ditanam per petak, bukan acak per pohon. */
+/** Letak dari denah; jenisnya berkelompok seperti ditanam per petak, bukan acak per pohon. Di utara jenisnya ditentukan rencana-utara.ts. */
 export const POHON: readonly Pohon[] = (() => {
-  const r = acak(SEED), petak = simplex(SEED + 31), nada = simplex(SEED + 32)
+  const rs = acak(SEED), ru = acak(SEED + 33), petak = simplex(SEED + 31), nada = simplex(SEED + 32), utara = new Map(POHON_UTARA.map((p) => [`${p[0]} ${p[1]}`, p[3]]))
+  for (let i = 0; i < LEWAT; i++) rs() // supaya pohon di selatan tetap persis seperti sebelum pohon utara punya angka acak sendiri
   return denah.pohon.map((p) => {
+    const tentu = utara.get(`${p.x} ${p.z}`), r = tentu === undefined ? rs : ru
     const n = petak(p.x / 21, p.z / 15) * 0.5 + 0.5 + (r() - 0.5) * 0.5, belakang = p.z < -45
     let jenis = n < 0.22 ? CEMARA : n < 0.44 ? 0 : n < 0.62 ? 1 : n < 0.8 ? SAKURA : 2
     if (jenis === CEMARA && !belakang && r() < 0.6) jenis = 0
     if (jenis === 2 && p.r > 1.85) jenis = 1
+    if (tentu !== undefined) jenis = tentu
     const hutan = p.z < -15 && p.x > -36, k = (p.r / JARI[jenis]!) * (0.98 + r() * 0.24) * (jenis === 2 ? 0.86 : 1), u = r()
     const palet = [0.55, 0.36, 0.3, 0.76, 0][jenis]! + nada(p.x / 14, p.z / 14) * 0.17 + (r() - 0.5) * 0.2
     return { x: p.x, z: p.z, r: p.r, jenis, k, ky: k * (0.92 + r() * 0.3) * (hutan ? 0.94 : 1), putar: (r() - 0.5) * 1.2, palet: jenis === CEMARA || u < 0.07 ? 0 : Math.min(1, Math.max(0.16, palet)), mekar: jenis === SAKURA ? 0.82 + r() * 0.18 : 0, terang: 0.92 + r() * 0.16 }
@@ -64,6 +68,28 @@ export function bedengan(): { semak: Rumpun[]; bunga: Rumpun[] } {
   const dek = denah.benda('dek-turun')
   for (const z of BAK_DEK) for (let i = 0; i < 4; i++) s.push({ x: dek.x1 - 0.575 + (i % 2 ? 0.08 : -0.08), y: Y_LANTAI2 + 0.66, z: z - 0.54 + i * 0.36, r: 0.36, tegak: 0.4 + (i % 3) * 0.06, palet: 0.3 + i * 0.16, mekar: i === 2 ? 0.5 : 0 })
   return { semak: s, bunga: b }
+}
+/** Tanaman yang ditata di utara: rumpun air dan semak di tepi kolam, bunga di muka hotel, kafe, dan pelataran stasiun. */
+export function tanamanUtara(): { semak: Rumpun[]; bunga: Rumpun[] } {
+  const r = acak(SEED + 60), s: Rumpun[] = [], b: Rumpun[] = [], tepi = tepiKolam(80, 0.55)
+  tepi.forEach(([x, z], i) => {
+    if (i % 80 === 0 && i || Math.abs(x - KOLAM.jembatan) < 1.9) return
+    const u = Math.sin(i * 0.43) + Math.sin(i * 0.19 + 1) // berkelompok, dengan sela supaya airnya terlihat
+    if (u > 0.55) { b.push({ x: x + (r() - 0.5) * 0.3, y: 0.02, z: z + (r() - 0.5) * 0.3, r: 0.5 + r() * 0.2, tegak: 0.75 + r() * 0.5, palet: 0.5, mekar: i % 4 === 0 ? 1 : 0 }) }
+    else if (u < -1.1 && i % 2) s.push({ x, y: 0, z, r: 0.5 + r() * 0.2, tegak: 0.5 + r() * 0.2, palet: 0.3 + r() * 0.6, mekar: i % 3 === 0 ? 0.7 : 0 })
+  })
+  /** Satu baris semak dan bunga berseling. */
+  const baris = (x0: number, x1: number, z: number, tiap = 0.62) => { for (let x = x0, i = 0; x <= x1; x += tiap, i++) if (i % 4 === 3) b.push({ x, y: 0.05, z, r: 0.44, tegak: 0.5, palet: 0.5, mekar: 1 }); else s.push({ x, y: 0.02, z, r: 0.46 + r() * 0.1, tegak: 0.5 + r() * 0.12, palet: 0.25 + r() * 0.6, mekar: i % 5 === 0 ? 0.6 : 0 }) }
+  baris(HOTEL.x0 + 0.5, -30.2, HOTEL.z1 + 0.6); baris(-27.2, HOTEL.x1 - 0.4, HOTEL.z1 + 0.6)
+  baris(KAFE.x0 + 0.2, KAFE.x1 - 0.2, KAFE.z0 - 0.45)
+  baris(PERON.x0 + 0.6, PERON.x0 + 11, PERON.z0 - 0.7, 0.9)
+  baris(PLAZA.x0 + 2, PLAZA.x1 - 0.8, PLAZA.z0 + 0.6)
+  // atap hijau hotel, kafe, dan terowongan, serta bak bundar di pelataran
+  const atas = (x0: number, x1: number, z0: number, z1: number, y: number, n: number) => { for (let i = 0; i < n; i++) { const q = { x: x0 + r() * (x1 - x0), z: z0 + r() * (z1 - z0), y }; if (i % 3) s.push({ ...q, r: 0.4 + r() * 0.3, tegak: 0.4 + r() * 0.3, palet: 0.2 + r() * 0.7, mekar: i % 4 === 0 ? 0.7 : 0 }); else b.push({ ...q, r: 0.5, tegak: 0.5, palet: 0.5, mekar: 1 }) } }
+  atas(HOTEL.x0 + 1, HOTEL.x0 + 4.3, HOTEL.z0 + 1.2, HOTEL.z1 - 1, HOTEL.h - 0.45, 12); atas(KAFE.x0 - 0.1, KAFE.x1 - 1, KAFE.z1 - 0.3, KAFE.z1 + 0.9, KAFE.h, 11); atas(KAFE.x0 - 0.1, KAFE.x1 - 1.4, KAFE.z0 + 0.1, KAFE.z0 + 1.5, KAFE.h, 9)
+  atas(TEROWONGAN.x0 + 0.8, TEROWONGAN.x1 - 0.6, TEROWONGAN.z0 + 0.7, TEROWONGAN.z1 - 0.7, TEROWONGAN.h - 0.2, 12)
+  for (let i = 0; i < 7; i++) { const a = i * 0.8976; s.push({ x: 29.6 + 1.05 * Math.cos(a), y: 0.5, z: -48.4 + 1.05 * Math.sin(a), r: 0.55, tegak: 0.55 + r() * 0.15, palet: 0.35 + (i % 3) * 0.2, mekar: i % 2 ? 0.8 : 0 }) }
+  return { semak: s, bunga: b.filter((q) => (q.y ?? 0) > 1 || !diKolam(q.x, q.z)) }
 }
 /** Rumpun rumput tinggi dan bunga liar. Yang pertama `jauh` buah tetap digambar dari jauh; sisanya hanya saat dekat. */
 export function padang(jauh: number, dekat: number): Rumpun[] {

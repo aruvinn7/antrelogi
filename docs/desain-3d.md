@@ -563,21 +563,19 @@ Pengaruh piksel di Radeon [U]: tanpa MSAA 2,2 ms; MSAA 3,9; rasio 1,25 5,8; rasi
 
 ### 8.3 Mutu adaptif
 
-Kalibrasi 8 frame adegan asli di balik denah 2D, lalu pilih tangga tertinggi dengan median ≤ 11 ms. Saat berjalan, turun satu tangga bila median > 14 ms selama 2 detik; naik hanya bila ukuran layar berubah. Tidak ada tangga yang mengompilasi shader baru.
+Kalibrasi memakai adegan asli di balik denah 2D. Rasio piksel di atas 1 hanya dipilih bila perkiraannya ≤ 11 ms; selain itu tetap di rasio 1 dengan model rinci sampai 26 ms, karena sehabis memuat mesin masih sibuk dan ukurannya terlalu besar. Saat berjalan, turun satu tangga bila tersendat selama 2 detik; bila turun tidak menolong, mutunya dikembalikan. Naik lagi sesudah 5 detik lancar, paling tinggi ke hasil kalibrasi. Tangga dan batasnya ada di `src/adegan/mutu.ts`.
 
 | Tangga | Yang berubah |
 |---|---|
-| 0 | Rasio piksel 2; semua fitur |
-| 1 | Rasio 1,25 |
-| 2 | Rasio 1; normal, tekstur kain, dan ayunan pohon mati |
-| 3 | LOD turun satu tingkat; lalu lintas latar separuh; environment mati |
-| 4 | Orang 500; bayangan planar menjadi bercak; kaca buram |
-| 5 | Orang 250; 30 fps |
-| 6 | Tawarkan denah 2D |
+| 0, 1, 2 | Rasio piksel 2; 1,5; 1,25; semua fitur |
+| 3 | Rasio 1; semua fitur (laptop dengan kartu grafis terpadu) |
+| 4 | Rasio 0,85; semua fitur |
+| 5 | Rasio 0,75; mutu rendah, LOD turun satu tingkat |
+| 6 | Seperti 5, 30 fps |
 
 ### 8.4 Render sesuai kebutuhan
 
-Adegan hanya digambar bila ada alasan: jam berjalan, kamera, transisi, atau sentuhan. **Dijeda berarti 0 frame.** Lalu lintas latar saja tidak cukup menjadi alasan; ia ikut berhenti saat dijeda. Berhenti juga saat tab tersembunyi atau kanvas di luar layar. Setelah 60 detik tanpa masukan di `ringkasan`, laju turun ke 30 fps.
+Adegan hanya digambar bila ada alasan: jam berjalan, kamera, transisi, atau sentuhan. **Dijeda berarti 0 frame**, sesudah 8 gambar tambahan yang dirata-ratakan untuk menghaluskan tepi. Lalu lintas latar saja tidak cukup menjadi alasan; ia ikut berhenti saat dijeda. Berhenti juga saat tab tersembunyi atau kanvas di luar layar. Setelah 60 detik tanpa masukan di `ringkasan`, laju turun ke 30 fps.
 
 ### 8.5 Urutan muat
 

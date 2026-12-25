@@ -14,6 +14,7 @@ export const syarat: Record<PosTur, (t: Temuan) => boolean> = {
   gate: ({ T5: { nilai: n } }) => n.hanyaJadwal.rata < Math.min(n.hanyaSatuAntrean.rata, n.hanyaTempatBaki.rata) && n.jadwalDanTempatBaki.rata < n.hanyaJadwal.rata,
 }
 
+/** Pengganti judul pelajaran bila temuannya berubah arah. */
 export const judulPengganti: Record<PosTur, (t: Temuan) => string> = {
   datang: () => 'Penumpang menumpuk di satu puncak',
   checkin: ({ T1: { nilai: n } }) => hampirSamaMenit(n.tungguRataBanyak.rata, n.tungguRataSatu.rata) ? 'Bentuk antrean hampir tidak berpengaruh' : n.tungguRataSatu.rata < n.tungguRataBanyak.rata ? 'Satu antrean lebih cepat' : 'Banyak antrean lebih cepat',
@@ -23,21 +24,5 @@ export const judulPengganti: Record<PosTur, (t: Temuan) => string> = {
   gate: () => 'Antreannya hanya berpindah tempat',
 }
 
-/** Indeks jawaban tebakan, dihitung dari temuan. */
-export const jawaban: Record<PosTur, (t: Temuan) => number> = {
-  datang: (t) => Math.min(t.T0.nilai.jumlahPuncak, 2),
-  checkin: ({ T1: { nilai: n } }) => (hampirSamaMenit(n.tungguRataBanyak.rata, n.tungguRataSatu.rata) ? 2 : n.tungguRataSatu.rata < n.tungguRataBanyak.rata ? 0 : 1),
-  jadwal: ({ T2: { nilai: n } }) => (hampirSamaMenit(n.tungguRataJadwalRata.rata, n.tungguRataIkutGelombang.rata) ? 2 : n.tungguRataIkutGelombang.rata < n.tungguRataJadwalRata.rata ? 1 : 0),
-  keamanan: ({ T3: { nilai: n } }) => {
-    const terbaik = Math.max(n.tambahXray.rata, n.tambah1TempatBaki.rata)
-    return hampirSamaJumlah(n.dasar.rata, terbaik) ? 2 : terbaik === n.tambahXray.rata ? 0 : 1
-  },
-  koper: ({ T4: { nilai: n } }) => {
-    const terbaik = Math.min(n.koperTertinggalBan2xCepat.rata, n.koperTertinggalIkutGelombang.rata)
-    return hampirSamaJumlah(n.koperTertinggalAwal.rata, terbaik) ? 2 : terbaik === n.koperTertinggalBan2xCepat.rata ? 0 : 1
-  },
-  gate: ({ T5: { nilai: n } }) => {
-    const p = [n.hanyaSatuAntrean.rata, n.hanyaJadwal.rata, n.hanyaTempatBaki.rata]
-    return p.indexOf(Math.min(...p))
-  },
-}
+/** Indeks jawaban atas satu-satunya tebakan, dihitung dari temuan. */
+export const jawabanCheckin = ({ T1: { nilai: n } }: Temuan) => (hampirSamaMenit(n.tungguRataBanyak.rata, n.tungguRataSatu.rata) ? 2 : n.tungguRataSatu.rata < n.tungguRataBanyak.rata ? 0 : 1)

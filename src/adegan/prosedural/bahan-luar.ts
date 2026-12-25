@@ -7,6 +7,7 @@ import { ALAS } from './terrain'
 import { ARAH_SURYA } from '../cahaya'
 import { MAKRO, UBIN_RINCI, ukuranLuar } from './lukis-luar'
 import { BARIS, KOLOM, SEL } from './lukis-daun'
+import { uBias } from '../tekstur'
 import { muatTeksturLuar } from './tekstur-luar'
 import { LAJUR_MAKRO } from './rencana-jalan'
 
@@ -44,8 +45,8 @@ const A = denah.benda('apron'), BT = BATAS.T // batas peta cahaya tanah milik pe
 const MUKA_F = /* glsl */ `
 float jenis = floor( vJenis + .5 ); vec2 goyah = vec2( 0. );
 vec2 pm = vDunia.y > 3. ? vec2( vDunia.z - ${ALAS.z0.toFixed(1)}, vDunia.x + uLayang ) : vDunia.xz - vec2( ${ALAS.x0.toFixed(1)}, ${ALAS.z0.toFixed(1)} );
-vec3 makro = texture2D( uMakro, pm / vec2( ${MAKRO.lebar.toFixed(1)}, ${MAKRO.tinggi.toFixed(1)} ) ).rgb;
-vec4 rinci = texture2D( uRinci, vDunia.xz * ${(1 / UBIN_RINCI).toFixed(4)} ) - .5;
+vec3 makro = texture2D( uMakro, pm / vec2( ${MAKRO.lebar.toFixed(1)}, ${MAKRO.tinggi.toFixed(1)} ), uBias ).rgb;
+vec4 rinci = texture2D( uRinci, vDunia.xz * ${(1 / UBIN_RINCI).toFixed(4)}, uBias ) - .5;
 vec3 w = makro;
 if ( jenis < .5 ) w *= 1. + 1.15 * rinci.r;
 else if ( jenis < 1.5 ) {
@@ -97,7 +98,7 @@ vec3 nD = normalize( cross( dFdx( vDunia ), dFdy( vDunia ) ) ), nA = abs( nD );
 vec2 ud = nA.y > .6 ? vDunia.xz : nA.x > nA.z ? vDunia.zy : vDunia.xy;
 vec3 w = vColor.rgb;
 if ( jenis > .5 ) {
-  vec4 rinci = texture2D( uRinci, ud * ${(1 / UBIN_RINCI).toFixed(4)} ) - .5;
+  vec4 rinci = texture2D( uRinci, ud * ${(1 / UBIN_RINCI).toFixed(4)}, uBias ) - .5;
   if ( jenis < 1.5 ) {
     // satu sampel saja: alur air tegak di dinding, noda lebar di muka datar
     float alir = texture2D( uRinci, nA.y > .6 ? ud * .021 : vec2( ud.x * .23, ud.y * .011 ) ).g - .5;
@@ -130,6 +131,8 @@ const S = ARAH_SURYA.clone().normalize(), SURYA_V = `vec3( ${S.x.toFixed(4)}, ${
  * Kartu daun. Atribut (pohon.py dan tumbuhan.ts): color = (matahari, langit, acak kartu atau rona kayu), aData = (1, kayu, lentur, ikut musim).
  * instanceColor bukan warna: (palet gugur 0..1, bagian berbunga 0..1, terang). Cahaya dan warna dihitung per verteks; fragmen hanya satu sampel.
  */
+/** Terang-gelap model pohon dipanggang untuk matahari pohon.py; seluruh tanaman diputar supaya sisi terangnya menghadap ARAH_SURYA. */
+const PUTAR = Math.atan2(ARAH_SURYA.z, ARAH_SURYA.x) - Math.atan2(0.62, 0.3), PUTAR_V = `mat3( ${Math.cos(PUTAR).toFixed(5)}, 0., ${Math.sin(PUTAR).toFixed(5)}, 0., 1., 0., ${(-Math.sin(PUTAR)).toFixed(5)}, 0., ${Math.cos(PUTAR).toFixed(5)} )`
 const DAUN_V = /* glsl */ `
 attribute vec4 aData;
 uniform float uMusim; uniform float uAngin;
@@ -144,7 +147,7 @@ void main() {
   #ifdef USE_INSTANCING_COLOR
     sifat = instanceColor;
   #endif
-  vec3 asal = M[ 3 ].xyz, n = normalize( mat3( M ) * normal ); vec4 p = M * vec4( position, 1. );
+  vec3 asal = M[ 3 ].xyz, n = normalize( mat3( M ) * ( ${PUTAR_V} * normal ) ); vec4 p = M * vec4( ${PUTAR_V} * position, 1. );
   float h = acak( floor( asal.xz * 8. ) ), h2 = fract( h * 57.31 ), kayu = aData.y, kartu = color.b;
   // tiap pohon, lalu tiap gugusan, berganti pada saatnya sendiri
   float m = smoothstep( 0., 1., clamp( uMusim * 1.7 - h * .4 - kartu * .3, 0., 1. ) ) * step( .1, aData.w ), hijauTetap = step( aData.w, .1 );
@@ -168,7 +171,7 @@ void main() {
   vUv = vec4( u, tipis, kayu );
 
   float nl = dot( n, ${SURYA_V} ), surya = color.r * ( max( 0., nl * .8 + .2 ) * .92 + max( 0., -nl ) * .2 * ( 1. - kayu ) );
-  vec3 cahaya = ( ( .24 + .52 * color.g ) * ( .84 + .16 * n.y ) * vec3( .9, 1., 1.06 ) + surya * vec3( 1.1, 1.02, .84 ) ) * sifat.z;
+  vec3 cahaya = ( ( .24 + .52 * color.g ) * ( .84 + .16 * n.y ) * vec3( .9, 1., 1.06 ) + surya * mix( vec3( 1.1, 1.02, .84 ), vec3( 1.24, 1.02, .7 ), uMusim ) ) * sifat.z;
   if ( kayu > .5 ) { vA = mix( ${lin('#8C705A')}, ${lin('#EDEBE4')}, kartu ) * cahaya; vB = vec3( uv.x, p.y, h ); vK = vec3( kartu ); }
   else {
     vec3 a = mix( ${lin('#8AB26A')}, ${lin('#6A9E5E')}, h2 ), b = mix( ${lin('#B6D388')}, ${lin('#98C67C')}, h2 );
@@ -183,11 +186,11 @@ void main() {
 }
 `
 const DAUN_F = /* glsl */ `
-uniform sampler2D uGugus; uniform sampler2D uDaun; uniform float uSerat;
+uniform sampler2D uGugus; uniform sampler2D uDaun; uniform float uSerat; uniform float uBias;
 varying vec4 vUv; varying vec3 vA; varying vec3 vB; varying vec3 vK;
 void main() {
   #include <clipping_planes_fragment>
-  vec4 t = texture2D( uGugus, vUv.xy );
+  vec4 t = texture2D( uGugus, vUv.xy, uBias );
   if ( vUv.w > .5 ) {
     float serat = textureLod( uDaun, vK.x > .7 ? vec2( vB.x * .1, vB.y * .42 + vB.z ) : vec2( vB.x * .7 + vB.z, vB.y * .16 ), uSerat ).r - .5;
     gl_FragColor = vec4( vA * ( vK.x > .7 ? 1. - .6 * smoothstep( .12, .2, serat ) : 1. + 1.3 * serat ), 1. );
@@ -242,7 +245,7 @@ export function pinjamBahanLuar(alat: Alat): BahanLuar {
   const rendah = alat.mutu === 'rendah' || layarKecil(), putih = new DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); putih.needsUpdate = true
   const tekstur = muatTeksturLuar(rendah), { rinci, daun, gugus, serakan, makro } = tekstur, nDaun = ukuranLuar(rendah).daun
   alat.tunggu?.(tekstur.siap)
-  const u: Record<string, IUniform> = { uMakro: { value: makro }, uRinci: { value: rinci }, uDaun: { value: daun }, uPetaA: { value: petaTapak(alat, putih) }, uLayang: { value: MAKRO.lajur - LAJUR_MAKRO.x0 }, uGugus: { value: gugus }, uSerakan: { value: serakan }, uMusim: { value: 0 }, uAngin: { value: 0 }, uSkalaHelai: { value: new Vector2(0.3, 0) }, uSerat: { value: 0 }, uHelai: { value: 0.3 } }
+  const u: Record<string, IUniform> = { uMakro: { value: makro }, uRinci: { value: rinci }, uDaun: { value: daun }, uPetaA: { value: petaTapak(alat, putih) }, uLayang: { value: MAKRO.lajur - LAJUR_MAKRO.x0 }, uGugus: { value: gugus }, uSerakan: { value: serakan }, uMusim: { value: 0 }, uAngin: { value: 0 }, uSkalaHelai: { value: new Vector2(0.3, 0) }, uSerat: { value: 0 }, uHelai: { value: 0.3 }, uBias }
   const buat = (nama: string, kepala: string, warna: string, ao: string) => {
     const m = new MeshLambertMaterial({ vertexColors: true }); m.name = nama
     m.customProgramCacheKey = () => nama
@@ -255,8 +258,8 @@ export function pinjamBahanLuar(alat: Alat): BahanLuar {
     }
     return m
   }
-  const muka = buat('luar-muka', `uniform sampler2D uMakro; uniform sampler2D uRinci; uniform sampler2D uPetaA; uniform float uLayang;\nuniform sampler2D uSerakan; uniform sampler2D uDaun; uniform float uMusim; uniform vec2 uSkalaHelai;\n${GARIS}${GUGUR}`, MUKA_F, MUKA_AO)
-  const benda = buat('luar-benda', 'uniform sampler2D uRinci; uniform sampler2D uDaun; uniform float uMusim;\n', BENDA_F, `// sisi teduh menerima pantulan langit dan tanah yang pucat: sedikit lebih terang dan sejuk, bukan abu mati
+  const muka = buat('luar-muka', `uniform sampler2D uMakro; uniform sampler2D uRinci; uniform sampler2D uPetaA; uniform float uLayang;\nuniform sampler2D uSerakan; uniform sampler2D uDaun; uniform float uMusim; uniform vec2 uSkalaHelai; uniform float uBias;\n${GARIS}${GUGUR}`, MUKA_F, MUKA_AO)
+  const benda = buat('luar-benda', 'uniform sampler2D uRinci; uniform sampler2D uDaun; uniform float uMusim; uniform float uBias;\n', BENDA_F, `// sisi teduh menerima pantulan langit dan tanah yang pucat: sedikit lebih terang dan sejuk, bukan abu mati
 reflectedLight.indirectDiffuse *= vData.x * mix( vec3( 1.05, 1.09, 1.12 ), vec3( 1. ), clamp( reflectedLight.directDiffuse.g * 5. / max( diffuseColor.g, .05 ), 0., 1. ) );`)
   /** Tepi daun dihaluskan MSAA lewat alphaToCoverage; alfa kanvas dibiarkan 1 supaya halaman di belakangnya tidak tembus. */
   const kartu = (nama: string, vertexShader: string, fragmentShader: string, vertexColors: boolean) => {

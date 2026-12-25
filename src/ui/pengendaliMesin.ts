@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import { gunakanKeadaan, kondisiAdegan, type Keadaan } from '../keadaan'
-import { samaKendali } from '../konten/simulator'
+import { kendaliAwal, samaKendali } from '../konten/simulator'
 import { buatKlienMesin, PermintaanUsang } from '../mesin/klien'
 import { JUMLAH_VARIASI } from '../mesin/tetapan'
 import { KENDALI_AWAL, type Hasil, type Kendali, type KlienMesin } from '../mesin/tipe'
@@ -21,13 +21,14 @@ export function sambungkanMesin(buat: () => KlienMesin = () => buatKlienMesin())
   const atur = gunakanKeadaan.setState
   const baca = gunakanKeadaan.getState
   let berhenti = false
-  let awal: Promise<Hasil> | null = null
-  let variasi = VARIASI_PENUH
-  let diminta: Kendali | null = null
-  let rekamanDiminta: ReturnType<typeof kondisiAdegan> | null = null
+  const awal = new Map<number, Promise<Hasil>>()
+  let hemat = false
+  /** Tantangan dinilai dari semua pagi, juga di perangkat lambat. */
+  const variasi = () => (hemat && !baca().tantangan ? VARIASI_HEMAT : VARIASI_PENUH)
+  let diminta: { k: Kendali; variasi: number } | null = null
+  let rekamanDiminta: Kendali | null = null
   let tunda: ReturnType<typeof setTimeout> | undefined
 
-  const kondisiAwal = (k: ReturnType<typeof kondisiAdegan>) => !k.coba && samaKendali(k.kendali, KENDALI_AWAL)
   /** Pembanding, bila pengunjung langsung membuka kondisi lain. Kalah oleh permintaan yang lebih baru, lalu dicoba lagi sesudahnya. */
   function rekamAwal() {
     if (baca().rekamanAwal) return
@@ -38,13 +39,15 @@ export function sambungkanMesin(buat: () => KlienMesin = () => buatKlienMesin())
   function rekam(s: Keadaan) {
     if (s.halaman === 'metodologi') return
     const k = kondisiAdegan(s)
-    if (rekamanDiminta && samaKendali(rekamanDiminta.kendali, k.kendali) && rekamanDiminta.coba?.xray === k.coba?.xray && rekamanDiminta.coba?.ban === k.coba?.ban) return
-    rekamanDiminta = k
+    // X-ray dan ban dari tur sama artinya dengan tuas di simulator
+    const isi: Kendali = { ...k.kendali, ...k.coba }
+    if (rekamanDiminta && samaKendali(rekamanDiminta, isi)) return
+    rekamanDiminta = isi
     atur({ statusRekaman: 'menghitung' })
     adegan.rekaman(k.kendali, undefined, k.coba).then(
       (rekaman) => {
         if (berhenti) return
-        if (kondisiAwal(k)) atur({ rekaman, rekamanAwal: rekaman, statusRekaman: 'siap' })
+        if (kendaliAwal(isi)) atur({ rekaman, rekamanAwal: rekaman, statusRekaman: 'siap' })
         else {
           atur({ rekaman, statusRekaman: 'siap' })
           rekamAwal()
@@ -58,35 +61,38 @@ export function sambungkanMesin(buat: () => KlienMesin = () => buatKlienMesin())
     )
   }
 
-  function ambilAwal(): Promise<Hasil> {
-    if (awal) return awal
-    const janji = (async () => {
-      const mulai = performance.now()
-      const h = await penghitung.hasil(KENDALI_AWAL, VARIASI_PENUH)
-      if (performance.now() - mulai <= BATAS_LAMBAT) return h
-      variasi = VARIASI_HEMAT
-      return penghitung.hasil(KENDALI_AWAL, VARIASI_HEMAT)
-    })()
-    awal = janji
-    janji.catch(() => {
-      awal = null
-    })
+  function ambilAwal(n: number): Promise<Hasil> {
+    let janji = awal.get(n)
+    if (!janji) {
+      janji = penghitung.hasil(KENDALI_AWAL, n)
+      awal.set(n, janji)
+      janji.catch(() => awal.delete(n))
+    }
     return janji
   }
 
   async function hitung() {
     const k = baca().kendali
-    if (diminta === k) return
-    diminta = k
+    if (diminta?.k === k && diminta.variasi === variasi()) return
+    const ini = { k, variasi: variasi() }
+    diminta = ini
     atur({ statusHasil: 'menghitung' })
     try {
-      const hasilAwal = await ambilAwal()
-      if (berhenti || diminta !== k) return
-      const hasil = samaKendali(k, KENDALI_AWAL) ? hasilAwal : await penghitung.hasil(k, variasi)
-      if (berhenti || diminta !== k) return
+      const mulai = performance.now()
+      const baru = !awal.has(ini.variasi)
+      let hasilAwal = await ambilAwal(ini.variasi)
+      if (berhenti || diminta !== ini) return
+      if (baru && !hemat && performance.now() - mulai > BATAS_LAMBAT) {
+        hemat = true
+        ini.variasi = variasi()
+        hasilAwal = await ambilAwal(ini.variasi)
+        if (berhenti || diminta !== ini) return
+      }
+      const hasil = kendaliAwal(k) ? hasilAwal : await penghitung.hasil(k, ini.variasi)
+      if (berhenti || diminta !== ini) return
       atur({ hasilAwal, hasil, hasilUntuk: k, statusHasil: 'siap' })
     } catch (g) {
-      if (abaikan(g) || diminta !== k) return
+      if (abaikan(g) || diminta !== ini) return
       diminta = null
       atur({ statusHasil: 'gagal' })
     }
@@ -94,7 +100,7 @@ export function sambungkanMesin(buat: () => KlienMesin = () => buatKlienMesin())
 
   function periksa(s: Keadaan, lama?: Keadaan) {
     if (!lama || s.halaman !== lama.halaman || s.pos !== lama.pos || s.sakelar !== lama.sakelar || s.sisi !== lama.sisi || s.kendali !== lama.kendali) rekam(s)
-    if (s.halaman === 'simulator' && (!lama || s.halaman !== lama.halaman || s.kendali !== lama.kendali)) {
+    if (s.halaman === 'simulator' && (!lama || s.halaman !== lama.halaman || s.kendali !== lama.kendali || s.tantangan !== lama.tantangan)) {
       clearTimeout(tunda)
       tunda = setTimeout(hitung, 120)
     }

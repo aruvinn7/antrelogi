@@ -4,6 +4,15 @@ import { isiTekstur, JUMLAH_LAPIS, type IsiTekstur, type UkuranTekstur } from '.
 
 export * from './tekstur-data'
 
+/**
+ * Ketajaman pilihan mip: 1 = bawaan GPU, lebih kecil = lebih tajam. Kamera ortografik dan tepinya bersampel empat, jadi 0,7 belum berkelip.
+ * Gambar diam dirata-ratakan dari beberapa geseran (gambar.ts), jadi boleh jauh lebih tajam.
+ */
+export const TAJAM = { jalan: 0.7, diam: 0.42 } as const
+/** Dipakai bersama semua bahan: `uTajam` pengali turunan UV, `uBias` padanannya dalam tingkat mip. */
+export const uTajam = { value: TAJAM.jalan as number }, uBias = { value: Math.log2(TAJAM.jalan) }
+export function aturTajam(k: number): void { uTajam.value = k; uBias.value = Math.log2(k) }
+
 function jadikan(d: Uint8Array<ArrayBuffer> | null, w: number, h: number, warna: boolean, anisotropi: number): DataTexture {
   const t = new DataTexture(d, w, h, RGBAFormat, UnsignedByteType)
   t.wrapS = t.wrapT = RepeatWrapping

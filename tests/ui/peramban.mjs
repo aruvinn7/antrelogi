@@ -1,4 +1,4 @@
-/** Pemeriksaan di Edge; server harus sudah jalan. node tests/ui/peramban.mjs <desktop|hp|semua> [alamat] [folder gambar] [3d]
+/** Pemeriksaan di Edge; server harus sudah jalan. node tests/ui/peramban.mjs <desktop|hp|kecil|alur|semua> [alamat] [folder gambar] [3d]
  * Tanpa "3d", berkas adegan diblokir: antarmuka harus tetap utuh dengan denah 2D (KP-02, KP-14). */
 import { mkdirSync, readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
@@ -9,7 +9,12 @@ const axe = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.mi
 const UKURAN = { desktop: { width: 1366, height: 768 }, hp: { width: 390, height: 844 }, kecil: { width: 360, height: 640 } }
 const POS = ['datang', 'checkin', 'jadwal', 'keamanan', 'koper', 'gate']
 mkdirSync(folder, { recursive: true })
+const PERBAIKAN = '?penumpang=100&antrean=banyak&loket=6&jadwal=gelombang&jalur=2&baki=3'
+const SENDIRI = '?penumpang=100&antrean=banyak&loket=6&jadwal=sendiri&jalur=2&baki=3&petugas=585783&xray=2&ban=2'
 const masalah = []
+const cek = (benar, pesan) => benar || masalah.push(pesan)
+/** Hasil sudah dihitung untuk rancangan yang tampil. */
+const hasil = (p) => p.locator('.kartu-gulir .awal-kini b').first().filter({ hasText: /\d/ }).waitFor({ timeout: 30000 })
 const browser = await chromium.launch({ channel: 'msedge' })
 
 async function jalankan(nama) {
@@ -50,7 +55,7 @@ async function jalankan(nama) {
     })
   const tugas =
     nama === 'kecil'
-      ? [layarPertama]
+      ? [layarPertama, ...['', '/jadwal', '/keamanan'].map((s) => () => foto(`simulator${s.replace('/', '-')}`, `#simulator${s}`, hasil)), () => foto('checkin', '#checkin', (p) => p.getByText('Lihat jawabannya').click())]
       : [
           layarPertama,
           () => foto('checkin-tebak', '#checkin'),
@@ -60,15 +65,13 @@ async function jalankan(nama) {
               await p.waitForTimeout(4000)
             }),
           ),
-          () => foto('simulator', '#simulator', (p) => p.waitForTimeout(3000)),
+          () => foto('simulator', '#simulator', hasil),
+          ...POS.map((s) => () => foto(`simulator-${s}`, `#simulator/${s}${SENDIRI}`, hasil)),
           () =>
             foto('simulator-perbaikan', '#simulator?penumpang=100&antrean=banyak&loket=6&jadwal=gelombang&jalur=2&baki=3', async (p) => {
-              await p.locator('.hasil .baru').last().filter({ hasText: /\d/ }).waitFor({ timeout: 20000 })
-              const t = await p.locator('.hasil tbody tr').last().innerText()
-              if (!/28\s+4\s*$/.test(t)) masalah.push(`${nama}: Setelah perbaikan bukan 28 dan 4: ${t}`)
-              await p.screenshot({ path: `${folder}/${nama}-simulator-hasil.png` })
-              await p.locator('.hasil summary').click()
-              await p.locator('.grafik').scrollIntoViewIfNeeded()
+              await hasil(p)
+              const t = await p.locator('.angka-besar').innerText()
+              cek(/28\D+4\s*$/.test(t), `${nama}: Setelah perbaikan bukan 28 dan 4: ${t}`)
             }),
           () => foto('metodologi', '#metodologi'),
           () => foto('metodologi-rumus', '#metodologi/rumus'),
@@ -89,6 +92,58 @@ async function jalankan(nama) {
             }),
         ]
   await Promise.all(Array.from({ length: 4 }, async () => { for (let t; (t = tugas.shift()); ) await t().catch((e) => masalah.push(`${nama}: ${e.message.split('\n').slice(0, 3).join(' ')}`)) }))
+  await konteks.close()
+}
+
+/** Keluhan pemilik: setelah mengubah simulator, klik pos malah kembali ke tur dan rancangannya hilang. */
+async function alur() {
+  const konteks = await browser.newContext({ viewport: UKURAN.desktop })
+  if (adegan !== '3d') await konteks.route(/Panggung[^/]*\.(js|tsx)/, (r) => r.abort())
+  const p = await konteks.newPage()
+  p.on('pageerror', (e) => masalah.push(`alur: galat ${e.message}`))
+  const angka = async () => { await p.waitForTimeout(150); await p.waitForFunction(() => !document.querySelector('.kartu [data-redup]'), null, { timeout: 30000 }); return (await p.locator('.kartu-gulir .awal-kini').first().innerText()).replace(/\s+/g, ' ') }
+  const di = (pos, isi = '') => cek(p.url().includes(`#simulator${pos}`) && p.url().includes(isi), `alur: seharusnya di simulator${pos} ${isi}, ternyata ${p.url()}`)
+  await p.goto(`${alamat}#simulator`)
+  await hasil(p)
+  // Titik pos di terminal
+  await p.locator('.wadah-adegan').getByRole('button', { name: /Keamanan/ }).or(p.locator('.wadah-adegan').getByRole('link', { name: /Keamanan/ })).first().click()
+  const sebelum = await angka()
+  di('/keamanan')
+  await p.getByRole('button', { name: 'Tambah jalur buka' }).click()
+  const sesudah = await angka()
+  cek(sebelum !== sesudah, `alur: angka keamanan tidak berubah: ${sesudah}`)
+  di('/keamanan', 'jalur=3')
+  cek(/rancanganmu/i.test(await p.locator('.memutar').innerText()), 'alur: tanda Memutar bukan rancanganmu')
+  await p.locator('h1').click()
+  await p.keyboard.press('b')
+  await p.locator('.editor-bidang, .segmen').first().waitFor()
+  di('/jadwal', 'jalur=3')
+  await p.getByRole('button', { name: 'Susun sendiri' }).click()
+  const slider = p.getByRole('slider').nth(1)
+  await slider.focus()
+  await p.keyboard.press('ArrowUp')
+  cek((await slider.getAttribute('aria-valuenow')) === '7', 'alur: panah atas tidak menambah loket')
+  const kotak = await p.locator('.editor-kolom').nth(5).boundingBox()
+  await p.mouse.move(kotak.x + kotak.width / 2, kotak.y + kotak.height * 0.4)
+  await p.mouse.down()
+  await p.mouse.move(kotak.x + kotak.width / 2, kotak.y + kotak.height - 12, { steps: 6 })
+  await p.mouse.up()
+  cek((await p.getByRole('slider').nth(5).getAttribute('aria-valuenow')) === '1', 'alur: tarikan tidak mengurangi loket')
+  di('/jadwal', 'petugas=676661')
+  // Kembali mengganti pos, bukan rancangan
+  await p.goBack()
+  await p.waitForTimeout(200)
+  di('/keamanan', 'petugas=676661')
+  await p.goForward()
+  await p.waitForTimeout(200)
+  di('/jadwal', 'petugas=676661')
+  // Tur tetap memutar kondisinya sendiri, rancangan tersimpan
+  await p.getByRole('link', { name: 'Tur', exact: true }).click()
+  await p.getByText('Rancanganmu tersimpan.').waitFor({ timeout: 5000 })
+  cek(p.url().endsWith('#jadwal'), `alur: Tur tidak membuka pos yang sama: ${p.url()}`)
+  await p.getByRole('link', { name: 'Buka lagi' }).click()
+  await p.waitForTimeout(200)
+  di('/jadwal', 'petugas=676661')
   await konteks.close()
 }
 
@@ -122,13 +177,15 @@ async function keyboard() {
   await p.waitForTimeout(100)
   if (await p.locator('dialog[open]').count()) masalah.push('keyboard: Esc tidak menutup')
   await p.goto(`${alamat}#simulator`)
+  await p.goto(`${alamat}#simulator/checkin`)
   await p.getByRole('button', { name: 'Tambah loket buka' }).click()
   await p.getByRole('button', { name: 'Urungkan' }).click()
   if (!(await p.getByRole('button', { name: 'Urungkan' }).isDisabled())) masalah.push('urungkan tidak menghabiskan riwayat')
   await konteks.close()
 }
 
-await Promise.all([...(mana === 'semua' ? Object.keys(UKURAN) : [mana]).map(jalankan), keyboard().catch((e) => masalah.push(`keyboard: ${e.message.split('\n')[0]}`))])
+const galatAlur = (nama) => (e) => masalah.push(`${nama}: ${e.message.split('\n').slice(0, 4).join(' ')}`)
+await Promise.all([...(mana === 'semua' ? Object.keys(UKURAN) : mana === 'alur' ? [] : [mana]).map(jalankan), ...(['semua', 'alur'].includes(mana) ? [alur().catch(galatAlur('alur')), keyboard().catch(galatAlur('keyboard'))] : [])])
 await browser.close()
 console.log(masalah.length ? [...new Set(masalah)].join('\n') : 'Lulus: tidak ada pelanggaran serius, gulir mendatar, atau galat konsol.')
 process.exitCode = masalah.length ? 1 : 0

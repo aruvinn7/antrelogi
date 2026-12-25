@@ -7,7 +7,8 @@ export const ELEVASI = 30
 export interface Bidikan { x: number; z: number; lantai: 0 | 1 | 2; tinggi: number; lebar: number; /** bawaan AZIMUT dan ELEVASI */ azimut?: number; elevasi?: number }
 /** lantai 0 = di antara kedua lantai. lebar = lebar pandangan paling kecil, supaya isi tetap utuh di layar tegak. */
 export const BIDIKAN: Record<Pos, Bidikan> = {
-  ringkasan: { x: 21, z: 3, lantai: 0, tinggi: 92, lebar: 119 },
+  // Sampai atap hotel di utara, di bawah navbar
+  ringkasan: { x: 17, z: -6, lantai: 0, tinggi: 98, lebar: 122 },
   datang: { x: -31, z: 2, lantai: 2, tinggi: 33, lebar: 32 },
   checkin: { x: -19, z: -1.5, lantai: 2, tinggi: 27, lebar: 28 },
   // Dari depan loket: papan "Tutup" tiap loket dan papan jaga petugas di sudut kiri terbaca

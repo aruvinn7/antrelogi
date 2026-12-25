@@ -9,8 +9,17 @@ const NAIK_SEBELUM = 1500
 const GILIRAN = 60
 const JEDA_GILIRAN = 15
 
+/** Sakelar yang benar-benar berlaku, juga bila datang dari kendali: adegan hanya membaca rekaman.coba. */
+function cobaBerlaku(kendali: Kendali, coba?: Coba): Coba | undefined {
+  const xray = coba?.xray ?? kendali.xray
+  const ban = coba?.ban ?? kendali.ban
+  const berlaku: Coba = { ...(xray === 2 && { xray }), ...(ban === 2 && { ban }) }
+  return coba || berlaku.xray || berlaku.ban ? berlaku : undefined
+}
+
 export function buatRekaman(kendali: Kendali, seed = SEED_CONTOH, coba?: Coba): Rekaman {
   const p = keParameter(kendali, seed, coba)
+  const berlaku = cobaBerlaku(kendali, coba)
   const { perjalanan, akhir, kerjaXray } = jalankan(p)
   const waktu = (ambil: (o: Perjalanan) => number) => Float32Array.from(perjalanan, ambil)
   const tempat = (ambil: (o: Perjalanan) => number) => Int8Array.from(perjalanan, ambil)
@@ -28,7 +37,7 @@ export function buatRekaman(kendali: Kendali, seed = SEED_CONTOH, coba?: Coba): 
   return {
     seed,
     kendali: { ...kendali },
-    ...(coba && { coba: { ...coba } }),
+    ...(berlaku && { coba: berlaku }),
     akhir,
     jumlah: perjalanan.length,
     waktu: {

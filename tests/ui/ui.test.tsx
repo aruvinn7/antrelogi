@@ -1,7 +1,8 @@
 import { renderToStaticMarkup } from 'react-dom/server'
-import { afterEach, describe, expect, it, vi } from 'vitest'
-import { adeganGagal, aturMode3d, aturSakelar, bukaPos, bukaSimulator, gunakanKeadaan, keadaanAwal, kondisiAdegan, naskah, ubahKendali, urungkan } from '../../src/keadaan'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { adeganGagal, aturMode3d, aturSakelar, aturSisi, bukaMetodologi, bukaPos, bukaSimulator, geserJam, gunakanKeadaan, keadaanAwal, kendaliOpsi, kondisiAdegan, mulaiDari, namaKondisi, naskah, opsiTur, tebak, ubahKendali, urungkan } from '../../src/keadaan'
 import { KENDALI_AWAL, KENDALI_PERBAIKAN, type Hasil, type Kendali, type KlienMesin } from '../../src/mesin/tipe'
+import { hitungHasil } from '../../src/mesin/nilai'
 import { buatRekaman } from '../../src/mesin/rekaman'
 import { URUTAN } from '../../src/konten/naskah'
 import { adaPembuat } from '../../src/konten/identitas'
@@ -10,35 +11,60 @@ import { koperTertinggal } from '../../src/adegan/tertinggal'
 import { seriAntrean } from '../../src/ui/antrean'
 import { DaftarIstilah } from '../../src/ui/Dialog'
 import { isiDenah, kelompokWarna } from '../../src/ui/denahData'
-import { GrafikAntre } from '../../src/ui/GrafikAntre'
-import { KartuPembuka, Temuan } from '../../src/ui/KartuTur'
+import { IsiPos as IsiTur, KartuPembuka, KartuTur } from '../../src/ui/KartuTur'
 import { Metodologi } from '../../src/ui/Metodologi'
-import { TabelHasil } from '../../src/ui/PanelSimulator'
+import { IsiIkhtisar } from '../../src/ui/simulator/Ikhtisar'
+import { IsiPos } from '../../src/ui/simulator/PosSimulator'
 import { hitungUlang, sambungkanMesin } from '../../src/ui/pengendaliMesin'
-import { bacaTautan, tulisKendali } from '../../src/ui/tautan'
+import { alamatMode, alamatTur, bacaTautan, menuju, mulaiTautan, tulisTautan } from '../../src/ui/tautan'
 
 const reset = () => gunakanKeadaan.setState(keadaanAwal, true)
 afterEach(reset)
 
 /** TIRUAN untuk uji saja; angkanya karangan dan tidak pernah masuk ke aplikasi. */
-const hasilTiruan = (terlambat: number): Hasil => ({ jumlahVariasi: 40, penumpang: 100, tungguCheckin: 10, tungguCheckinP95: 20, disalipPersen: 0, tungguKeamanan: 3, terlambat, koperTertinggal: 0, masihMengantre: 0, jamPetugas: 36, grafik: [{ menit: 0, checkin: 1, keamanan: 2 }, { menit: 30, checkin: 8, keamanan: 4 }] })
+const rata = (n: number) => Array<number>(12).fill(n)
+const hasilTiruan = (terlambat: number): Hasil => ({
+  jumlahVariasi: 40, penumpang: 100, tungguCheckin: 10, tungguCheckinP95: 20, disalipPersen: 0, tungguKeamanan: 3, terlambat, koperTertinggal: 0, masihMengantre: 0, jamPetugas: 36, grafik: [{ menit: 0, checkin: 1, keamanan: 2 }, { menit: 30, checkin: 8, keamanan: 4 }],
+  pos: {
+    datang: { semua: rata(8), berkoper: rata(5) }, checkin: { sanggup: rata(130), loket: rata(6), terpakai: 0.8, tungguMaks: 30 },
+    keamanan: { sanggup: { baki: 260, xray: 500, ambil: 480 }, lewat: 200, tungguP95: 8 }, koper: { menunggu: 10, dikerjakan: 6, jumlah: 60 },
+    gate: [{ terbang: 135, penumpang: 100, terlambat }], sebabTerlambat: { checkin: 20, keamanan: 2 },
+  },
+})
+const penuh: Kendali = { penumpangPersen: 130, antrean: 'satu', loket: 6, jadwal: 'sendiri', loketJam: [6, 8, 8, 8, 8, 6], jalur: 4, baki: 1, xray: 2, ban: 2, datangAwal: -15 }
 
 describe('tautan', () => {
   it('memulihkan seluruh isian', () => {
     const k: Kendali = { penumpangPersen: 130, antrean: 'satu', loket: 8, jadwal: 'gelombang', jalur: 4, baki: 1 }
-    expect(bacaTautan(tulisKendali(k))).toEqual({ halaman: 'simulator', kendali: k })
+    for (const isi of [k, penuh]) {
+      expect(bacaTautan(tulisTautan('ringkasan', isi))).toEqual({ halaman: 'simulator', pos: 'ringkasan', kendali: isi })
+      expect(bacaTautan(tulisTautan('keamanan', isi))).toEqual({ halaman: 'simulator', pos: 'keamanan', kendali: isi })
+    }
+    expect(bacaTautan('#simulator/koper')).toEqual({ halaman: 'simulator', pos: 'koper' })
     expect(bacaTautan('#koper')).toEqual({ halaman: 'tur', pos: 'koper' })
     expect(bacaTautan('#metodologi/rumus')).toEqual({ halaman: 'metodologi', bagian: 'rumus' })
+  })
+  it('tautan lama tanpa pos tetap terbaca, dan isian bawaan tidak menambah panjangnya', () => {
+    const lama = '#simulator?penumpang=100&antrean=banyak&loket=6&jadwal=gelombang&jalur=2&baki=3'
+    expect(bacaTautan(lama)).toEqual({ halaman: 'simulator', pos: 'ringkasan', kendali: KENDALI_PERBAIKAN })
+    expect(tulisTautan('ringkasan', KENDALI_PERBAIKAN)).toBe(lama)
+  })
+  it('isian baru yang keliru ditolak', () => {
+    const dasar = tulisTautan('jadwal', penuh)
+    for (const [a, b] of [['petugas=688886', 'petugas=68888'], ['petugas=688886', 'petugas=688896'], ['petugas=688886', ''], ['xray=2', 'xray=3'], ['datang=-15', 'datang=10'], ['/jadwal', '/loket']] as const) {
+      expect(dasar).toContain(a)
+      expect(bacaTautan(dasar.replace(a, b)).halaman, b).toBe('rusak')
+    }
   })
   it('1.000 masukan rusak tidak pernah menimbulkan galat atau nilai di luar batas', () => {
     let s = 7
     const acak = (n: number) => (s = (s * 16807) % 2147483647) % n
-    const utuh = tulisKendali(KENDALI_AWAL)
+    const utuh = tulisTautan('datang', penuh)
     for (let i = 0; i < 1000; i++) {
       const t = bacaTautan([...utuh].map((c) => (acak(12) ? c : String.fromCharCode(33 + acak(90)))).join(''))
       if (t.halaman === 'simulator' && t.kendali) {
         const k = t.kendali
-        expect(k.penumpangPersen >= 70 && k.penumpangPersen <= 140 && k.penumpangPersen % 10 === 0 && k.loket >= 4 && k.loket <= 8 && k.jalur >= 1 && k.jalur <= 4 && k.baki >= 1 && k.baki <= 4).toBe(true)
+        expect(k.penumpangPersen >= 70 && k.penumpangPersen <= 140 && k.penumpangPersen % 10 === 0 && k.loket >= 4 && k.loket <= 8 && k.jalur >= 1 && k.jalur <= 4 && k.baki >= 1 && k.baki <= 4 && [-15, 0, 15, 30].includes(k.datangAwal ?? 0) && (k.jadwal !== 'sendiri' || (k.loketJam!.length === 6 && k.loketJam!.every((n) => n >= 1 && n <= 8)))).toBe(true)
       }
     }
     expect(bacaTautan('#simulator?loket=5').halaman).toBe('rusak')
@@ -70,8 +96,123 @@ describe('keadaan', () => {
     bukaPos('keamanan')
     gunakanKeadaan.setState({ sakelar: { keamanan: 'xray' } })
     expect(kondisiAdegan(gunakanKeadaan.getState())).toMatchObject({ kendali: { jadwal: 'gelombang', baki: 2 }, coba: { xray: 2 } })
-    bukaSimulator(KENDALI_PERBAIKAN)
+    bukaSimulator('ringkasan', KENDALI_PERBAIKAN)
     expect(kondisiAdegan(gunakanKeadaan.getState()).kendali).toEqual(KENDALI_PERBAIKAN)
+  })
+})
+
+/** Peramban tiruan: alamat dan riwayat, tanpa DOM. */
+function tiruPeramban() {
+  const entri: { hash: string; state: unknown }[] = [{ hash: '', state: null }]
+  let i = 0
+  const pendengar = new Set<() => void>()
+  vi.stubGlobal('location', {
+    get hash() { return entri[i]!.hash },
+    set hash(h: string) {
+      h = h.startsWith('#') ? h : `#${h}`
+      if (h !== entri[i]!.hash) { entri.splice(++i, Infinity, { hash: h, state: null }) }
+    },
+  })
+  vi.stubGlobal('history', { get state() { return entri[i]!.state }, replaceState: (state: unknown, _: string, hash: string) => { entri[i] = { hash, state } } })
+  vi.stubGlobal('addEventListener', (_: string, f: () => void) => pendengar.add(f))
+  vi.stubGlobal('removeEventListener', (_: string, f: () => void) => pendengar.delete(f))
+  return { hash: () => entri[i]!.hash, geser: (n: number) => { i += n; for (const f of pendengar) f() } }
+}
+
+/** Keluhan pemilik: "saya klik pos-posnya itu seperti tidak ada yang berubah dan mengikuti default turnya". */
+describe('rancangan pengunjung tidak pernah tertukar dengan tur', () => {
+  const s = gunakanKeadaan.getState
+  let p: ReturnType<typeof tiruPeramban>
+  let lepas: () => void
+  beforeEach(() => { p = tiruPeramban(); lepas = mulaiTautan() })
+  afterEach(() => { lepas(); vi.unstubAllGlobals() })
+
+  it('ubah pengaturan, klik titik pos: tetap di simulator, dengan rancangan dan jam yang sama', () => {
+    menuju('#simulator')
+    ubahKendali({ jadwal: 'gelombang' })
+    ubahKendali({ baki: 3 })
+    geserJam(9000)
+    for (const pos of URUTAN) {
+      menuju(alamatMode(pos)) // yang dipanggil titik pos di terminal, denah, dan tombol N/B
+      expect(s(), pos).toMatchObject({ halaman: 'simulator', pos, jam: 9000, bukti: null, lantai: naskah.pos[pos].lantai })
+      expect(kondisiAdegan(s()).kendali).toEqual(KENDALI_PERBAIKAN)
+      expect(namaKondisi(s())).toBe('rancanganmu')
+      expect(p.hash()).toBe(tulisTautan(pos, KENDALI_PERBAIKAN))
+    }
+  })
+  it('mesin merekam rancangan itu untuk adegan, juga setelah berpindah pos', async () => {
+    const rekaman = vi.fn<KlienMesin['rekaman']>(async (kendali) => ({ kendali }) as never)
+    const putus = sambungkanMesin(() => ({ hasil: async (k) => hasilTiruan(k.baki), rekaman, tutup: () => undefined }))
+    menuju('#simulator')
+    ubahKendali({ baki: 4 })
+    menuju(alamatMode('keamanan'))
+    await vi.waitFor(() => expect(s().rekaman?.kendali.baki).toBe(4))
+    await vi.waitFor(() => expect(s().hasil?.terlambat).toBe(4))
+    menuju(alamatMode('gate'))
+    expect(s().rekaman!.kendali.baki).toBe(4)
+    putus()
+  })
+  it('kembali dan maju di peramban mengganti pos, bukan mengembalikan rancangan lama', () => {
+    menuju('#simulator/checkin')
+    ubahKendali({ loket: 7 })
+    menuju('#simulator/keamanan')
+    ubahKendali({ jalur: 3 })
+    p.geser(-1)
+    expect(s()).toMatchObject({ halaman: 'simulator', pos: 'checkin', kendali: { loket: 7, jalur: 3 } })
+    expect(p.hash()).toContain('jalur=3')
+    p.geser(1)
+    expect(s()).toMatchObject({ pos: 'keamanan', kendali: { loket: 7, jalur: 3 } })
+  })
+  it('tombol Tur membuka pos yang sama; rancangan tersimpan dan bisa dibuka lagi', () => {
+    menuju('#simulator/koper')
+    ubahKendali({ ban: 2 })
+    menuju(alamatTur(s()))
+    expect(s()).toMatchObject({ halaman: 'tur', pos: 'koper', kendali: { ban: 2 } })
+    expect(kondisiAdegan(s()).kendali).toEqual(KENDALI_AWAL)
+    menuju('#simulator/koper')
+    expect(kondisiAdegan(s()).kendali).toMatchObject({ ban: 2 })
+    // Dari ikhtisar, tur dibuka di pos terakhirnya
+    menuju('#simulator')
+    expect(alamatTur(s())).toBe('#koper')
+  })
+  it('metodologi menutup kembali ke simulator, bukan ke tur', () => {
+    menuju('#simulator/gate')
+    ubahKendali({ baki: 3 })
+    bukaMetodologi(null)
+    expect(alamatMode(s().pos)).toBe('#simulator/gate')
+    expect(kondisiAdegan(s()).kendali.baki).toBe(3)
+  })
+  it('"Ubah sendiri" membawa kondisi yang diputar ke pos yang sama; rancangan lama bisa diurungkan', () => {
+    menuju('#simulator')
+    ubahKendali({ loket: 8 })
+    menuju('#keamanan')
+    aturSakelar('keamanan', 'xray')
+    menuju(tulisTautan('keamanan', kendaliOpsi(opsiTur(s())!)))
+    expect(s()).toMatchObject({ halaman: 'simulator', pos: 'keamanan', sisi: 'rancangan', kendali: { jadwal: 'gelombang', xray: 2 } })
+    expect(s().pesan).toMatch(/Urungkan/)
+    urungkan()
+    expect(s().kendali.loket).toBe(8)
+  })
+  it('sakelar putar awal hanya mengganti yang diputar, dan namanya ikut berganti', () => {
+    menuju('#simulator/checkin')
+    expect(namaKondisi(s())).toBe('kondisi awal')
+    ubahKendali({ antrean: 'satu' })
+    aturSisi('awal')
+    expect([namaKondisi(s()), kondisiAdegan(s()).kendali, s().kendali.antrean]).toEqual(['kondisi awal', KENDALI_AWAL, 'satu'])
+    menuju('#keamanan')
+    aturSakelar('keamanan', 'baki')
+    expect(namaKondisi(s())).toBe('jadwal baru + tempat baki')
+  })
+  it('satu tarikan menjadi satu langkah urungkan; tantangan berakhir saat memulai dari keadaan lain', () => {
+    menuju('#simulator/jadwal')
+    for (const n of [7, 8, 5]) ubahKendali({ jadwal: 'sendiri', loketJam: [n, 6, 6, 6, 6, 6] }, 'petugas')
+    expect(s().riwayat).toHaveLength(1)
+    urungkan()
+    expect(s().kendali.jadwal).toBe('rata')
+    mulaiDari({ ...KENDALI_AWAL, penumpangPersen: 130 }, 'mudik')
+    expect(s().tantangan).toBe('mudik')
+    mulaiDari(KENDALI_AWAL)
+    expect(s()).toMatchObject({ tantangan: null, sisi: 'awal' })
   })
 })
 
@@ -92,6 +233,18 @@ describe('adegan 3D gagal', () => {
 
 describe('pengendali mesin', () => {
   const klien = (hasil: KlienMesin['hasil']): KlienMesin => ({ hasil, rekaman: () => new Promise(() => undefined), tutup: () => undefined })
+  it('perangkat lambat memakai lebih sedikit pagi, tetapi tantangan tetap dinilai dari semuanya', async () => {
+    let kini = 0
+    const jam = vi.spyOn(performance, 'now').mockImplementation(() => kini)
+    const lepas = sambungkanMesin(() => klien(async (k, v) => { kini += 5000; return { ...hasilTiruan(k.loket), jumlahVariasi: v! } }))
+    const s = gunakanKeadaan.getState
+    bukaSimulator()
+    await vi.waitFor(() => expect(s().hasil?.jumlahVariasi).toBe(16))
+    mulaiDari({ ...KENDALI_AWAL, loket: 7 }, 'biasa')
+    await vi.waitFor(() => expect(s().hasil).toMatchObject({ jumlahVariasi: 40, terlambat: 7 }))
+    lepas()
+    jam.mockRestore()
+  })
   it('menghitung kedua sisi, membuang yang usang, dan menahan hasil lama saat gagal', async () => {
     let rusak = false
     const lepas = sambungkanMesin(() => klien(async (k) => { if (rusak) throw new Error('rusak'); return hasilTiruan(k.loket) }))
@@ -149,25 +302,58 @@ describe('tampilan', () => {
     expect(h).toContain('Mulai tur')
   })
   it('tebakan yang berbeda dibalas tanpa kata salah', () => {
-    const h = html(<Temuan pos="keamanan" n={naskah.pos.keamanan} tebakan={0} />)
-    expect(h).toContain('Tebakanmu: Mesin X-ray. Hasil simulasi: Tempat menyiapkan baki.')
+    const n = naskah.pos.checkin
+    const h = html(<IsiTur pos="checkin" n={n} tebakan={0} />)
+    expect(h).toContain('Tebakanmu: Satu antrean panjang. Hasil simulasi: Hampir sama.')
     expect(h).not.toMatch(/\bsalah\b/i)
-    expect(html(<Temuan pos="keamanan" n={naskah.pos.keamanan} tebakan={1} />)).toContain('Tebakanmu tepat.')
+    expect(html(<IsiTur pos="checkin" n={n} tebakan={2} />)).toContain('Tebakanmu tepat.')
+    expect(html(<KartuTur pos="checkin" />)).not.toContain(n.pelajaran.judul)
+    tebak('lewati')
   })
-  it('kartu berurutan: angka, konsep, tombol grafik, contoh', () => {
+  it('kartu tur berurutan: masalah, coba, ubah sendiri, pelajaran, grafik, penjelasan', () => {
     for (const pos of URUTAN) {
-      const h = html(<Temuan pos={pos} n={naskah.pos[pos]} tebakan="lewati" />)
-      const letak = [naskah.pos[pos].satuan, naskah.pos[pos].konsep.nama, 'Lihat grafiknya', 'Penjelasan lengkap', 'Contoh lain'].map((t) => h.indexOf(t))
+      const { masalah, coba, pelajaran } = naskah.pos[pos]
+      const h = html(<IsiTur pos={pos} n={naskah.pos[pos]} tebakan={null} />)
+      const letak = [masalah.slice(0, 20), coba.ajakan, 'Ubah sendiri', coba.sakelar[0]!.id && coba.angka[0]!.label, pelajaran.judul, pelajaran.konsep, pelajaran.contoh, 'Grafiknya', 'Penjelasan lengkap'].map((t) => h.indexOf(t))
       expect(letak.every((l, i) => l >= 0 && (!i || l > letak[i - 1]!)), `${pos} ${letak}`).toBe(true)
+      expect(h).toContain(`href="#simulator/${pos}?`)
     }
   })
-  it('hasil: kosong, sebelum dan sesudah, gagal', () => {
-    const dasar = { usang: false, menghitung: false, gagal: false, sisi: 'awal' as const }
-    expect(html(<TabelHasil {...dasar} awal={null} baru={null} berubah={false} />)).toContain('belum ada data')
-    expect(html(<TabelHasil {...dasar} awal={hasilTiruan(28)} baru={hasilTiruan(4)} berubah />)).toContain('24 penumpang lebih sedikit')
-    expect(html(<TabelHasil {...dasar} gagal awal={hasilTiruan(28)} baru={null} berubah />)).toContain('Hasil terakhir masih ditampilkan')
+  const banding = (h: Hasil | null, k = KENDALI_AWAL) => ({ awal: h && hasilTiruan(28), kini: h, usang: false, berubah: k !== KENDALI_AWAL, gagal: false })
+  it('ikhtisar: enam pos ke simulator, satu paling tersendat, angka sebelum dan sesudah', () => {
+    const h = html(<IsiIkhtisar k={penuh} b={banding(hasilTiruan(4), penuh)} />)
+    expect(URUTAN.map((p) => h.indexOf(`href="#simulator/${p}"`))).not.toContain(-1)
+    expect(h.match(/Paling tersendat/g)).toHaveLength(1)
+    expect(h).toMatch(/Awalnya <\/span><s>28<\/s>.*menjadi <\/span><b>4<\/b>/)
+    expect(h).toContain('Lancar')
+    expect(html(<IsiIkhtisar k={KENDALI_AWAL} b={banding(null)} />)).not.toMatch(/NaN|undefined/)
+    expect(html(<IsiIkhtisar k={penuh} b={{ ...banding(hasilTiruan(4), penuh), gagal: true }} />)).toContain('Hasil terakhir masih ditampilkan')
   })
-  it('grafik punya ringkasan teks', () => expect(html(<GrafikAntre awal={hasilTiruan(1)} baru={hasilTiruan(2)} />)).toContain('Awal: paling banyak 12 orang, pukul 04.30'))
+  it('pos simulator: susunannya sama, dan angkanya berubah mengikuti rancangan', () => {
+    const awal = hitungHasil(KENDALI_AWAL, 4), baru = hitungHasil(KENDALI_PERBAIKAN, 4)
+    for (const pos of URUTAN) {
+      const lama = html(<IsiPos pos={pos} k={KENDALI_AWAL} b={{ awal, kini: awal, usang: false, berubah: false, gagal: false }} />)
+      const h = html(<IsiPos pos={pos} k={KENDALI_PERBAIKAN} b={{ awal, kini: baru, usang: false, berubah: true, gagal: false }} />)
+      const letak = ['aria-current="step"', '<h1', 'Hasil di pos ini', 'Kenapa begini', `href="#${pos}"`, 'Terlambat'].map((t) => h.indexOf(t))
+      expect(letak.every((l, i) => l >= 0 && (!i || l > letak[i - 1]!)), `${pos} ${letak}`).toBe(true)
+      expect(h, pos).toContain('Awalnya')
+      expect(h, pos).not.toMatch(/NaN|undefined/)
+      expect(lama, pos).not.toContain('Awalnya')
+      // Satu-satunya jalan ke tur adalah tautan konsep
+      expect([...h.matchAll(/href="(#[^"]*)"/g)].map((m) => m[1]!).filter((a) => !a.startsWith('#simulator'))).toEqual([`#${pos}`])
+    }
+  })
+  it('susun sendiri: enam slider beserta kebutuhannya dan hitungan jam petugas', () => {
+    const k: Kendali = { ...KENDALI_AWAL, jadwal: 'sendiri', loketJam: [6, 8, 8, 8, 8, 2] }
+    const h = html(<IsiPos pos="jadwal" k={k} b={banding(hasilTiruan(4), k)} />)
+    expect(h.match(/role="slider"/g)).toHaveLength(6)
+    expect(h).toContain('aria-valuetext="8 loket, butuh 1"')
+    expect(h).toMatch(/<b>40<\/b> dari 36 jam petugas<span>4 lebih banyak/)
+  })
+  it('ruang tunggu: tiap ubahan bisa dikembalikan', () => {
+    const h = html(<IsiPos pos="gate" k={penuh} b={banding(hasilTiruan(4), penuh)} />)
+    expect(h.match(/>Kembalikan</g)).toHaveLength(8)
+  })
   it('metodologi dan istilah utuh', () => {
     const h = html(<Metodologi />)
     expect(h).not.toMatch(/NaN|\{\{|undefined/)

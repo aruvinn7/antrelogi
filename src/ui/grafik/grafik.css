@@ -14,6 +14,7 @@
   .g-kanvas text { font-size: 0.8125rem; fill: var(--color-redup); font-variant-numeric: tabular-nums; }
   .g-kanvas .g-tebal { fill: var(--color-tinta); font-weight: 650; }
   .g-kanvas .g-angka { fill: var(--color-tinta); font-weight: 750; font-size: 1.0625rem; }
+  .g-kanvas .g-terang { fill: #fff; }
   .g-kanvas .g-besar { fill: var(--color-tinta); font-weight: 750; font-size: 1.625rem; letter-spacing: -0.02em; }
   .g-kanvas .g-tepi { paint-order: stroke; stroke: #fff; stroke-width: 5px; stroke-linejoin: round; }
   .g-bantu { stroke: #e6eef2; }
@@ -48,7 +49,7 @@
   .g-pilihan button, .g-pasang button, .g-jam button { min-height: 2.75rem; padding: 0.375rem 0.75rem; border-radius: 0.75rem; font-size: 0.9375rem; font-weight: 650; line-height: 1.2; box-shadow: inset 0 0 0 1.5px var(--color-tepi); transition: background-color 0.15s; }
   .g-pilihan svg { flex: none; color: var(--color-tua); }
   :is(.g-pilihan, .g-pasang, .g-jam) button:hover { background: var(--color-embun); }
-  :is(.g-pilihan, .g-pasang, .g-jam) button[aria-pressed='true'] { background: var(--color-kaca); box-shadow: inset 0 0 0 2px var(--color-laut); }
+  :is(.g-pilihan, .g-pasang, .g-jam) button[aria-pressed='true'] { background: var(--color-embun); box-shadow: inset 0 0 0 2px var(--color-laut); }
   .g-jam { display: flex; flex-wrap: wrap; align-items: center; gap: 0.375rem; font-size: 0.9375rem; }
   .g-jam button { padding-inline: 0.5rem; flex: 1 1 auto; font-variant-numeric: tabular-nums; }
   .g-pasang { display: flex; flex-wrap: wrap; gap: 0.5rem; }
@@ -58,7 +59,7 @@
   .g-asumsi { display: flex; flex-wrap: wrap; gap: 0.375rem; }
   .g-asumsi button { min-height: 2.75rem; padding: 0.375rem 0.75rem; border-radius: 0.75rem; font-size: 0.875rem; font-weight: 650; line-height: 1.2; box-shadow: inset 0 0 0 1.5px var(--color-tepi); }
   .g-asumsi button:hover { background: var(--color-embun); }
-  .g-asumsi button[aria-pressed='true'] { background: var(--color-kaca); box-shadow: inset 0 0 0 2px var(--color-laut); }
+  .g-asumsi button[aria-pressed='true'] { background: var(--color-embun); box-shadow: inset 0 0 0 2px var(--color-laut); }
   /* Garis rentang berlapis putih supaya terbaca di atas batangnya */
   .g-rentang line { stroke: var(--color-tinta); stroke-width: 2; paint-order: stroke; }
   .g-legenda-bawah { margin: 0.5rem 0 0; }
@@ -78,4 +79,23 @@
     .g-jam button { padding-inline: 0; font-size: 0.875rem; }
     .g-jam button span { position: absolute; clip-path: inset(50%); }
   }
+
+  /* Grafik kecil di pos simulator */
+  .g-pos { display: grid; gap: 0.25rem; }
+  .g-pos .g-legenda, .editor .g-legenda { margin: 0; gap: 0.125rem 0.875rem; font-size: 0.8125rem; line-height: 1.3; }
+  .g-pos .g-legenda li, .editor .g-legenda li { gap: 0.375rem; }
+  .g-pos .g-kunci:not(.garis), .editor .g-kunci:not(.garis) { width: 0.75rem; height: 0.75rem; }
+  .g-pos figcaption { font-size: 0.8125rem; line-height: 1.3; color: var(--color-redup); }
+  .g-pos .g-kanvas .g-rapat { font-size: 0.75rem; }
+  .g-langkah ol { display: grid; gap: 0.5rem; padding: 0.25rem 0; }
+  .g-langkah li { display: grid; grid-template-columns: 1fr auto; gap: 0.1875rem 0.5rem; font-size: 0.9375rem; line-height: 1.2; }
+  .g-langkah b { font-weight: 750; font-variant-numeric: tabular-nums; }
+  .g-langkah em { margin-left: 0.5rem; padding: 0.1875rem 0.5rem 0.0625rem; border-radius: 1rem; background: var(--color-kuning); font-size: 0.75rem; font-style: normal; font-weight: 650; }
+  .g-sanggup { grid-column: 1 / -1; display: block; height: 0.875rem; border-radius: 0.25rem; background: #dbe8ee; overflow: hidden; transition: width 0.45s cubic-bezier(0.2, 0.8, 0.2, 1); }
+  .g-sanggup > span { display: block; height: 100%; background: var(--color-muda); transition: width 0.45s cubic-bezier(0.2, 0.8, 0.2, 1); }
+  .g-perjalanan > div { display: grid; gap: 0.1875rem; font-size: 0.875rem; line-height: 1.2; }
+  .g-perjalanan p { display: flex; justify-content: space-between; font-weight: 600; }
+  .g-ruas { display: flex; gap: 2px; height: 1.875rem; transition: width 0.45s cubic-bezier(0.2, 0.8, 0.2, 1); }
+  .g-ruas > span { flex-basis: 0; min-width: 1.75rem; display: grid; place-items: center; padding-top: 0.125rem; font-weight: 750; font-variant-numeric: tabular-nums; border-radius: 0.25rem; transition: flex-grow 0.45s cubic-bezier(0.2, 0.8, 0.2, 1); }
+  @media (prefers-reduced-motion: reduce) { .g-sanggup, .g-sanggup > span, .g-ruas, .g-ruas > span { transition: none; } }
 }

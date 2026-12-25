@@ -1,5 +1,6 @@
 import { denah, TAPAK } from '../denah'
 import { mulus, simplex } from './kebisingan'
+import { jarakUtara } from './rencana-utara'
 
 export const SEED = 7
 /** Tapak maket: dari deret pohon di barat jalan layang sampai tepi timur apron. Harus di dalam BATAS.T (peta.ts). */
@@ -44,6 +45,8 @@ export const TROTOAR: readonly { x0: number; x1: number; z0: number; z1: number 
 ]
 const garisT = ['kereta-koper', 'pagar-apron', 'pagar-belakang'].map((id) => denah.jalan(id).titikSudut)
 
+/** Di selatan garis ini benda-benda utara tidak mungkin yang terdekat (ada gedung terminal di antaranya). */
+const Z_UTARA = -10
 /** Jarak ke benda terdekat yang harus berdiri di tanah rata. */
 export function jarakBangunan(x: number, z: number): number {
   let d = Infinity
@@ -51,7 +54,7 @@ export function jarakBangunan(x: number, z: number): number {
   for (const b of TROTOAR) d = Math.min(d, jarakKotak(b, x, z))
   d = Math.min(d, jarakKotak(PELATARAN.timur, x, z), jarakKotak(DEPAN, x, z), Math.max(0, Math.hypot(x - PUTARAN.x, z - PUTARAN.z) - PUTARAN.r))
   for (const g of garisT) d = Math.min(d, jarakRuas(g, x, z))
-  return d
+  return z < Z_UTARA ? jarakUtara(x, z, d) : d
 }
 /** Kotak yang menahan bukit; cukup diperiksa sampai 6 m. */
 const KOTAK = [...T, ...TROTOAR, PELATARAN.timur, DEPAN].flatMap((b) => [b.x0, b.x1, b.z0, b.z1])
@@ -64,7 +67,7 @@ function jarakDekat(x: number, z: number): number {
   }
   d = Math.min(Math.sqrt(d), Math.max(0, Math.hypot(x - PUTARAN.x, z - PUTARAN.z) - PUTARAN.r))
   for (const g of garisT) d = Math.min(d, jarakRuas(g, x, z))
-  return d
+  return z < Z_UTARA ? jarakUtara(x, z, d) : d
 }
 /** Bukit landai: simplex 2 oktaf (28 dan 11 m) x topeng jarak bangunan (sampai 6 m) x tepi maket. */
 export function tinggiTanah(x: number, z: number): number {

@@ -6,7 +6,7 @@ import { kemas, pekerjaan, type Kabar } from './rakit'
 
 import.meta.glob(['./bagian/*.ts', '!./bagian/label.ts', '!./bagian/orang*.ts', '!./bagian/_*.ts'], { eager: true })
 /** Urutan pembuatan di daftar.ts; yang tidak tersebut menyusul. */
-const URUTAN = ['sekitar', 'jalan', 'kendaraan', 'apron', 'gedung', 'atap', 'maket', 'lantai1', 'lantai2', 'pembatas', 'keamanan', 'koper']
+const URUTAN = ['sekitar', 'jalan', 'kendaraan', 'apron', 'gedung', 'atap', 'maket', 'utara', 'lantai1', 'lantai2', 'pembatas', 'keamanan', 'koper']
 const kirim = (k: Kabar, pindah: ArrayBufferLike[] = []) => self.postMessage(k, { transfer: pindah as ArrayBuffer[] })
 /** Nama Worker = "ke/banyak": pekerjaan dibagi bergiliran supaya kedua Worker sama-sama mengerjakan bagian terdepan. */
 const [ke = 0, banyak = 1] = self.name.split('/').map(Number)

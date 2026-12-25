@@ -9,6 +9,8 @@ const ELEVASI_MIN = 15, ELEVASI_MAKS = 85, TINGGI_MAKS = 140, PPM_MAKS = 150, JA
 const HALUS = { seret: 0.07, zoom: 0.2, luncur: 0.42, pos: 0.5, lantai: 0.55, buka: 0.9 }
 export const LEBAR_DESKTOP = 1024
 const KARTU = 340 + 32, TUTUP_ATAS = 124
+/** HP yang dimiringkan: kartunya juga di kiri (varian `kiri` di index.css), selebar 47% layar. */
+const KARTU_MIRING = 0.47
 
 /** Tingkat LOD dengan histeresis (desain-3d.md 3.4). */
 export function pilihLod(ppm: number, kini: 0 | 1 | 2): 0 | 1 | 2 {
@@ -45,9 +47,11 @@ export class KameraAdegan {
   }
   private dasarBidikan: Bidikan = BIDIKAN.ringkasan
   /** Lebar kanvas yang tidak tertutup kartu. */
-  get geser() { return this.lebar >= LEBAR_DESKTOP ? KARTU / 2 : 0 }
+  get geser() { return this.lebar >= LEBAR_DESKTOP ? KARTU / 2 : this.miring ? (this.lebar * KARTU_MIRING) / 2 : 0 }
+  /** Kanvas HP tegak hanya pita di atas lembar, jadi lebarnya di bawah 560. */
+  private get miring() { return this.lebar >= 560 && this.lebar < LEBAR_DESKTOP && this.tinggi <= 500 }
   /** Di layar sempit navbar dan pemilih lantai menutup 124 px teratas: pusat pandangan diturunkan setengahnya. */
-  get turun() { return this.lebar >= LEBAR_DESKTOP ? 0 : TUTUP_ATAS / 2 }
+  get turun() { return this.lebar >= LEBAR_DESKTOP || this.miring ? 0 : TUTUP_ATAS / 2 }
   private lebarMin(b: Bidikan) { return Math.max(b.tinggi, (b.lebar * this.tinggi) / (this.lebar - this.geser * 2)) }
 
   bidik(pos: Pos, tampilan: Tampilan, langsung: boolean, gantiLantai = false) {

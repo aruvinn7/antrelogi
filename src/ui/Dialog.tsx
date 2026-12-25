@@ -48,7 +48,7 @@ export function DialogGrafik() {
     <Kotak buka={!!pos} kelas="dialog-grafik" label={pos ? teksGrafik[pos].judul : 'Grafik'}>
       {pos ? (
         <>
-          <Kepala judul={teksGrafik[pos].judul} atas={naskah.pos[pos].konsep.nama} />
+          <Kepala judul={teksGrafik[pos].judul} atas={naskah.pos[pos].pelajaran.konsep} />
           <Suspense fallback={<p className="kecil" role="status">Menyiapkan grafik</p>}>
             <PanelGrafik key={pos} pos={pos} />
           </Suspense>

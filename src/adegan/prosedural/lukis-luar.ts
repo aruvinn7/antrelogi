@@ -1,4 +1,5 @@
 import { acak, type Acak } from '../../mesin/acak'
+import { ARAH_SURYA } from '../cahaya'
 import { denah } from '../denah'
 import { mulus, simplex } from './kebisingan'
 import { lukisGugus, type Tingkat } from './lukis-daun'
@@ -53,11 +54,11 @@ function helai(d: Bidang, n: number, r: Acak, banyak: number, p0: number, p1: nu
     }
   }
 }
-/** Tinggi menjadi terang: sisi yang menghadap matahari (+x, +z) terang, sisi sebaliknya gelap. Rata-rata 0,5. */
+/** Tinggi menjadi terang: sisi yang menghadap matahari (-x, +z) terang, sisi sebaliknya gelap. Rata-rata 0,5. */
 function sinari(h: Bidang, n: number, tinggi: number, relief: number): Uint8Array {
   const keluar = new Uint8Array(n * n), t = new Float32Array(n * n), m = n - 1
   let jumlah = 0
-  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const i = y * n + x, v = h[i]! * tinggi + relief * (h[i]! - h[((y + 2) & m) * n + ((x + 1) & m)]!); t[i] = v; jumlah += v }
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const i = y * n + x, v = h[i]! * tinggi + relief * (h[i]! - h[((y + 2) & m) * n + ((x - 1) & m)]!); t[i] = v; jumlah += v }
   jumlah /= n * n
   for (let i = 0; i < t.length; i++) keluar[i] = Math.max(0, Math.min(255, Math.round(127.5 + 255 * (t[i]! - jumlah))))
   return keluar
@@ -135,7 +136,7 @@ function kebun(c: C, r: Acak) {
   for (const p of POHON) {
     noda(c, p.x, p.z, p.r * 1.5, p.r * 1.4, '104,132,96', 0.2); for (let i = 0; i < 3; i++) noda(c, p.x + antara(r, -0.2, 0.2), p.z + antara(r, -0.2, 0.2), antara(r, 0.45, 0.8), antara(r, 0.45, 0.8), '166,140,110', 0.6)
   }
-  for (const s of semak()) { noda(c, s.x - s.r * 0.2, s.z - s.r * 0.4, s.r * 1.5, s.r * 1.4, '62,92,70', 0.5); noda(c, s.x, s.z, s.r * 0.9, s.r * 0.9, '92,84,66', 0.4) }
+  for (const s of semak()) { noda(c, s.x + s.r * 0.35, s.z - s.r * 0.4, s.r * 1.5, s.r * 1.4, '62,92,70', 0.5); noda(c, s.x, s.z, s.r * 0.9, s.r * 0.9, '92,84,66', 0.4) }
 }
 
 interface Lajur { sumbu: 'x' | 'z'; di: number }
@@ -178,7 +179,7 @@ function kisi(c: C, x: number, z: number, w: number, d: number) {
 }
 /** Bayangan tiang tipis yang tidak ada di peta cahaya; arah sama dengan ARAH_SURYA. */
 function bayangTiang(c: C, x: number, z: number, tinggi: number, dx: number, dz: number, lebar = 0.16) {
-  const g = (y: number, px = x, pz = z) => [px - 0.3 * y, pz - 0.62 * y] as const, a = g(0), b = g(tinggi), e = g(tinggi, x + dx * 1.9, z + dz * 1.9)
+  const g = (y: number, px = x, pz = z) => [px - ARAH_SURYA.x * y, pz - ARAH_SURYA.z * y] as const, a = g(0), b = g(tinggi), e = g(tinggi, x + dx * 1.9, z + dz * 1.9)
   c.strokeStyle = `rgba(${GELAP},.2)`; c.lineWidth = lebar; c.lineCap = 'round'; c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); c.lineTo(e[0], e[1]); c.stroke(); c.lineWidth = 0.42; c.beginPath(); c.moveTo(e[0], e[1]); c.lineTo(e[0] + dx * 0.5, e[1] + dz * 0.5); c.stroke()
 }
 

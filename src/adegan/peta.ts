@@ -17,13 +17,25 @@ export interface Penghalang { x0: number; x1: number; z0: number; z1: number; y0
 const LEWATI = new Set(['kaca', 'cadangan', 'jalan', 'apron'])
 /** Benda berkaki: kolongnya terbuka, jadi lantai di bawahnya tidak segelap di bawah kotak penuh. */
 const kolong = (id: string) => (id.startsWith('kursi') || id.startsWith('bangku') ? 0.35 : id.startsWith('rol-') || id.startsWith('ban-') || id.startsWith('cabang') ? 0.4 : 0)
+/** Kolom lantai 1; letaknya sama dengan yang dibuat lantai1() di bagian/gedung.ts. */
+export const KOLOM_L1: readonly (readonly [number, number])[] = Array.from({ length: 10 }, (_, i) => -TAPAK.x + i * 8).flatMap((u) => [TAPAK.z + 0.15, 2, -8].filter((q) => !(u === -4 && q === -8)).map((q) => [u === -TAPAK.x ? u + 0.3 : u, q] as const))
 export function penghalang(l: Lantai): Penghalang[] {
   const h: Penghalang[] = denah.semuaBenda.filter((b) => b.l === l && !LEWATI.has(b.m) && !/^kereta\d/.test(b.id) && b.h > 0.1) // kereta bergerak, bayangannya digambar koper.ts
     .map((b) => ({ x0: b.x0, x1: b.x1, z0: b.z0, z1: b.z1, y0: b.y0 + (b.y0 > 0.5 ? 0 : Math.min(kolong(b.id), b.h * 0.8)), y1: b.y0 + b.h, bola: false, ...(/^karusel\d/.test(b.id) ? { lonjong: true } : {}) }))
+  if (l === 'T') {
+    // Terminal di denah hanya 5 m; badannya sampai rel lantai 2, lalu atap melengkung di atasnya (bagian/atap.ts dan sayap belakang gedung.ts)
+    const { x, z } = TAPAK, i = h.findIndex((b) => b.x1 - b.x0 > 60 && b.z1 - b.z0 > 20 && b.y0 === 0)
+    if (i >= 0) h[i] = { ...h[i]!, y1: 8.4 }
+    h.push({ x0: -x - 1, x1: x + 1, z0: -z - 1.2, z1: 2, y0: 11, y1: 12.4, bola: false })
+    // Menara di denah selebar 4 m, badannya jauh lebih ramping daripada kabinnya
+    const m = denah.semuaBenda.find((b) => b.id === 'menara'), j = m ? h.findIndex((b) => b.x0 === m.x0 && b.z0 === m.z0) : -1
+    if (m && j >= 0) { const cx = (m.x0 + m.x1) / 2, cz = (m.z0 + m.z1) / 2; h[j] = { ...h[j]!, x0: cx - 1.05, x1: cx + 1.05, z0: cz - 1.05, z1: cz + 1.05, y1: m.h - 5 }; h.push({ x0: cx - 1.9, x1: cx + 1.9, z0: cz - 1.9, z1: cz + 1.9, y0: m.h - 5, y1: m.h - 1, bola: false }) }
+  }
   if (l === 'T') for (const p of denah.pohon) h.push({ x0: p.x - p.r, x1: p.x + p.r, z0: p.z - p.r, z1: p.z + p.r, y0: 3.4 - p.r * 1.3, y1: 3.4 + p.r * 1.3, bola: true })
   else {
     // Lantai 1 berdinding rapat; dinding lantai 2 kaca, jadi hanya kakinya yang menahan cahaya
     const y1 = l === 'L1' ? 3.5 : 0.62, { x, z } = TAPAK
+    if (l === 'L1') for (const [cx, cz] of KOLOM_L1) h.push({ x0: cx - 0.19, x1: cx + 0.19, z0: cz - 0.19, z1: cz + 0.19, y0: 0, y1: 5.6, bola: false })
     h.push({ x0: -x - 0.4, x1: -x, z0: -z - 0.4, z1: z, y0: 0, y1, bola: false }, { x0: -x - 0.4, x1: x + 0.4, z0: -z - 0.4, z1: -z, y0: 0, y1, bola: false })
   }
   return h
@@ -85,7 +97,8 @@ void main() {
     kontak = 1. - ( vT.x > .05 ? .10 * step( vT.x, .6 ) : .34 ) * exp( - length( jauh ) / ( vT.x > .05 ? .35 : .13 ) );
     vec3 s = uS / uS.y;
     float tx0 = x0 / s.x, tx1 = x1 / s.x, tz0 = z0 / s.z, tz1 = z1 / s.z;
-    float masuk = max( max( tx0, tz0 ), max( vT.x, 0. ) ), keluar = min( min( tx1, tz1 ), y1 );
+    // arah matahari boleh negatif, jadi sisi masuk dan keluar ditentukan dengan min dan max
+    float masuk = max( max( min( tx0, tx1 ), min( tz0, tz1 ) ), max( vT.x, 0. ) ), keluar = min( min( max( tx0, tx1 ), max( tz0, tz1 ) ), y1 );
     float lembut = .05 + .07 * max( masuk, 0. );
     surya = 1. - smoothstep( 0., lembut * 2., keluar - masuk );
   }
@@ -101,7 +114,7 @@ export function buatPeta(renderer: WebGLRenderer, kecil: boolean): PetaCahaya {
     blending: CustomBlending, blendEquation: AddEquation, blendSrc: ZeroFactor, blendDst: SrcColorFactor,
   })
   const sasaran = (w: number, h: number) => new WebGLRenderTarget(w * skala, h * skala, { format: RGBAFormat, type: UnsignedByteType, depthBuffer: false, generateMipmaps: true, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter, anisotropy: Math.min(4, renderer.capabilities.getMaxAnisotropy()) })
-  const rt: Record<Lantai, WebGLRenderTarget> = { L1: sasaran(2048, 796), L2: sasaran(2304, 896), T: sasaran(2048, 1616) }
+  const rt: Record<Lantai, WebGLRenderTarget> = { L1: sasaran(2048, 796), L2: sasaran(2304, 896), T: sasaran(3072, 2424) }
   const benda = (l: Lantai) => {
     const daftar = penghalang(l), g = new InstancedBufferGeometry(), k = new Float32Array(daftar.length * 4), t = new Float32Array(daftar.length * 3)
     daftar.forEach((b, i) => { k.set([b.x0, b.x1, b.z0, b.z1], i * 4); t.set([b.y0, b.y1, b.bola ? 1 : b.lonjong ? 2 : 0], i * 3) })

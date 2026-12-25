@@ -1,12 +1,13 @@
 import {
-  BackSide, BufferAttribute, Color, DataTexture, Float32BufferAttribute, FrontSide, Mesh, MeshBasicMaterial, MeshStandardMaterial, PerspectiveCamera, PlaneGeometry, PMREMGenerator,
+  BackSide, BufferAttribute, Color, DataTexture, Float32BufferAttribute, FrontSide, Mesh, MeshBasicMaterial, MeshLambertMaterial, MeshStandardMaterial, PerspectiveCamera, PlaneGeometry, PMREMGenerator,
   Scene, SphereGeometry, Vector4, type BufferGeometry, type IUniform, type Material, type Object3D, type ShaderMaterial, type Texture, type WebGLCubeRenderTarget, type WebGLProgramParametersWithUniforms, type WebGLRenderer,
 } from 'three'
+import { GANTI_KILAP } from './cahaya'
 import { jeda } from './cicil'
 import { TAPAK, Y_LANTAI2 } from './denah'
 import { BATAS, buatPeta, type PetaCahaya } from './peta'
 import { layarKecil } from './mutu'
-import { LAPIS, muatTeksturBahan, SISI_TERASO, teksturAlur } from './tekstur'
+import { LAPIS, muatTeksturBahan, SISI_TERASO, teksturAlur, uTajam } from './tekstur'
 import type { Bahan, Mutu, NamaBahan } from './tipe'
 
 /*
@@ -156,6 +157,7 @@ varying vec3 vDunia;
 varying vec4 vData;
 uniform sampler2D uDerau;
 uniform float uRinci;
+uniform float uTajam;
 #ifdef RINCI
   uniform mediump sampler2DArray uRelief;
   varying vec3 vObjek;
@@ -203,7 +205,7 @@ diffuseColor.rgb = model ? vColor.rgb : diffuseColor.rgb * vColor.rgb;
 #ifdef J_LANTAI
   float licin = .5;
   if ( !model && nD.y > .5 ) {
-    vec2 p = vDunia.xz, ubin = floor( p / 1.2 ), gx = dFdx( p ) / ${SISI_TERASO.toFixed(1)}, gy = dFdy( p ) / ${SISI_TERASO.toFixed(1)}, up = p / ${SISI_TERASO.toFixed(1)};
+    vec2 p = vDunia.xz, ubin = floor( p / 1.2 ), gx = dFdx( p ) * uTajam / ${SISI_TERASO.toFixed(1)}, gy = dFdy( p ) * uTajam / ${SISI_TERASO.toFixed(1)}, up = p / ${SISI_TERASO.toFixed(1)};
     float h = fract( sin( dot( ubin, vec2( 12.9898, 78.233 ) ) ) * 43758.5453 ), h2 = fract( h * 91.7 );
     // tiap ubin memotong bagian teraso yang berbeda, separuhnya diputar
     if ( h2 > .5 ) { up = up.yx; gx = gx.yx; gy = gy.yx; }
@@ -217,6 +219,7 @@ diffuseColor.rgb = model ? vColor.rgb : diffuseColor.rgb * vColor.rgb;
     diffuseColor.rgb *= mix( vec3( 1. ), vec3( .76, .84, .89 ), nat );
     licin *= 1. - nat;
   }
+  diffuseColor.rgb *= ${(1 / GANTI_KILAP).toFixed(4)};
 #endif
 #ifdef J_DINDING
   float kaki = 1.;
@@ -261,7 +264,7 @@ diffuseColor.rgb = model ? vColor.rgb : diffuseColor.rgb * vColor.rgb;
     else if ( an.x > an.z ) { uv = vObjek.zy; rx = ox.zy; ry = oy.zy; }
     else { uv = vObjek.xy; rx = ox.xy; ry = oy.xy; }
     if ( vKb.w > .5 ) { uv = uv.yx; rx = rx.yx; ry = ry.yx; }
-    relief = textureGrad( uRelief, vec3( uv * vKa.y, vKa.x ), rx * vKa.y, ry * vKa.y );
+    relief = textureGrad( uRelief, vec3( uv * vKa.y, vKa.x ), rx * vKa.y * uTajam, ry * vKa.y * uTajam );
     diffuseColor.rgb *= 1. + vKa.w * ( relief.b * 2. - 1.25 );
   }
 #endif
@@ -336,7 +339,7 @@ vec3 arahLihat = vec3( viewMatrix[ 0 ][ 2 ], viewMatrix[ 1 ][ 2 ], viewMatrix[ 2
     vec2 up = vec2( vDunia.x - uBatasA.x, uBatasA.w - vDunia.z ) / vec2( uBatasA.y - uBatasA.x, uBatasA.w - uBatasA.z );
     vec2 gx = dFdx( up ), gy = dFdy( up ); vec3 pc = vec3( 1. );
     #ifdef J_LANTAI
-      pc = vDunia.y < 3. ? textureGrad( uPetaA, up, gx, gy ).rgb : textureGrad( uPetaB, up, gx, gy ).rgb;
+      if ( vDunia.y < 3. ) pc = textureGrad( uPetaA, up, gx, gy ).rgb; else pc = textureGrad( uPetaB, up, gx, gy ).rgb;
       const float JEPIT = .35;
     #else
       if ( vDunia.y < 2. ) pc.rg = textureGrad( uPetaA, up, gx, gy ).rg;
@@ -350,7 +353,9 @@ vec3 arahLihat = vec3( viewMatrix[ 0 ][ 2 ], viewMatrix[ 1 ][ 2 ], viewMatrix[ 2
     // yang tertutup hanya kena langit, jadi bayangan condong ke biru, bukan abu mati
     reflectedLight.indirectDiffuse *= buka * mix( vec3( .90, 1., 1.09 ), vec3( 1. ), buka * pc.g );
     reflectedLight.directDiffuse *= pc.g;
-    reflectedLight.directSpecular *= pc.g;
+    #ifndef J_LANTAI
+      reflectedLight.directSpecular *= pc.g;
+    #endif
     #ifdef J_LANTAI
       // B: garis kontak sempit di kaki benda
       reflectedLight.directDiffuse *= pc.b; reflectedLight.indirectDiffuse *= mix( vec3( .93, .98, 1. ), vec3( 1. ), pc.b ) * pc.b;
@@ -367,7 +372,7 @@ vec3 arahLihat = vec3( viewMatrix[ 0 ][ 2 ], viewMatrix[ 1 ][ 2 ], viewMatrix[ 2
         vec3 difus = reflectedLight.indirectDiffuse + reflectedLight.directDiffuse;
         float kuat = licin * ( .38 + .5 * pow( 1. - arahLihat.y, 3. ) );
         reflectedLight.indirectDiffuse += difus * ( cermin - 1. ) * kena * kuat;
-        reflectedLight.indirectSpecular += vec3( .12 ) * lampu * licin * ( 1. - kena * .5 ) * pc.g;
+        reflectedLight.indirectDiffuse += vec3( .12 ) * lampu * licin * ( 1. - kena * .5 ) * pc.g;
       }
     #endif
   }
@@ -383,7 +388,9 @@ const POTONGAN_KILAP = /* glsl */ `
 #endif
 `
 
-function pasangSisipan(m: MeshStandardMaterial, jenis: Jenis, uniform: Record<string, IUniform>, sebelumGambar: Material['onBeforeRender']): void {
+/** Lantai memakai Lambert: kamera ortografik dan satu matahari membuat kilap GGX di bidang rata selalu sama, padahal lantai menutupi separuh layar. Pantulannya digambar sendiri di FRAGMEN_AO. */
+type BahanSisip = MeshStandardMaterial | MeshLambertMaterial
+function pasangSisipan(m: BahanSisip, jenis: Jenis, uniform: Record<string, IUniform>, sebelumGambar: Material['onBeforeRender']): void {
   const rinci = !['lantai', 'tanah', 'daun', 'kaca'].includes(jenis)
   m.customProgramCacheKey = () => `giliran-${jenis}`
   m.onBeforeCompile = (sh: WebGLProgramParametersWithUniforms) => {
@@ -399,8 +406,8 @@ function pasangSisipan(m: MeshStandardMaterial, jenis: Jenis, uniform: Record<st
       .replace('#include <aomap_fragment>', FRAGMEN_AO)
   }
   m.onBeforeRender = sebelumGambar
-  m.clone = function (this: MeshStandardMaterial) {
-    const k = new MeshStandardMaterial().copy(this)
+  m.clone = function (this: BahanSisip) {
+    const k = 'roughness' in this ? new MeshStandardMaterial().copy(this) : new MeshLambertMaterial().copy(this)
     pasangSisipan(k, jenis, uniform, sebelumGambar)
     return k
   } as typeof m.clone
@@ -484,7 +491,7 @@ export function buatBahan(renderer: WebGLRenderer, mutu: Mutu): Bahan & { siap: 
   try { peta = buatPeta(renderer, kecil) } catch (e) { console.warn('Peta cahaya tidak dibuat, lantai memakai cahaya langsung.', e) }
 
   const uYLantai2 = { value: Y_LANTAI2 }
-  const uRinci = { value: mutu === 'rendah' ? 0 : 1 }, uUmum = { uDerau: { value: derau }, uRinci }
+  const uRinci = { value: mutu === 'rendah' ? 0 : 1 }, uUmum = { uDerau: { value: derau }, uRinci, uTajam }
   const uKelas = { value: RINCI.flatMap(([a, b]) => [new Vector4(...a), new Vector4(...b)]) }, uRelief = { value: relief }
   // Tinggi lantai 2 dibaca dari kelompok teratas benda yang digambar, jadi kaki dinding ikut naik tanpa diberi tahu Panggung.
   const cariLantai: Material['onBeforeRender'] = (_r, _s, _k, _g, benda) => {
@@ -502,16 +509,16 @@ export function buatBahan(renderer: WebGLRenderer, mutu: Mutu): Bahan & { siap: 
     return { ...uUmum, uKelas, uRelief }
   }
 
-  const jadi = new Map<NamaBahan, MeshStandardMaterial>()
+  const jadi = new Map<NamaBahan, BahanSisip>()
   const bahan: Bahan & { siap: Promise<void> } = {
     siap: Promise.all([tekstur.siap, peta?.siap, langit.siap]).then(() => {}),
     ambil(nama) {
       const ada = jadi.get(nama)
       if (ada) return ada
       const r = RESEP[nama]
-      const m = new MeshStandardMaterial({ color: r.warna, roughness: r.kasar, metalness: r.logam ?? 0, vertexColors: true, side: FrontSide })
+      const m = r.jenis === 'lantai' ? new MeshLambertMaterial({ color: r.warna, vertexColors: true, side: FrontSide }) : new MeshStandardMaterial({ color: r.warna, roughness: r.kasar, metalness: r.logam ?? 0, vertexColors: true, side: FrontSide })
       m.name = nama
-      if (r.kilap) { m.envMap = langit.tekstur; m.envMapIntensity = r.kilap }
+      if (r.kilap && 'envMapIntensity' in m) { m.envMap = langit.tekstur; m.envMapIntensity = r.kilap }
       if (nama === 'karet') m.map = alur
       if (r.jenis === 'kaca') { m.transparent = true; m.opacity = 0.22; m.depthWrite = false }
       pasangSisipan(m, r.jenis, uniformUntuk(r), r.jenis === 'dinding' ? cariLantai : diam)

@@ -1,5 +1,6 @@
 import { gunakanKeadaan } from '../keadaan'
 import { identitas } from '../konten/identitas'
+import { alamatPos, alamatTur } from './tautan'
 import { bukaDialog } from './dialogKeadaan'
 import { Merek } from './Merek'
 
@@ -11,7 +12,9 @@ export const NAVIGASI = [
 
 export function BilahAtas() {
   const halaman = gunakanKeadaan((s) => s.halaman)
+  const tur = gunakanKeadaan(alamatTur)
   const pos = gunakanKeadaan((s) => s.pos)
+  const dariSimulator = gunakanKeadaan((s) => s.terminal === 'simulator')
   return (
     <header className="bilah-atas">
       <a className="merek" href="#ringkasan" aria-label={`${identitas.produk}, ke halaman awal`}>
@@ -20,7 +23,7 @@ export function BilahAtas() {
       <nav aria-label="Utama" className="nav-lebar">
         {NAVIGASI.filter((n) => n.halaman !== 'simulator').map((n) => (
           // "Tur" kembali ke pos terakhir, bukan mengulang dari awal
-          <a key={n.hash} href={n.halaman === 'tur' ? `#${pos}` : n.hash} aria-current={halaman === n.halaman ? 'page' : undefined}>
+          <a key={n.hash} href={n.halaman === 'tur' ? tur : n.hash} aria-current={halaman === n.halaman ? 'page' : undefined}>
             {n.nama}
           </a>
         ))}
@@ -33,7 +36,7 @@ export function BilahAtas() {
         <button type="button" className="bilah-tanya" onClick={() => bukaDialog({ jenis: 'pintasan' })} aria-label="Tombol keyboard">
           ?
         </button>
-        <a className="tombol utama" href={halaman === 'simulator' ? `#${pos}` : '#simulator'}>
+        <a className="tombol utama" href={halaman === 'simulator' ? tur : dariSimulator ? alamatPos(pos) : '#simulator'}>
           {halaman === 'simulator' ? 'Kembali ke tur' : 'Buka simulator'}
         </a>
       </div>

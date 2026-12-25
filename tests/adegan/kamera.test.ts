@@ -76,6 +76,11 @@ describe('kamera', () => {
       expect(b.x).toBeCloseTo(a.x, 4); expect(b.y).toBeCloseTo(a.y, 4)
     }
   })
+  it('HP miring: pusat pandangan digeser ke ruang di kanan kartu', () => {
+    const k = buat(844, 390), c = new OrthographicCamera(); k.bidik('checkin', 'lantai2', true); k.terapkan(c)
+    const p = new Vector3(k.kini[0]!, k.kini[1]!, k.kini[2]!).project(c)
+    expect((p.x + 1) / 2).toBeCloseTo(0.5 + 0.47 / 2, 2); expect(p.y).toBeCloseTo(0, 2)
+  })
   it('ubah ukuran menjaga perbesaran pengunjung', () => {
     const k = buat(); k.bidik('ringkasan', 'keduanya', true); k.perbesar(2, 1); k.lompat()
     const l = buat(1366, 768); l.bidik('ringkasan', 'keduanya', true)

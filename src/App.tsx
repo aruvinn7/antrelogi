@@ -27,7 +27,7 @@ export function App() {
   gunakanPintasan()
 
   useEffect(() => {
-    const judul = halaman === 'simulator' ? 'Simulator' : halaman === 'metodologi' ? 'Metodologi' : pos === 'ringkasan' ? naskah.pembuka.judul : naskah.pos[pos].nama
+    const judul = halaman === 'simulator' ? (pos === 'ringkasan' ? 'Simulator' : `Simulator: ${naskah.pos[pos].nama}`) : halaman === 'metodologi' ? 'Metodologi' : pos === 'ringkasan' ? naskah.pembuka.judul : naskah.pos[pos].nama
     document.title = `${judul} | ${identitas.produk}`
   }, [halaman, pos])
 

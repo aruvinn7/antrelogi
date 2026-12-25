@@ -17,8 +17,16 @@ export const JADWAL_GELOMBANG: Readonly<Record<number, readonly number[]>> = {
   8: [8, 8, 8, 8, 8, 8],
 }
 
+/** Jadwal susunan pengunjung: 6 isian, 1 sampai 8. */
+function periksaLoketJam(loketJam: readonly number[] | undefined): readonly number[] {
+  if (!Array.isArray(loketJam) || loketJam.length !== JUMLAH_BLOK / 2) throw new RangeError(`loketJam harus berisi ${JUMLAH_BLOK / 2} angka`)
+  for (const n of loketJam) if (!Number.isInteger(n) || n < 1 || n > 8) throw new RangeError(`loketJam harus bilangan bulat 1 sampai 8, bukan ${n}`)
+  return loketJam
+}
+
 /** Loket buka tiap 30 menit menurut kendali. */
-export function loketPerBlok({ loket, jadwal }: Pick<Kendali, 'loket' | 'jadwal'>): number[] {
+export function loketPerBlok({ loket, jadwal, loketJam }: Pick<Kendali, 'loket' | 'jadwal' | 'loketJam'>): number[] {
+  if (jadwal === 'sendiri') return periksaLoketJam(loketJam).flatMap((n) => [n, n])
   const perJam = JADWAL_GELOMBANG[loket]
   if (!perJam) throw new RangeError(`loket harus bilangan bulat 4 sampai 8, bukan ${loket}`)
   return jadwal === 'rata' ? Array<number>(JUMLAH_BLOK).fill(loket) : perJam.flatMap((n) => [n, n])

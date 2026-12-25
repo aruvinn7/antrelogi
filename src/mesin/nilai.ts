@@ -1,9 +1,9 @@
 /** Angka kinerja: satu pagi, lalu rata-rata banyak pagi. */
 import { keParameter, type Parameter } from './data'
-import { jamPetugas } from './jadwal'
+import { DETIK_BLOK, jamPetugas, JUMLAH_BLOK } from './jadwal'
 import { jalankan, type Pagi, type Perjalanan } from './simulasi'
 import { JUMLAH_VARIASI } from './tetapan'
-import type { Hasil, Kendali } from './tipe'
+import type { Hasil, HasilPos, Kendali } from './tipe'
 
 const LANGKAH_GRAFIK = 5
 const MENIT_TUTUP = 360
@@ -84,17 +84,116 @@ export function nilaiPagi(p: Parameter, pagi: Pagi): NilaiPagi {
   }
 }
 
+/** Orang per jam yang sanggup dilayani loket bila `buka` loket terus terisi. Loket dibuka menurut urutan, jadi jarak jalannya rata-rata loket yang buka. */
+export function sanggupLoket(p: Parameter, buka: number): number {
+  const ganti = p.jarakLoket ? rata(p.jarakLoket.slice(0, buka)) : p.gantiOrang
+  return (3600 * buka) / (p.checkin.rata + ganti)
+}
+
+/** Baki rata-rata per orang, dari undian di buatPenumpang: 1 + 0,65 + 0,35. */
+export const BAKI_PER_ORANG = 2
+
+/**
+ * Orang per jam yang sanggup dilewatkan tiap langkah, semua jalur, dari rata-rata masukan.
+ * Pemeriksaan badan (313 per jalur) berjalan bersamaan dengan X-ray dan selalu lebih longgar daripada
+ * mengambil barang (240 per jalur), jadi tidak pernah menjadi langkah tersempit dan tidak dilaporkan.
+ */
+export const sanggupKeamanan = (p: Parameter): HasilPos['keamanan']['sanggup'] => ({
+  baki: (3600 * p.jalur * p.baki) / (p.jalan.keBaki + p.tLepas),
+  xray: (3600 * p.jalur * p.xray) / (p.tBaki * BAKI_PER_ORANG),
+  ambil: (3600 * p.jalur * p.ambil) / p.tAmbil,
+})
+
+/** Menjumlahkan bahan HasilPos dari pagi ke pagi. */
+class PengumpulPos {
+  private pagi = 0
+  private semua = Array<number>(JUMLAH_BLOK).fill(0)
+  private berkoper = Array<number>(JUMLAH_BLOK).fill(0)
+  /** detik loket bekerja selama jam bukanya */
+  private kerjaLoket = 0
+  private lewat = 0
+  private dikerjakan = 0
+  private koper = 0
+  private penumpang: number[]
+  private terlambat: number[]
+  private antreTerlambat = { checkin: 0, keamanan: 0 }
+
+  constructor(private readonly p: Parameter) {
+    this.penumpang = p.terbang.map(() => 0)
+    this.terlambat = p.terbang.map(() => 0)
+  }
+
+  tambah({ perjalanan }: Pagi): void {
+    const { p } = this
+    const lewat = Array<number>(JUMLAH_BLOK).fill(0)
+    let koper = 0
+    let dikerjakan = 0
+    this.pagi++
+    for (const o of perjalanan) {
+      const s = o.sifat
+      const blok = Math.min(JUMLAH_BLOK - 1, Math.floor(s.tiba / DETIK_BLOK))
+      this.semua[blok]++
+      const blokLewat = Math.floor(o.selesaiAmbil / DETIK_BLOK)
+      if (blokLewat < JUMLAH_BLOK) lewat[blokLewat]++
+      if (s.koper) {
+        this.berkoper[blok]++
+        koper++
+        dikerjakan += o.tibaKereta - o.mulaiCheckin
+        for (let b = Math.floor(o.mulaiCheckin / DETIK_BLOK); b < JUMLAH_BLOK && b * DETIK_BLOK < o.turun; b++)
+          if (o.loket < p.meja[b]) this.kerjaLoket += Math.min(o.turun, (b + 1) * DETIK_BLOK) - Math.max(o.mulaiCheckin, b * DETIK_BLOK)
+      }
+      this.penumpang[s.penerbangan]++
+      if (terlambat(p, o)) {
+        this.terlambat[s.penerbangan]++
+        if (s.koper) this.antreTerlambat.checkin += o.mulaiCheckin - o.antreCheckin
+        this.antreTerlambat.keamanan += o.mulaiBaki - o.antreKeamanan
+      }
+    }
+    let ramai = 0
+    for (let b = 1; b < JUMLAH_BLOK; b++) ramai = Math.max(ramai, lewat[b - 1] + lewat[b])
+    this.lewat += ramai
+    this.koper += koper
+    this.dikerjakan += koper ? dikerjakan / koper : 0
+  }
+
+  hasil(r: (kunci: keyof NilaiPagi) => number): HasilPos {
+    const { p, pagi } = this
+    const perPagi = (a: number[]) => a.map((x) => x / pagi)
+    const jumlahTerlambat = this.terlambat.reduce((a, b) => a + b, 0)
+    const perOrang = (detik: number) => (jumlahTerlambat ? detik / jumlahTerlambat / 60 : 0)
+    return {
+      datang: { semua: perPagi(this.semua), berkoper: perPagi(this.berkoper) },
+      checkin: {
+        sanggup: p.meja.map((n) => sanggupLoket(p, n)),
+        loket: [...p.meja],
+        terpakai: this.kerjaLoket / pagi / (jamPetugas(p.meja) * 3600),
+        tungguMaks: r('tungguCheckinMaks'),
+      },
+      keamanan: { sanggup: sanggupKeamanan(p), lewat: this.lewat / pagi, tungguP95: r('tungguKeamananP95') },
+      koper: { menunggu: r('tungguCheckin'), dikerjakan: this.dikerjakan / pagi / 60, jumlah: this.koper / pagi },
+      gate: p.terbang.map((terbang, i) => ({ terbang, penumpang: this.penumpang[i] / pagi, terlambat: this.terlambat[i] / pagi })),
+      sebabTerlambat: { checkin: perOrang(this.antreTerlambat.checkin), keamanan: perOrang(this.antreTerlambat.keamanan) },
+    }
+  }
+}
+
 /** Mengumpulkan pagi demi pagi, supaya Worker bisa berhenti di tengah bila ada permintaan baru. */
 export class PengumpulHasil {
   private pagi: NilaiPagi[] = []
   private checkin: number[] = []
   private keamanan: number[] = []
+  private readonly parameter: Parameter
+  private readonly pos: PengumpulPos
 
-  constructor(private readonly kendali: Kendali) {}
+  constructor(kendali: Kendali) {
+    this.parameter = keParameter(kendali, 1)
+    this.pos = new PengumpulPos(this.parameter)
+  }
 
   tambah(seed: number): void {
-    const p = keParameter(this.kendali, seed)
+    const p = { ...this.parameter, seed }
     const pagi = jalankan(p)
+    this.pos.tambah(pagi)
     this.pagi.push(nilaiPagi(p, pagi))
     for (const o of pagi.perjalanan) {
       if (o.sifat.koper) catatAntre(this.checkin, o.antreCheckin, o.mulaiCheckin)
@@ -118,12 +217,13 @@ export class PengumpulHasil {
       terlambat: r('terlambat'),
       koperTertinggal: r('koperTertinggal'),
       masihMengantre: r('masihMengantre'),
-      jamPetugas: jamPetugas(keParameter(this.kendali, 1).meja),
+      jamPetugas: jamPetugas(this.parameter.meja),
       grafik: Array.from({ length: titik }, (_, i) => ({
         menit: i * LANGKAH_GRAFIK,
         checkin: (this.checkin[i] ?? 0) / pagi.length,
         keamanan: (this.keamanan[i] ?? 0) / pagi.length,
       })),
+      pos: this.pos.hasil(r),
     }
   }
 }

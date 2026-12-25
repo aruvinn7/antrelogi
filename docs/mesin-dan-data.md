@@ -138,6 +138,35 @@ Sakelar tur `+ X-ray` dan `Ban 2×` memakai `Coba`: `xray: 2` = dua X-ray per ja
 | Koper tertinggal | Tiba di petak sesudah kereta terakhir |
 | Hampir sama | Aturan PRD 4.1, dihitung dari pasangan seed yang sama |
 
+### 4.1 Kendali simulator dan `Hasil.pos` (putaran 5)
+
+| `Kendali` baru | Arti |
+|---|---|
+| `jadwal: 'sendiri'` + `loketJam` | 6 bilangan bulat 1–8, tiap jam menjadi dua blok 30 menit; `loket` diabaikan. Isian terakhir berlaku terus sesudah 10.00 |
+| `xray`, `ban` | 1 atau 2, arti sama dengan `Coba`. `Coba` menang bila diisi. `Rekaman.coba` berisi yang berlaku, dari mana pun asalnya |
+| `datangAwal` | −15, 0, 15, 30 menit: ditambahkan ke `datangRata`, sama dengan cara T6. Batas 20–230 menit sebelum terbang tetap, jadi orang di batas bergeser kurang dari itu. Undian tidak berubah |
+
+Nilai lain ditolak dengan `RangeError`.
+
+`Hasil.pos`, rata-rata semua pagi:
+
+| Isian | Rumus |
+|---|---|
+| `datang` | **Orang** yang tiba di pintu dalam tiap 30 menit (bukan per jam); jumlah 12 isian = penumpang |
+| `checkin.sanggup` | Per blok, orang per jam: loket buka × 3600 ÷ (161 + ganti orang). `banyak` 5 dtk; `satu` rata-rata `JARAK_ANTREAN_TUNGGAL` loket yang buka. 6 loket = 130 |
+| `checkin.terpakai` | Detik loket melayani (termasuk ganti orang) selama jam bukanya ÷ (jam petugas × 3600) |
+| `checkin.tungguMaks` | Tunggu terlama tiap pagi, dirata-rata |
+| `keamanan.sanggup` | Orang per jam, semua jalur: `baki` = tempat × 3600 ÷ 54; `xray` = mesin × 3600 ÷ (7 × 2 baki); `ambil` = 4 × 3600 ÷ 60. Sama dengan `kapasitasJalur` di `src/ui/grafik/hitung.ts` |
+| `keamanan.lewat` | Orang yang selesai mengambil barang dalam 60 menit tersibuk (dua blok berurutan, sebelum 10.00). Karena diambil yang terbesar, bisa sampai ±6% di atas kesanggupan pada jalur yang selalu penuh |
+| `keamanan.tungguP95` | P95 tiap pagi, dirata-rata |
+| `koper` | `menunggu` = tunggu check-in pemiliknya (= `tungguCheckin`); `dikerjakan` = dari pemiliknya dipanggil ke loket sampai koper dimuat ke kereta, termasuk ban dan antre mesin; `jumlah` = semua koper |
+| `gate` | Per penerbangan; jumlah `terlambat` = `Hasil.terlambat` |
+| `sebabTerlambat` | Rata-rata per **orang** terlambat dari semua pagi, bukan rata-rata tiap pagi. Yang tanpa koper menyumbang 0 pada `checkin` |
+
+Pemeriksaan badan (313 orang per jam per jalur) berjalan bersamaan dengan X-ray dan selalu lebih longgar daripada mengambil barang (240), jadi tidak pernah tersempit. Kesanggupan ini batas atas dari rata-rata masukan: karena langkahnya saling menahan, yang lewat bisa lebih sedikit (3 tempat baki: sanggup 200, lewat 165 per jalur).
+
+`src/mesin/turunan.ts` berisi hitungan ringan untuk utas utama: `loketTiapBlok`, `jamPetugasKendali`, `kebutuhanLoket` (orang berkoper per **jam**, dibulatkan ke atas, memakai 166 dtk per orang).
+
 ## 5. Temuan
 
 Angka lengkap: [temuan.json](temuan.json). Semuanya [U] dari prototipe, rata-rata 40 pagi.

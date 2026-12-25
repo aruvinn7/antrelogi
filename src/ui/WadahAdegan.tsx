@@ -1,10 +1,10 @@
 import { Component, lazy, Suspense, useEffect, useRef, useState, type ComponentType, type KeyboardEvent, type ReactNode } from 'react'
 import type { PropsAdegan, Tampilan } from '../adegan/tipe'
 import { adeganGagal, aturMode3d, gunakanKeadaan, jamAdegan, naskah, seret } from '../keadaan'
-import type { Lantai } from '../konten/naskah'
+import type { Lantai, PosId } from '../konten/naskah'
 import { Denah2D } from './Denah2D'
 import { Kerangka } from './Kerangka'
-import { menuju } from './tautan'
+import { alamatMode, menuju } from './tautan'
 import './penanda.css'
 
 /**
@@ -16,6 +16,8 @@ const Panggung = muatAdegan ? lazy(muatAdegan) : null
 const BATAS_LAMA = 8000
 const TAMPILAN: Record<Lantai, Tampilan> = { keduanya: 'keduanya', l2: 'lantai2', l1: 'lantai1' }
 
+/** Titik bernomor di terminal: di simulator membuka pos simulator, di tur membuka pos tur. */
+const pilihPos = (pos: PosId) => menuju(alamatMode(pos))
 const siap = () => aturMode3d('siap')
 
 type Gerak = 'dekat' | 'jauh' | 'kiri' | 'kanan' | 'atas' | 'bawah' | 'putar-kiri' | 'putar-kanan' | 'awal'
@@ -98,7 +100,7 @@ class PenangkapGalat extends Component<{ children: ReactNode }, { galat: boolean
 
 export function WadahAdegan() {
   const mode = gunakanKeadaan((s) => s.mode3d)
-  const ringkasan = gunakanKeadaan((s) => (s.pos === 'ringkasan' || s.halaman !== 'tur' ? naskah.pembuka.adegan : naskah.pos[s.pos].adegan))
+  const ringkasan = gunakanKeadaan((s) => (s.pos === 'ringkasan' ? naskah.pembuka.adegan : naskah.pos[s.pos].adegan))
   const [mulai, setMulai] = useState(false)
   const [lama, setLama] = useState(false)
   const [kerangka, setKerangka] = useState(true)
@@ -179,8 +181,8 @@ export function WadahAdegan() {
 function Adegan({ Panggung }: { Panggung: ComponentType<PropsAdegan> }) {
   const rekaman = gunakanKeadaan((s) => s.rekaman)
   const lantai = gunakanKeadaan((s) => s.lantai)
-  const pos = gunakanKeadaan((s) => (s.halaman === 'simulator' ? 'ringkasan' : s.pos))
+  const pos = gunakanKeadaan((s) => s.pos)
   const kurangiGerak = gunakanKeadaan((s) => s.gerakDikurangi)
   const musim = gunakanKeadaan((s) => s.musim)
-  return <Panggung rekaman={rekaman} musim={musim} tampilan={TAMPILAN[lantai]} pos={pos} jam={jamAdegan} kurangiGerak={kurangiGerak} onSiap={siap} onGagal={adeganGagal} onPilihPos={menuju} />
+  return <Panggung rekaman={rekaman} musim={musim} tampilan={TAMPILAN[lantai]} pos={pos} jam={jamAdegan} kurangiGerak={kurangiGerak} onSiap={siap} onGagal={adeganGagal} onPilihPos={pilihPos} />
 }

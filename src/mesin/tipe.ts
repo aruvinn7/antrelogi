@@ -7,11 +7,20 @@ export interface Kendali {
   antrean: 'banyak' | 'satu'
   /** loket buka rata-rata, 4 sampai 8 */
   loket: number
-  jadwal: 'rata' | 'gelombang'
+  /** 'sendiri' = loketJam, disusun pengunjung */
+  jadwal: 'rata' | 'gelombang' | 'sendiri'
+  /** loket buka tiap jam 04.00-09.00 (6 isian, 1 sampai 8); hanya bila jadwal 'sendiri', dan `loket` diabaikan */
+  loketJam?: readonly number[]
   /** jalur keamanan buka, 1 sampai 4 */
   jalur: number
   /** tempat baki per jalur, 1 sampai 4 */
   baki: number
+  /** mesin X-ray per jalur; tanpa isian = 1 */
+  xray?: 1 | 2
+  /** pengali laju ban koper; tanpa isian = 1 */
+  ban?: 1 | 2
+  /** penumpang datang sekian menit lebih awal (negatif = lebih mepet): -15, 0, 15, 30; tanpa isian = 0 */
+  datangAwal?: number
 }
 
 export const KENDALI_AWAL: Kendali = { penumpangPersen: 100, antrean: 'banyak', loket: 6, jadwal: 'rata', jalur: 2, baki: 2 }
@@ -33,6 +42,23 @@ export interface Hasil {
   jamPetugas: number
   /** titik grafik tiap 5 menit: orang yang mengantre */
   grafik: { menit: number; checkin: number; keamanan: number }[]
+  /** Bahan pos simulator (docs/simulator.md). Per jam berarti orang per jam. */
+  pos: HasilPos
+}
+
+export interface HasilPos {
+  /** ORANG yang datang dalam tiap 30 menit dari 04.00, 12 isian (kalikan 2 untuk orang per jam) */
+  datang: { semua: number[]; berkoper: number[] }
+  /** kesanggupan loket tiap 30 menit (orang per jam), loket buka, dan bagian waktu loket terpakai 0-1 sepanjang pagi; tungguMaks dalam menit */
+  checkin: { sanggup: number[]; loket: number[]; terpakai: number; tungguMaks: number }
+  /** orang per jam: kesanggupan tiap langkah untuk semua jalur, dan yang benar-benar lewat pada jam tersibuk; tungguP95 dalam menit */
+  keamanan: { sanggup: { baki: number; xray: number; ambil: number }; lewat: number; tungguP95: number }
+  /** menit rata-rata satu koper: menunggu pemiliknya antre, dan dikerjakan sampai kereta; koper semuanya */
+  koper: { menunggu: number; dikerjakan: number; jumlah: number }
+  /** per penerbangan (8): menit terbang sejak 04.00, penumpang, terlambat */
+  gate: { terbang: number; penumpang: number; terlambat: number }[]
+  /** rata-rata menit yang dihabiskan penumpang terlambat untuk mengantre di tiap titik; 0 bila tidak ada yang terlambat */
+  sebabTerlambat: { checkin: number; keamanan: number }
 }
 
 /** Satu pagi contoh untuk adegan 3D. Satu isi per penumpang; NaN berarti tahap itu dilewati. */
@@ -65,7 +91,7 @@ export interface Rekaman {
 export type TahapPenumpang = 'tiba' | 'antre-checkin' | 'checkin' | 'turun' | 'antre-keamanan' | 'baki' | 'pindai' | 'ambil' | 'naik' | 'tunggu' | 'naik-pesawat'
 export type TahapKoper = 'serah' | 'turun-konveyor' | 'pindai-koper' | 'sortir' | 'kereta'
 
-/** Sakelar tur yang tidak ada di simulator: X-ray kedua per jalur, ban koper dua kali lebih cepat. */
+/** Sakelar tur, menang atas isian yang sama di Kendali: X-ray kedua per jalur, ban koper dua kali lebih cepat. */
 export interface Coba {
   xray?: 2
   ban?: 2

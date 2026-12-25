@@ -6,10 +6,15 @@ import { cariIstilah, glosarium, saringIstilah } from '../../src/konten/glosariu
 import { tabelAsumsi } from '../../src/konten/asumsi'
 import { ALUR, arahTetap, buatMetodologi, skenarioPeka } from '../../src/konten/metodologi'
 import { buatNaskah, istilahDalam, polos, URUTAN, type PosTur } from '../../src/konten/naskah'
-import { BATAS, kesimpulan, PRESET, presetCocok, teksSimulator } from '../../src/konten/simulator'
-import { jawaban, syarat } from '../../src/konten/syarat'
+import { BATAS, daftarUbahan, halangan, kendaliAwal, kendaliTantangan, LOKET_JAM, loketTiapJam, PRESET, presetCocok, samaKendali, TANTANGAN, teksSimulator } from '../../src/konten/simulator'
+import { jawabanCheckin, syarat } from '../../src/konten/syarat'
 import { temuan, temuanSah, type Temuan } from '../../src/konten/temuan'
-import { KENDALI_AWAL, KENDALI_PERBAIKAN, type Hasil } from '../../src/mesin/tipe'
+import { SAAT_DATANG } from '../../src/konten/momen'
+import { KENAPA, kebutuhan, kurangLoket, sebab, STATUS, tersendat, UKURAN } from '../../src/konten/papan'
+import { hitungHasil } from '../../src/mesin/nilai'
+import { buatRekaman } from '../../src/mesin/rekaman'
+import { jamPetugasKendali } from '../../src/mesin/turunan'
+import { KENDALI_AWAL, KENDALI_PERBAIKAN, type Hasil, type Kendali } from '../../src/mesin/tipe'
 
 const { pembuka, pos } = buatNaskah(temuan)
 const kata = (s: string) => polos(s).split(/\s+/).filter(Boolean).length
@@ -34,27 +39,49 @@ describe('syarat arah hasil (PRD 4.3)', () => {
 })
 
 describe('tebakan', () => {
-  it('jawaban dihitung dari temuan', () => {
-    expect(URUTAN.map((p) => pos[p].pilihan[jawaban[p](temuan)])).toEqual(['Dua gelombang', 'Hampir sama', 'Mengikuti gelombang', 'Tempat menyiapkan baki', 'Jadwal petugas check-in', 'Jadwal petugas'])
-  })
-  it('jawaban ikut berubah bila temuannya berubah', () => {
-    expect(jawaban.checkin(ubah((t) => (t.T1.nilai.tungguRataSatu.rata = 9)))).toBe(0)
-    expect(jawaban.keamanan(ubah((t) => (t.T3.nilai.tambahXray.rata = 200)))).toBe(0)
-    expect(jawaban.gate(ubah((t) => (t.T5.nilai.hanyaTempatBaki.rata = 5)))).toBe(2)
+  it('hanya bentuk antrean yang ditebak; jawabannya dihitung dari temuan', () => {
+    expect(URUTAN.filter((p) => pos[p].pilihan)).toEqual(['checkin'])
+    expect(pos.checkin.judul).toBe('Satu antrean panjang atau banyak antrean pendek, mana lebih cepat?')
+    expect(pos.checkin.pilihan![jawabanCheckin(temuan)]).toBe('Hampir sama')
+    expect(jawabanCheckin(ubah((t) => (t.T1.nilai.tungguRataSatu.rata = 9)))).toBe(0)
   })
 })
 
 describe('naskah', () => {
-  it.each([['ringkasan', pembuka] as const, ...URUTAN.map((p) => [p, pos[p]] as const)])('%s: judul paling banyak 8 kata, isi 25', (_, n) => {
-    expect(kata(n.judul)).toBeLessThanOrEqual(8)
-    expect(kata(n.isi ?? '')).toBeLessThanOrEqual(25)
+  it('pembuka: judul paling banyak 8 kata, isi 25', () => {
+    expect(kata(pembuka.judul)).toBeLessThanOrEqual(8)
+    expect(kata(pembuka.isi)).toBeLessThanOrEqual(25)
   })
-  it.each(URUTAN)('%s: konsep dan contohnya ada dan singkat', (p) => {
-    const { konsep, contoh } = pos[p]
-    expect(kata(konsep.nama)).toBeLessThanOrEqual(5)
-    expect(kata(konsep.arti)).toBeGreaterThan(8)
-    expect(kata(konsep.arti)).toBeLessThanOrEqual(25)
-    expect(contoh.match(/[.!?](\s|$)/g)).toHaveLength(1)
+  it.each(URUTAN)('%s: masalah, coba, dan pelajaran ada dan singkat', (p) => {
+    const { judul, masalah, coba, pelajaran } = pos[p]
+    if (p !== 'checkin') expect(kata(judul)).toBeLessThanOrEqual(8)
+    expect(kata(masalah)).toBeLessThanOrEqual(20)
+    expect(kata(coba.ajakan)).toBeLessThanOrEqual(4)
+    expect(kata(pelajaran.judul)).toBeLessThanOrEqual(8)
+    expect(kata(pelajaran.arti)).toBeGreaterThan(8)
+    expect(kata(pelajaran.arti)).toBeLessThanOrEqual(20)
+    expect(pelajaran.contoh.match(/[.!?](\s|$)/g)).toHaveLength(1)
+  })
+  it.each(URUTAN)('%s: dua atau tiga pilihan, dan tiap batang memutar kondisinya', (p) => {
+    const { angka, sakelar } = pos[p].coba
+    expect(sakelar.length === 2 || sakelar.length === 3).toBe(true)
+    expect(angka.map((a) => a.id)).toEqual(sakelar.map((o) => o.id))
+  })
+  it('cerita bersambung: yang terlambat di tiap pilihan sama dengan hitungan mesin untuk kondisi itu', () => {
+    const simpanan = new Map<string, number>()
+    for (const p of URUTAN) for (const o of pos[p].coba.sakelar) {
+      const k: Kendali = { ...o.kendali, ...o.coba }
+      const kunci = JSON.stringify(k)
+      if (!simpanan.has(kunci)) simpanan.set(kunci, Math.round(hitungHasil(k).terlambat))
+      expect(simpanan.get(kunci), `${p} ${o.id}`).toBe(Math.round(o.terlambat))
+    }
+  }, 60_000)
+  it('kedatangan: laju datang di kedua saat cocok dengan angkanya', () => {
+    const { tiba } = buatRekaman(KENDALI_AWAL).waktu
+    const laju = (t: number) => 2 * tiba.filter((x) => x >= t - 900 && x < t + 900).length
+    const { rata, puncak } = temuan.T0.nilai
+    expect(Math.abs(laju(SAAT_DATANG.biasa) / rata - 1)).toBeLessThan(0.1)
+    expect(Math.abs(laju(SAAT_DATANG.puncak) / puncak.rata - 1)).toBeLessThan(0.1)
   })
   it('denah: hanya koper di lantai 1, dan tidak ada lagi eskalator', () => {
     expect(URUTAN.filter((p) => pos[p].lantai === 'l1')).toEqual(['koper'])
@@ -72,7 +99,7 @@ describe('naskah', () => {
   })
   it('metodologi mengaku tidak semua orang digambar', () => expect(buatMetodologi(temuan).batasan.join(' ')).toMatch(/Tidak semua orang di antrean dan ruang tunggu digambar.*semua penumpang/))
   it('satu antrean hampir sama lamanya hanya diklaim untuk terminal ini', () => {
-    expect(pos.checkin.isi).toMatch(/di terminal ini/)
+    expect(pos.checkin.masalah).toMatch(/di terminal ini/)
     expect(buatTeksGrafik(temuan).checkin.baca.join(' ')).toMatch(/Bandara lain bisa berbeda/)
   })
   it.each(URUTAN)('teks grafik %s: judul ringkas, dua atau tiga cara baca, dasarnya jelas', (p) => {
@@ -97,9 +124,9 @@ describe('naskah', () => {
   })
   it('tiap angka yang memakai tempat baki menyebut syarat petugasnya: kartu pos 6, grafiknya, dan simulator', () => {
     const { jadwalDanTempatBaki, kepekaanPetugasBaki } = temuan.T5.nilai
-    expect(pos.gate.angka.map((a) => a.besar)).toContain(jadwalDanTempatBaki.rata)
-    expect(pos.gate.catatan).toMatch(/tempat baki.*tidak butuh petugas baru/i)
-    expect(pos.gate.catatan).toContain(String(Math.round(kepekaanPetugasBaki.satuPetugasUntukDuaJalur.rata)))
+    expect(pos.gate.coba.angka.map((a) => a.besar)).toContain(jadwalDanTempatBaki.rata)
+    expect(pos.gate.coba.catatan).toMatch(/tempat baki.*tidak butuh petugas baru/i)
+    expect(pos.gate.coba.catatan).toContain(String(Math.round(kepekaanPetugasBaki.satuPetugasUntukDuaJalur.rata)))
     expect(buatTeksGrafik(temuan).gate.baca.join(' ')).toMatch(/tempat baki.*tidak butuh petugas baru/i)
     expect(teksSimulator.bakiTambahan).toMatch(/tempat baki.*tidak butuh petugas baru/i)
     expect(pos.gate.syarat).toMatch(/tidak butuh petugas baru/)
@@ -142,25 +169,92 @@ describe('glosarium', () => {
 })
 
 describe('simulator', () => {
-  /** TIRUAN untuk uji saja; angkanya karangan. */
-  const tiruan = (h: Partial<Hasil>): Hasil => ({ jumlahVariasi: 1, penumpang: 100, tungguCheckin: 10, tungguCheckinP95: 20, disalipPersen: 0, tungguKeamanan: 3, terlambat: 20, koperTertinggal: 0, masihMengantre: 0, jamPetugas: 36, grafik: [], ...h })
-  it('kalimat kesimpulan', () => {
-    const a = tiruan({})
-    expect(kesimpulan(a, tiruan({ terlambat: 5 }))).toBe('15 penumpang lebih sedikit yang terlambat.')
-    expect(kesimpulan(a, tiruan({ terlambat: 50 }))).toBe('30 penumpang lebih banyak yang terlambat.')
-    expect(kesimpulan(a, tiruan({ terlambat: 20.4 }))).toBe('Jumlah yang terlambat hampir sama dengan kondisi awal.')
-    expect(kesimpulan(tiruan({ terlambat: 28.4 }), tiruan({ terlambat: 3.6 }))).toBe('24 penumpang lebih sedikit yang terlambat.')
-    expect(kesimpulan(a, tiruan({ terlambat: 0 }))).toBe('Tidak ada penumpang yang terlambat.')
-    expect(kesimpulan(a, tiruan({ terlambat: 5, tungguCheckin: 4, tungguKeamanan: 8 }))).toContain('pindah ke keamanan')
+  const awal = hitungHasil(KENDALI_AWAL)
+  const jadwal = hitungHasil({ ...KENDALI_AWAL, jadwal: 'gelombang' })
+  const perbaikan = hitungHasil(KENDALI_PERBAIKAN)
+  const mudik: Kendali = { ...KENDALI_AWAL, penumpangPersen: 130 }
+  const semua: [string, Kendali, Hasil][] = [
+    ['awal', KENDALI_AWAL, awal],
+    ['jadwal', { ...KENDALI_AWAL, jadwal: 'gelombang' }, jadwal],
+    ['perbaikan', KENDALI_PERBAIKAN, perbaikan],
+    ['mudik', mudik, hitungHasil(mudik)],
+    ['sepi', { ...KENDALI_AWAL, penumpangPersen: 70 }, hitungHasil({ ...KENDALI_AWAL, penumpangPersen: 70 })],
+  ]
+  it('isian kosong sama dengan bawaan, dan isian yang tidak berlaku diabaikan', () => {
+    expect(kendaliAwal({ ...KENDALI_AWAL, xray: 1, ban: 1, datangAwal: 0, loketJam: [1, 1, 1, 1, 1, 1] })).toBe(true)
+    for (const u of [{ xray: 2 }, { ban: 2 }, { datangAwal: 15 }] as const) expect(kendaliAwal({ ...KENDALI_AWAL, ...u })).toBe(false)
+    const s: Kendali = { ...KENDALI_AWAL, jadwal: 'sendiri', loketJam: [6, 6, 6, 6, 6, 6] }
+    expect(samaKendali(s, { ...s, loket: 8 })).toBe(true)
+    expect(samaKendali(s, { ...s, loketJam: [6, 6, 6, 6, 6, 5] })).toBe(false)
   })
-  it('preset sah dan "Setelah perbaikan" memakai kendali bersama', () => {
+  it('daftar ubahan: tiap tuas bisa dikembalikan sendiri, dan semuanya kembali ke awal', () => {
+    const k: Kendali = { penumpangPersen: 120, antrean: 'satu', loket: 7, jadwal: 'sendiri', loketJam: [5, 8, 5, 7, 8, 3], jalur: 3, baki: 3, xray: 2, ban: 2, datangAwal: 15 }
+    expect(daftarUbahan(KENDALI_AWAL)).toEqual([])
+    let kini = k
+    for (let n = daftarUbahan(k).length; n; n--) {
+      const u = daftarUbahan(kini)[0]!
+      kini = { ...kini, ...u.balik }
+      expect(daftarUbahan(kini)).toHaveLength(n - 1)
+    }
+    expect(kendaliAwal(kini)).toBe(true)
+  })
+  it('papan: status dan titik tersendat mengikuti keadaan', () => {
+    expect(URUTAN.map((p) => STATUS[p](awal))).toEqual(['padat', 'macet', 'macet', 'lancar', 'macet', 'macet'])
+    expect([tersendat(awal), tersendat(jadwal), STATUS.gate(perbaikan)]).toEqual(['checkin', 'keamanan', 'lancar'])
+    expect(tersendat(semua[4]![2])).toBeNull()
+  })
+  it('datang per setengah jam dijadikan per jam sebelum dibandingkan dengan loket', () => {
+    expect(kebutuhan(awal)).toHaveLength(12)
+    expect(kurangLoket(awal)).toMatchObject({ blok: 2, butuh: 10, buka: 6, kurang: 4 })
+    expect(KENAPA.datang(awal, KENDALI_AWAL)).toBe('Pukul 05.00 datang 203 orang berkoper per jam, loketnya hanya sanggup 130. Selisihnya menjadi antrean.')
+  })
+  it('kalimat sebab: yang membaik, yang pindah, dan yang tidak berubah', () => {
+    expect(sebab(awal, awal, KENDALI_AWAL, false)).toBe('Rata-rata mereka mengantre 29 menit di check-in.')
+    expect(sebab(awal, jadwal, semua[1]![1], true)).toBe('16 orang tertolong: tunggu check-in dari 15 menjadi 5,8 menit. Sebagian antreannya pindah ke keamanan.')
+    expect(sebab(awal, semua[3]![2], mudik, true)).toMatch(/^380 orang lagi terlambat: tunggu check-in dari 15 menjadi 49 menit/)
+    const lebihAwal: Kendali = { ...KENDALI_AWAL, datangAwal: 15 }
+    expect(sebab(awal, hitungHasil(lebihAwal), lebihAwal, true)).toMatch(/karena penumpang datang lebih awal/)
+    expect(sebab(awal, { ...awal, terlambat: 0 }, KENDALI_AWAL, true)).toMatch(/^Tidak ada yang terlambat/)
+  })
+  it.each(semua)('%s: semua angka dan kalimat pos utuh dan pendek', (_, k, h) => {
+    for (const p of URUTAN) {
+      const teks = KENAPA[p](h, k)
+      expect(teks, p).not.toMatch(/NaN|undefined|–/)
+      expect(kata(teks), `${p}: ${teks}`).toBeLessThanOrEqual(36)
+      for (const u of UKURAN[p]) expect(Number.isFinite(u.ambil(h)), `${p} ${u.nama}`).toBe(true)
+    }
+    // Yang lewat tidak pernah tampil melebihi kesanggupan
+    expect(UKURAN.keamanan[2]!.ambil(h)).toBeLessThanOrEqual(Math.min(...Object.values(h.pos.keamanan.sanggup)))
+  })
+  it('tantangan: belum tercapai saat dimulai, tercapai dengan rancangan yang terukur, dan tidak bisa diakali', () => {
+    const rancangan: Record<string, Partial<Kendali>> = {
+      biasa: { jadwal: 'gelombang', baki: 3 },
+      mudik: { jadwal: 'sendiri', loketJam: [6, 8, 8, 8, 8, 6], jalur: 3 },
+      hemat: { jadwal: 'sendiri', loketJam: [3, 8, 5, 6, 8, 2], baki: 3 },
+    }
+    for (const t of TANTANGAN) {
+      const mulai = kendaliTantangan(t)
+      expect(halangan(t, mulai, hitungHasil(mulai)), t.id).not.toBeNull()
+      const k = { ...mulai, ...rancangan[t.id] }
+      expect(jamPetugasKendali(k)).toBeLessThanOrEqual(t.jam)
+      expect(halangan(t, k, hitungHasil(k)), t.id).toBeNull()
+      // Aturannya: jumlah penumpang, waktu datang, dan jam petugas
+      const menang = { ...perbaikan, terlambat: 0 }
+      expect(halangan(t, { ...k, datangAwal: 15 }, menang)).toMatch(/seperti biasa/)
+      expect(halangan(t, { ...k, penumpangPersen: 70 }, menang)).toMatch(/penumpang/)
+      expect(halangan(t, { ...mulai, loket: 8 }, menang)).toMatch(/jam petugas, batasnya/)
+    }
+    expect(teksSimulator.jamPetugas).toMatch(/hanya menghitung loket.*tidak butuh petugas baru/)
+  }, 60_000)
+  it('preset sah dan memakai kendali bersama', () => {
     expect(PRESET.map((p) => p.id)).toEqual(['biasa', 'jadwal', 'perbaikan', 'mudik', 'tambah'])
     expect(presetCocok({ ...KENDALI_PERBAIKAN })?.id).toBe('perbaikan')
-    expect(PRESET[0]!.kendali).toEqual(KENDALI_AWAL)
-    expect(PRESET[1]!.kendali).toEqual({ ...KENDALI_AWAL, jadwal: 'gelombang' })
-    for (const { kendali } of PRESET) for (const k of Object.keys(BATAS) as (keyof typeof BATAS)[]) {
-      expect(kendali[k]).toBeGreaterThanOrEqual(BATAS[k].min)
-      expect(kendali[k]).toBeLessThanOrEqual(BATAS[k].maks)
+    for (const { kendali } of PRESET) {
+      for (const k of ['penumpangPersen', 'loket', 'jalur', 'baki'] as const) {
+        expect(kendali[k]).toBeGreaterThanOrEqual(BATAS[k].min)
+        expect(kendali[k]).toBeLessThanOrEqual(BATAS[k].maks)
+      }
+      expect(loketTiapJam(kendali)).toHaveLength(LOKET_JAM.jumlah)
     }
   })
 })

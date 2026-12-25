@@ -1,7 +1,8 @@
 import { useMemo, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react'
-import { akhirJam, geserJam, gunakanKeadaan, seret } from '../keadaan'
+import { akhirJam, aturSisi, geserJam, gunakanKeadaan, namaKondisi, seret } from '../keadaan'
 import { jam, orang } from '../konten/format'
 import { MOMEN } from '../konten/momen'
+import { kendaliAwal } from '../konten/simulator'
 import { seriAntrean, type SeriAntrean } from './antrean'
 import { garisJalan, gunakanLebar } from './grafik/alat'
 
@@ -12,6 +13,31 @@ const LANGKAH = 300
 const WARNA = { checkin: 'var(--color-laut)', keamanan: 'var(--color-jingga)' } as const
 const pada = (s: SeriAntrean | null, t: number) => ({ checkin: s?.checkin[Math.floor(t / 60)] ?? 0, keamanan: s?.keamanan[Math.floor(t / 60)] ?? 0 })
 const kunci = (warna: string) => ({ '--w': warna }) as CSSProperties
+
+const SISI = [{ id: 'awal', label: 'Kondisi awal' }, { id: 'rancangan', label: 'Rancanganmu' }] as const
+/** Kondisi yang sedang diputar terminal. Di simulator sekaligus sakelar pembandingnya. */
+function Memutar() {
+  const nama = gunakanKeadaan(namaKondisi)
+  const sisi = gunakanKeadaan((s) => s.sisi)
+  const bisaGanti = gunakanKeadaan((s) => s.terminal === 'simulator' && !kendaliAwal(s.kendali))
+  const menunggu = gunakanKeadaan((s) => s.statusRekaman === 'menghitung')
+  return (
+    <div className="memutar" data-menunggu={menunggu ? '' : undefined}>
+      <span>Memutar:</span>
+      {bisaGanti ? (
+        <span role="group" aria-label="Kondisi yang diputar di terminal">
+          {SISI.map((s) => (
+            <button key={s.id} type="button" aria-pressed={s.id === sisi} onClick={() => aturSisi(s.id)}>
+              {s.label}
+            </button>
+          ))}
+        </span>
+      ) : (
+        <strong>{nama}</strong>
+      )}
+    </div>
+  )
+}
 
 /** Jumlah orang mengantre sepanjang pagi, sekaligus penggeser jam. Angkanya dari rekaman yang sedang diputar. */
 export function GrafikJam() {
@@ -85,6 +111,7 @@ export function GrafikJam() {
   const s = sorot === null ? null : pada(isi, sorot)
   return (
     <div className="jejak">
+      <Memutar />
       <dl className="jejak-keterangan">
         <div style={kunci(WARNA.checkin)}>
           <dt><span className="hanya-lebar">Antre </span>check-in</dt>
@@ -96,7 +123,7 @@ export function GrafikJam() {
         </div>
         {isiAwal ? (
           <div className="jejak-tipis">
-            <dt><span className="hanya-lebar">Garis </span>tipis: <span className="hanya-lebar">kondisi </span>awal</dt>
+            <dt><span className="hanya-lebar">Garis </span>tipis: awal</dt>
           </div>
         ) : null}
       </dl>

@@ -1,8 +1,8 @@
 import type { MouseEvent, ReactNode } from 'react'
 import type { Musim } from '../adegan/tipe'
-import { aturLantai, aturMusim, gunakanKeadaan } from '../keadaan'
+import { aturLantai, aturMusim, gunakanKeadaan, naskah } from '../keadaan'
 import { cariIstilah } from '../konten/glosarium'
-import { polos, type AngkaBesar, type Lantai } from '../konten/naskah'
+import { polos, URUTAN, type AngkaBesar, type Lantai, type PosId, type PosTur } from '../konten/naskah'
 import { bukaDialog } from './dialogKeadaan'
 
 const POLA = /\[\[([^|\]]+)\|([^\]]+)\]\]/g
@@ -37,6 +37,41 @@ function TombolIstilah({ teks, id }: { teks: string; id: string }) {
     <button type="button" className="istilah" aria-haspopup="dialog" onClick={buka}>
       {teks}
     </button>
+  )
+}
+
+export const Panah = ({ d }: { d: string }) => (
+  <svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <path d={d} />
+  </svg>
+)
+
+/** Rute kiri ke kanan seperti alur penumpangnya; tiap perhentian membuka posnya. Di simulator didahului ikhtisar, dan namanya sudah menjadi judul. */
+export function Kemajuan({ pos, alamat, label, ikhtisar }: { pos: PosTur; alamat: (p: PosId) => string; label: string; ikhtisar?: boolean }) {
+  const kini = URUTAN.indexOf(pos)
+  return (
+    <nav className={ikhtisar ? 'kemajuan ringkas' : 'kemajuan'} aria-label={label}>
+      <ol>
+        {ikhtisar ? (
+          <li>
+            <a href={alamat('ringkasan')} aria-label="Ikhtisar" title="Ikhtisar">
+              <span>
+                <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true" fill="currentColor">
+                  <path d="M2 2.5h12v2.6H2zM2 6.7h12v2.6H2zM2 10.9h12v2.6H2z" />
+                </svg>
+              </span>
+            </a>
+          </li>
+        ) : null}
+        {URUTAN.map((p, i) => (
+          <li key={p}>
+            <a href={alamat(p)} aria-label={`${i + 1} ${naskah.pos[p].nama}`} title={naskah.pos[p].nama} aria-current={i === kini ? 'step' : undefined} data-lewat={i < kini && !ikhtisar ? '' : undefined}>
+              <span>{i + 1}</span> {i === kini && !ikhtisar ? <strong>{naskah.pos[p].nama}</strong> : null}
+            </a>
+          </li>
+        ))}
+      </ol>
+    </nav>
   )
 }
 

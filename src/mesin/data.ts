@@ -130,11 +130,24 @@ const periksaBulat = (nama: string, nilai: number, min: number, maks: number) =>
   if (!Number.isInteger(nilai) || nilai < min || nilai > maks) throw new RangeError(`${nama} harus bilangan bulat ${min} sampai ${maks}, bukan ${nilai}`)
 }
 
+const periksaPilihan = (nama: string, nilai: number, pilihan: readonly number[]) => {
+  if (!pilihan.includes(nilai)) throw new RangeError(`${nama} harus salah satu dari ${pilihan.join(', ')}, bukan ${nilai}`)
+}
+
+/** Pilihan Kendali.datangAwal, menit. */
+export const PILIHAN_DATANG_AWAL: readonly number[] = [-15, 0, 15, 30]
+
+/** `coba` (sakelar tur) menang atas isian yang sama di `kendali`. */
 export function keParameter(kendali: Kendali, seed: number, coba: Coba = {}): Parameter {
-  const { penumpangPersen, antrean, jalur, baki } = kendali
+  const { penumpangPersen, antrean, jalur, baki, datangAwal = 0 } = kendali
+  const xray = coba.xray ?? kendali.xray ?? 1
+  const ban = coba.ban ?? kendali.ban ?? 1
   if (!(penumpangPersen >= 70 && penumpangPersen <= 140)) throw new RangeError(`penumpangPersen harus 70 sampai 140, bukan ${penumpangPersen}`)
   periksaBulat('jalur', jalur, 1, 4)
   periksaBulat('baki', baki, 1, 4)
+  periksaBulat('xray', xray, 1, 2)
+  periksaBulat('ban', ban, 1, 2)
+  periksaPilihan('datangAwal', datangAwal, PILIHAN_DATANG_AWAL)
   return {
     ...BAWAAN,
     seed,
@@ -144,8 +157,9 @@ export function keParameter(kendali: Kendali, seed: number, coba: Coba = {}): Pa
     meja: loketPerBlok(kendali),
     jalur,
     baki,
-    xray: coba.xray ?? BAWAAN.xray,
-    lajuBan: BAWAAN.lajuBan * (coba.ban ?? 1),
+    datangRata: BAWAAN.datangRata + datangAwal,
+    xray,
+    lajuBan: BAWAAN.lajuBan * ban,
   }
 }
 

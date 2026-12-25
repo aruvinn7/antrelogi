@@ -1,11 +1,10 @@
 import { useEffect } from 'react'
 import { aturLantai, gunakanKeadaan, jedaAtauPutar } from '../keadaan'
-import { URUTAN, type PosId } from '../konten/naskah'
+import { POS_ID } from '../konten/naskah'
 import { bukaDialog } from './dialogKeadaan'
-import { menuju } from './tautan'
+import { alamatMode, menuju } from './tautan'
 
 const KUNCI_SIMPAN = 'giliran-pintasan'
-const SEMUA: PosId[] = ['ringkasan', ...URUTAN]
 
 export function simpanPintasan(nyala: boolean) {
   gunakanKeadaan.setState({ pintasan: nyala })
@@ -21,7 +20,7 @@ export const DAFTAR_TOMBOL: [string, string][] = [
   ['Panah', 'Menggeser adegan 3D, atau jamnya 5 menit bila grafik jam yang dipilih'],
   ['Q / E', 'Memutar adegan'],
   ['+ − 0', 'Memperbesar, memperkecil, kembali ke awal'],
-  ['N / B', 'Pos berikutnya / sebelumnya'],
+  ['N / B', 'Pos berikutnya / sebelumnya, di tur maupun simulator'],
   ['1 2 3', 'Semua lantai, Lantai 2, Lantai 1'],
   ['J', 'Jeda atau lanjut'],
   ['Esc', 'Menutup panel'],
@@ -40,14 +39,13 @@ export function gunakanPintasan() {
       const t = e.target
       if ((t instanceof Element && t.closest('input[type=search],input[type=text],textarea,select')) || document.querySelector('dialog[open]')) return
       const s = gunakanKeadaan.getState()
-      if (e.key === 'Escape' && s.halaman === 'metodologi') return menuju(s.pos)
+      if (e.key === 'Escape' && s.halaman === 'metodologi') return menuju(alamatMode(s.pos))
       if (e.key === '?') return bukaDialog({ jenis: 'pintasan' })
       if (!s.pintasan || s.halaman === 'metodologi') return
       const k = e.key.toLowerCase()
       if (k === 'n' || k === 'b') {
-        if (s.halaman !== 'tur') return
-        const tujuan = SEMUA[SEMUA.indexOf(s.pos) + (k === 'n' ? 1 : -1)]
-        if (tujuan) menuju(tujuan)
+        const tujuan = POS_ID[POS_ID.indexOf(s.pos) + (k === 'n' ? 1 : -1)]
+        if (tujuan) menuju(alamatMode(tujuan))
       } else if (k === '1') aturLantai('keduanya')
       else if (k === '2') aturLantai('l2')
       else if (k === '3') aturLantai('l1')
