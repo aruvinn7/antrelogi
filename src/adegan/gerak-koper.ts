@@ -1,5 +1,7 @@
 import type { Rekaman } from '../mesin/tipe'
+import { BAWAAN } from '../mesin/data'
 import { buatJalan, denah, type Benda, type Jalan, type Titik } from './denah'
+import { KAPASITAS_KOPER, letakKoperTertinggal, type Letak } from './tempat-tertinggal'
 
 /* Gerak koper, kereta, dan traktor sebagai fungsi murni waktu rekaman. Tanpa three.js, karena klip.ts juga dimuat antarmuka. */
 
@@ -22,7 +24,7 @@ const LAMA_MAJU = 80
 /** Angkat koper dengan tangan, dtk. */
 const ANGKAT = 2.5
 const JEDA_MUAT = 3
-const LAJU_KERETA = 2.5
+export const LAJU_KERETA = 2.5
 const GANTI_KERETA = 5
 
 export const tabung = denah.benda('tabung-koper'), maju = denah.benda('ban-maju'), sortirB = denah.benda('ban-sortir')
@@ -67,7 +69,7 @@ function tempatKereta(n: number, k: Benda, keluar: PosisiKoper): void {
   keluar.arah = -Math.PI / 2
   keluar.skala = SKALA_MUAT
 }
-/** Lantai di sebelah timur cabang: dua baris untuk koper tertinggal, satu baris untuk yang menunggu kereta berikutnya. */
+/** Lantai di sebelah timur cabang: dua baris untuk koper yang baru tertinggal (sebentar), satu baris untuk yang menunggu kereta berikutnya. */
 function tempatLantai(n: number, titip: boolean, c: Benda, keluar: PosisiKoper): void {
   const kolom = n % 6, baris = titip ? 2 : Math.floor(n / 6) % 2
   keluar.x = c.x1 + 0.45 + kolom * 0.5
@@ -76,11 +78,29 @@ function tempatLantai(n: number, titip: boolean, c: Benda, keluar: PosisiKoper):
   keluar.arah = Math.PI / 2
 }
 
+/** Koper tertinggal tetap di samping cabang selama ini (dtk), lalu mengecil dan muncul di zona-koper-tertinggal. */
+const TAHAN_TERTINGGAL = 7
+const LARUT_PINDAH = 0.8
+const zona: Letak = { x: 0, z: 0, arah: 0 }
+/** Tempat ke-n di zona; bila zona penuh, ditumpuk di lapis berikutnya. */
+function tempatZona(n: number, keluar: PosisiKoper): void {
+  letakKoperTertinggal(n % KAPASITAS_KOPER, zona)
+  keluar.x = zona.x; keluar.z = zona.z; keluar.arah = zona.arah
+  keluar.y = 0.01 + Math.floor(n / KAPASITAS_KOPER) * LAPIS
+}
+
 // ---------- jadwal, sekali per rekaman
 
 export interface Keberangkatan { cabang: number; sejak: number; berangkat: number }
-/** Kereta yang diteruskan bagian/apron.ts dari pintu timur ke pesawat. keluar = traktor di awal `rute`; tiba = berhenti di pesawat. */
-export interface KeretaLuar { gate: number; keluar: number; tiba: number; pulang: number; rute: Jalan }
+/** Kereta yang diteruskan bagian/apron.ts dari pintu timur ke pesawat. keluar = traktor di awal `rute`; lanjut = maju dari titik tunggu; tiba = berhenti di pesawat. */
+export interface KeretaLuar { gate: number; keluar: number; lanjut: number; tiba: number; pulang: number; rute: Jalan }
+/** Titik tunggu di apron: sejauh ini sebelum tempat bongkar (m). */
+export const JARAK_TUNGGU = 7
+/** Jarak traktor dari pintu timur sampai berhenti di pesawat. */
+export function jarakPergi(k: { keluar: number; lanjut: number }, panjang: number, t: number): number {
+  const henti = panjang - JARAK_TUNGGU, d = LAJU_KERETA * (t - k.keluar)
+  return d < henti ? d : Math.min(panjang, henti + Math.max(0, LAJU_KERETA * (t - k.lanjut)))
+}
 export interface JadwalKoper {
   /** Diisi Panggung, karena jadwal apron memakai three.js. Tanpa ini, muatan larut di pintu timur. */
   luar?: readonly KeretaLuar[]
@@ -108,6 +128,10 @@ export interface JadwalKoper {
   tempat: Int32Array
   berangkat: Float64Array
   kereta: Keberangkatan[]
+  /** nomor tempat di zona koper tertinggal, menurut nomor urut koper; -1 = naik kereta */
+  nomorTertinggal: Int32Array
+  /** saat koper tertinggal, urut naik, sejajar dengan nomor tempatnya */
+  tertinggalSejak: Float64Array
 }
 export interface PosisiKoper extends Titik { y: number; skala: number }
 export const TIADA = 0, TAMPAK = 1, DI_MESIN = 2, PERGI = 3
@@ -163,6 +187,9 @@ export function susunKoper(r: Rekaman): JadwalKoper {
     tibaUjung[q] = gabungT[q]! + jalurGabung[c]!.panjang / lajuSortir
   }
 
+  // Tertinggal: sampai di ujung cabang, tetapi kereta terakhir penerbangannya sudah berangkat
+  const saatTertinggal = (q: number) => Math.max(tibaUjung[q]!, (BAWAAN.terbang[r.penerbangan[urut[q]!]!]! - BAWAAN.keretaTerakhir) * 60)
+
   // Kereta: satu keberangkatan = koper dengan waktu berangkat yang sama di cabang yang sama
   const kereta: Keberangkatan[] = [], tampil = jadwalJalan(CABANG.map((_, c) => berangkatCabang(r, daftar.filter((i) => cabangKoper(r.penerbangan[i]!) === c))))
   for (let c = 0; c < CABANG.length; c++) {
@@ -172,7 +199,6 @@ export function susunKoper(r: Rekaman): JadwalKoper {
     let sejak = -Infinity
     /** saat tiap tempat di lantai kosong lagi */
     const lantai: number[] = []
-    let tertinggal = 0
     for (const d of waktu) {
       const muat = isi.filter((q) => k.kereta[urut[q]!]! === d).sort((a, b) => tibaUjung[a]! - tibaUjung[b]!)
       let akhir = -Infinity
@@ -194,9 +220,18 @@ export function susunKoper(r: Rekaman): JadwalKoper {
       sejak = tampil[c]!.get(d)! + GANTI_KERETA
     }
     kereta.push({ cabang: c, sejak, berangkat: Infinity })
-    for (const q of isi.filter((x) => !(k.kereta[urut[x]!]! >= 0)).sort((a, b) => tibaUjung[a]! - tibaUjung[b]!)) tempat[q] = tertinggal++
+    // Tempat singgah di samping cabang, dipakai bergantian
+    const singgah: number[] = []
+    for (const q of isi.filter((x) => !(k.kereta[urut[x]!]! >= 0)).sort((a, b) => tibaUjung[a]! - tibaUjung[b]!)) {
+      let s = singgah.findIndex((kosong) => kosong <= tibaUjung[q]!)
+      if (s < 0) s = singgah.length
+      singgah[s] = saatTertinggal(q) + TAHAN_TERTINGGAL + LARUT_PINDAH
+      tempat[q] = s
+    }
   }
-  return { r, laju, lajuSortir, urut, nomor, mulaiPindai, sampaiMulut, keluarXray, masukMeja, bebasMeja, gabung: gabungT, periksaSebelum, tibaUjung, titipan, naikKereta, tempat, berangkat, kereta }
+  const tinggal = Array.from({ length: n }, (_, q) => q).filter((q) => !(k.kereta[urut[q]!]! >= 0)).sort((a, b) => saatTertinggal(a) - saatTertinggal(b) || a - b), nomorTertinggal = new Int32Array(n).fill(-1)
+  tinggal.forEach((q, m) => { nomorTertinggal[q] = m })
+  return { nomorTertinggal, tertinggalSejak: Float64Array.from(tinggal, saatTertinggal), r, laju, lajuSortir, urut, nomor, mulaiPindai, sampaiMulut, keluarXray, masukMeja, bebasMeja, gabung: gabungT, periksaSebelum, tibaUjung, titipan, naikKereta, tempat, berangkat, kereta }
 }
 
 // ---------- posisi
@@ -347,7 +382,7 @@ function muatanLuar(luar: readonly KeretaLuar[], c: number, berangkat: number, t
   if (t < sampai) return false
   for (const k of luar) {
     if (k.gate !== c % 2 || Math.abs(k.keluar - sampai) > 0.01) continue
-    const s = Math.min(k.rute.panjang, LAJU_KERETA * (t - k.keluar)) - SAMBUNG
+    const s = jarakPergi(k, k.rute.panjang, t) - SAMBUNG
     if (s < 0) return false
     k.rute.titik(s, titikLuar)
     const dx = keluar.x - tengahX(b), dz = keluar.z - tengahZ(b), cos = Math.cos(titikLuar.arah), sin = Math.sin(titikLuar.arah)
@@ -402,9 +437,16 @@ export function posisiKoper(j: JadwalKoper, i: number, t: number, yL2: number, k
   const ujung = CABANG[c]!, kereta = denah.kereta[c]!, sejak = t - j.tibaUjung[q]!
   const dariUjung = () => { asal.x = tengahX(ujung); asal.z = ujung.z1 - 0.4; asal.y = Y_CABANG; asal.arah = -Math.PI / 2 }
   if (!(j.berangkat[q]! >= 0)) {
+    const n = j.nomorTertinggal[q]!, pindah = t - j.tertinggalSejak[n]! - TAHAN_TERTINGGAL
+    if (pindah >= LARUT_PINDAH) {
+      tempatZona(n, keluar)
+      keluar.skala = jepit(pindah / LARUT_PINDAH - 1, 0.02)
+      return TAMPAK
+    }
     tempatLantai(j.tempat[q]!, false, ujung, keluar)
     keluar.arah = -Math.PI / 2
     dariUjung(); angkatDari(sejak / ANGKAT, keluar)
+    if (pindah > 0) keluar.skala = jepit(1 - pindah / LARUT_PINDAH, 0.02)
     return TAMPAK
   }
   if (t < j.naikKereta[q]!) {

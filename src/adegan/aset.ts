@@ -1,11 +1,15 @@
 import { BufferAttribute, BufferGeometry, Color, Matrix3, Vector3, type InterleavedBufferAttribute, type Mesh, type Material, type MeshStandardMaterial, type Object3D } from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
+import { buatAntrean } from './cicil'
 import type { Aset } from './tipe'
 
 /*
  * Tiap benda menjadi satu geometri tanpa kaca: position, normal, uv (bila ada), color, dan aData.
  *   aData (u8 × 4, dinormalkan) = AO, topeng warna instance, menyala, kekasaran. AO selalu > 0; itu tanda "berasal dari model" bagi bahan.ts.
  * Kaca dipisah dan diminta dengan nama `<benda>-kaca`. Orang juga membawa aTulang (u8 × 2) dan aBobot (dinormalkan).
+ * Sesudah build, LOD0 tinggal di berkas terpisah `<berkas>-rinci.glb` (kompres-model.mjs memberi tanda `extras.rinci`) dan baru diunduh saat diminta.
+ * Tiap berkas diurai, dan tiap permintaan dijawab, dalam tugasnya sendiri supaya layar tidak membeku.
  * LOD yang tidak ada diganti yang terdekat. Berkas hilang atau rusak menghasilkan null.
  */
 
@@ -15,7 +19,15 @@ type Isi = Map<string, (BufferGeometry | null)[]>
 export interface AsetLod3 extends Aset { geometri(berkas: string, benda: string, lod: 0 | 1 | 2 | 3): Promise<BufferGeometry | null> }
 export type Pengambil = (url: string) => Promise<ArrayBuffer>
 
+const awal = new Map<string, Promise<ArrayBuffer>>()
+const DASAR = `${import.meta.env?.BASE_URL ?? './'}model/`
+/** Mulai mengunduh sebelum adegan dibangun; `buatAset` pertama memakai hasilnya. */
+export function unduhAwal(nama: readonly string[]): void {
+  for (const n of nama) { const url = `${DASAR}${n}.glb`, p = ambilJaringan(url); p.catch(() => {}); awal.set(url, p) }
+}
 const ambilJaringan: Pengambil = async (url) => {
+  const ada = awal.get(url)
+  if (ada) { awal.delete(url); return ada }
   const r = await fetch(url)
   if (!r.ok) throw new Error(`HTTP ${r.status}`)
   return r.arrayBuffer()
@@ -107,25 +119,26 @@ export function uraikan(akar: Object3D): Isi {
   return isi
 }
 
-async function urai(b: ArrayBuffer): Promise<Isi> {
+async function urai(b: ArrayBuffer): Promise<{ isi: Isi; rinci: boolean }> {
   // Server pengembangan menjawab berkas hilang dengan halaman HTML berstatus 200
   if (b.byteLength < 20 || new DataView(b).getUint32(0, true) !== 0x46546c67) throw new Error('bukan GLB')
   const pemuat = new GLTFLoader(), kepala = new TextDecoder().decode(new Uint8Array(b, 20, new DataView(b).getUint32(12, true)))
-  if (kepala.includes('meshopt_compression')) pemuat.setMeshoptDecoder((await import('three/examples/jsm/libs/meshopt_decoder.module.js')).MeshoptDecoder)
+  if (kepala.includes('meshopt_compression')) pemuat.setMeshoptDecoder(MeshoptDecoder)
   const { scene } = await pemuat.parseAsync(b, ''), isi = uraikan(scene)
   scene.traverse((x) => { if (iniMesh(x)) { x.geometry.dispose(); for (const m of [x.material].flat() as Material[]) m.dispose() } })
-  return isi
+  return { isi, rinci: !!scene.userData.rinci }
 }
 
-export function buatAset(ambil: Pengambil = ambilJaringan, dasar = `${import.meta.env?.BASE_URL ?? './'}model/`): AsetLod3 {
-  const berkasan = new Map<string, Promise<Isi | null>>()
+export function buatAset(ambil: Pengambil = ambilJaringan, dasar = DASAR): AsetLod3 {
+  type Muatan = { isi: Isi; rinci: boolean } | null
+  const berkasan = new Map<string, Promise<Muatan>>(), antre = buatAntrean()
   let mati = false
-  const muat = (berkas: string) => {
-    const nama = berkas.replace(/\.glb$/i, ''), ada = berkasan.get(nama)
+  const muat = (nama: string): Promise<Muatan> => {
+    const ada = berkasan.get(nama)
     if (ada) return ada
-    const p = ambil(`${dasar}${nama}.glb`).then(urai).then((isi) => {
-      if (!mati) return isi
-      for (const l of isi.values()) for (const g of l) g?.dispose()
+    const p = ambil(`${dasar}${nama}.glb`).then((b) => (mati ? null : antre(() => urai(b)))).then((m) => {
+      if (!mati) return m
+      if (m) for (const l of m.isi.values()) for (const g of l) g?.dispose()
       return null
     }).catch((e: unknown) => { if (!mati) console.warn(`Model ${nama}.glb tidak dipakai: ${e instanceof Error ? e.message : String(e)}`); return null })
     berkasan.set(nama, p)
@@ -133,14 +146,16 @@ export function buatAset(ambil: Pengambil = ambilJaringan, dasar = `${import.met
   }
   return {
     async geometri(berkas, benda, lod) {
-      const l = (await muat(berkas))?.get(benda.toLowerCase())
+      const nama = berkas.replace(/\.glb$/i, ''), kunci = benda.toLowerCase(), dasarnya = await muat(nama)
+      const l = (lod === 0 && dasarnya?.rinci ? (await muat(`${nama}-rinci`))?.isi.get(kunci) : null) ?? dasarnya?.isi.get(kunci)
+      await antre(() => {})
       if (!l || mati) return null
       for (let d = 0; d < 4; d++) { const g = l[lod + d] ?? l[lod - d]; if (g) return g }
       return null
     },
     buang() {
       mati = true
-      for (const p of berkasan.values()) void p.then((isi) => { if (isi) for (const l of isi.values()) for (const g of l) g?.dispose() })
+      for (const p of berkasan.values()) void p.then((m) => { if (m) for (const l of m.isi.values()) for (const g of l) g?.dispose() })
       berkasan.clear()
     },
   }

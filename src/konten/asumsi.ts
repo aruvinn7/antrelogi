@@ -1,13 +1,32 @@
+import { BAWAAN, JARAK_ANTREAN_TUNGGAL } from '../mesin/data'
+
+/** Loket terdekat sampai terjauh, detik, dibulatkan; dari denah. */
+const jarak = { min: Math.round(Math.min(...JARAK_ANTREAN_TUNGGAL)), maks: Math.round(Math.max(...JARAK_ANTREAN_TUNGGAL)) }
+
 /** Nilai masukan mesin, disalin dari docs/mesin-dan-data.md bagian 3, 5, dan 6. Bukan angka hasil. */
 export const nilaiAsumsi = {
   xrayDetikPerBaki: 7,
   xrayBatasDetik: 13,
   xrayContohTerbalikDetik: 15,
-  jalanKeLoketDetik: 5,
-  /** loket terdekat sampai terjauh, dibulatkan */
-  jalanSatuAntreanDetik: { min: 6, maks: 13 },
+  jalanKeLoketDetik: BAWAAN.gantiOrang,
+  jalanSatuAntreanDetik: jarak,
   gateTutupMenit: 10,
   berkoperPersen: 55,
+}
+
+/**
+ * Tinjauan model, di luar temuan.json. Sumber: docs/percobaan/mesin/tinjauan.mjs, ditulis di docs/mesin-dan-data.md 5.5.
+ * Bila mesinnya berubah, jalankan ulang skrip itu lalu perbarui angka di sini.
+ */
+export const tinjauan = {
+  /** kursi terisi dan lama layanan ikut berubah dari hari ke hari; ragamnya asumsi */
+  hariBeragam: { kursiPersen: { min: 75, maks: 95 }, layananPersen: 7, awal: 52, jadwal: 29, jadwalBaki: 17, pagiMembaik: 197, pagi: 200, turunPersen: 44, turunPersenDiSini: 56 },
+  /** selisih berpasangan awal dikurangi jadwal baru, 40 pagi, selang kepercayaan 95% */
+  selisihTerlambat: { rata: 16, min: 13.9, maks: 18.1 },
+  /** satu antrean dikurangi banyak antrean */
+  selisihTungguDetik: 41,
+  /** loket yang tutup menyelesaikan orang terakhirnya: menit petugas di luar jadwal, sepagi */
+  lewatJadwalMenit: 20,
 }
 
 export interface BarisAsumsi {
@@ -37,7 +56,7 @@ export const tabelAsumsi: { judul: string; baris: BarisAsumsi[] }[] = [
     judul: 'Check-in',
     baris: [
       { hal: 'Lama melayani', nilai: 'rata-rata 161 detik, simpangan 51,5, batas 58–275', dasar: 'S', sumber: S2 },
-      { hal: 'Jalan dari antrean ke loket', nilai: '5 detik di banyak antrean; 6–13 detik di satu antrean', dasar: 'A', catatan: 'Jaraknya dihitung dari denah' },
+      { hal: 'Jalan dari antrean ke loket', nilai: `${BAWAAN.gantiOrang} detik di banyak antrean; ${jarak.min}–${jarak.maks} detik di satu antrean`, dasar: 'A', catatan: 'Jaraknya dihitung dari denah' },
       { hal: 'Memilih antrean', nilai: 'yang orangnya paling sedikit, lalu tidak pindah', dasar: 'A' },
     ],
   },
@@ -58,7 +77,7 @@ export const tabelAsumsi: { judul: string; baris: BarisAsumsi[] }[] = [
     baris: [
       { hal: 'Jalan dari loket ke antrean keamanan', nilai: '85 detik', dasar: 'A' },
       { hal: 'Jalan dari keamanan ke gate', nilai: '110 detik', dasar: 'A' },
-      { hal: 'Jarak antarorang saat berjalan', nilai: 'paling rapat satu orang tiap 0,6 detik', dasar: 'A', catatan: 'Batas longgar, tidak pernah menimbulkan antrean' },
+      { hal: 'Jarak antarorang saat berjalan', nilai: 'paling rapat satu orang tiap 0,6 detik', dasar: 'A', catatan: 'Batas longgar, hampir tidak pernah menimbulkan antrean (terlama 9 detik)' },
       { hal: 'Gate ditutup', nilai: '10 menit sebelum terbang', dasar: 'A' },
     ],
   },

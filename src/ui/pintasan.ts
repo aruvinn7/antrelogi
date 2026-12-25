@@ -18,7 +18,7 @@ export function simpanPintasan(nyala: boolean) {
 
 export const DAFTAR_TOMBOL: [string, string][] = [
   ['Tab, Enter, Spasi', 'Memilih dan menekan kontrol'],
-  ['Panah', 'Menggeser adegan 3D saat adegannya dipilih'],
+  ['Panah', 'Menggeser adegan 3D, atau jamnya 5 menit bila grafik jam yang dipilih'],
   ['Q / E', 'Memutar adegan'],
   ['+ − 0', 'Memperbesar, memperkecil, kembali ke awal'],
   ['N / B', 'Pos berikutnya / sebelumnya'],

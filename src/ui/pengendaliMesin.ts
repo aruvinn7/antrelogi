@@ -27,6 +27,12 @@ export function sambungkanMesin(buat: () => KlienMesin = () => buatKlienMesin())
   let rekamanDiminta: ReturnType<typeof kondisiAdegan> | null = null
   let tunda: ReturnType<typeof setTimeout> | undefined
 
+  const kondisiAwal = (k: ReturnType<typeof kondisiAdegan>) => !k.coba && samaKendali(k.kendali, KENDALI_AWAL)
+  /** Pembanding, bila pengunjung langsung membuka kondisi lain. Kalah oleh permintaan yang lebih baru, lalu dicoba lagi sesudahnya. */
+  function rekamAwal() {
+    if (baca().rekamanAwal) return
+    adegan.rekaman(KENDALI_AWAL).then((rekamanAwal) => berhenti || atur({ rekamanAwal }), () => undefined)
+  }
   const abaikan = (g: unknown) => berhenti || g instanceof PermintaanUsang
 
   function rekam(s: Keadaan) {
@@ -37,7 +43,12 @@ export function sambungkanMesin(buat: () => KlienMesin = () => buatKlienMesin())
     atur({ statusRekaman: 'menghitung' })
     adegan.rekaman(k.kendali, undefined, k.coba).then(
       (rekaman) => {
-        if (!berhenti) atur({ rekaman, statusRekaman: 'siap' })
+        if (berhenti) return
+        if (kondisiAwal(k)) atur({ rekaman, rekamanAwal: rekaman, statusRekaman: 'siap' })
+        else {
+          atur({ rekaman, statusRekaman: 'siap' })
+          rekamAwal()
+        }
       },
       (g) => {
         if (abaikan(g)) return

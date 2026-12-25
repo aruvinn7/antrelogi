@@ -6,6 +6,7 @@ import { KENDALI_AWAL, KENDALI_PERBAIKAN, type Coba, type Kendali } from '../../
 import { buatKoper } from '../../src/adegan/bagian/koper'
 import { perjalananRekaman, RUTE } from '../../src/adegan/bagian/apron'
 import { DI_MESIN, PERGI, posisiKereta, posisiKoper, posisiTraktor, susunKoper, TAMPAK, TIADA, UKURAN, type PosisiKoper } from '../../src/adegan/gerak-koper'
+import { denah } from '../../src/adegan/denah'
 import type { Alat, Bingkai } from '../../src/adegan/tipe'
 
 const KASUS: [string, Kendali, number, Coba?][] = [
@@ -85,12 +86,21 @@ describe.each(KASUS)('koper: %s', (_, kendali, seed, coba) => {
       let lalu = posisiKoper(j, i, w.serah[i]! - dt, Y2, l) as number
       for (let t = w.serah[i]!; t < akhir; t += dt) {
         const s = posisiKoper(j, i, t, Y2, p) as number
-        if ((s === TAMPAK || s === PERGI) && (lalu === TAMPAK || lalu === PERGI)) { const d = Math.hypot(p.x - l.x, p.y - l.y, p.z - l.z); if (d > 1.1) throw new Error(`koper ${i} melompat ${d} pada ${t}`) }
+        if ((s === TAMPAK || s === PERGI) && (lalu === TAMPAK || lalu === PERGI)) { const d = Math.hypot(p.x - l.x, p.y - l.y, p.z - l.z); /* mengecil lalu muncul di zona-koper-tertinggal */ const kecil = Math.min(p.skala, l.skala) < 0.4 && w.kereta[i]! >= 0 === false; if (d > 1.1 && !kecil) throw new Error(`koper ${i} melompat ${d} pada ${t}`) }
         else if (s !== lalu && s !== DI_MESIN && lalu !== DI_MESIN && Math.max(s === TIADA ? 0 : p.skala, lalu === TIADA ? 0 : l.skala) > 0.7) throw new Error(`koper ${i} muncul mendadak pada ${t}`)
         lalu = s; Object.assign(l, p)
       }
     }
   }, 60_000)
+
+  it('koper tertinggal pindah ke zonanya dan tetap di sana sampai akhir pagi', () => {
+    const p = baru(), zona = denah.benda('zona-koper-tertinggal')
+    for (const t of [9000, 12000, 21600]) {
+      let n = 0
+      for (let i = 0; i < r.jumlah; i++) if (posisiKoper(j, i, t, Y2, p) === TAMPAK && p.x > zona.x0 && p.x < zona.x1 && p.z > zona.z0 && p.z < zona.z1 && p.skala === 1) n++
+      expect(n).toBe(j.tertinggalSejak.filter((s) => s <= t - 8.6).length)
+    }
+  })
 
   it('muatan ikut kereta keluar pintu timur sampai ke pesawat tanpa melompat', () => {
     const l = susunKoper(r); l.luar = perjalananRekaman(r).map((k) => ({ ...k, rute: RUTE[k.gate]! }))

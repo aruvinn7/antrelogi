@@ -2,13 +2,14 @@ import { Color, DynamicDrawUsage, Group, InstancedMesh, Matrix4, Mesh, Vector3, 
 import { BAWAAN } from '../../mesin/data'
 import { buatBahanBayangan } from '../bayangan'
 import { buatJalan as buatGaris, denah, TAPAK, Y_LANTAI2, type Jalan, type Titik } from '../denah'
-import { jadwalKoper } from '../gerak-koper'
+import { JARAK_TUNGGU, jadwalKoper, jarakPergi, LAJU_KERETA } from '../gerak-koper'
 import { LAMPU_SOROT } from '../prosedural/rencana-jalan'
 import type { Rekaman } from '../../mesin/tipe'
 import { BENDA, MUKA, pinjamBahanLuar, rincikan, RINCI_PESAWAT } from '../prosedural/bahan-luar'
 import { bahanLarut, pasangLarut, tulisMatriks } from '../prosedural/bahan'
 import { mulus } from '../prosedural/kebisingan'
 import { Penyusun } from '../prosedural/penyusun'
+import { rakit } from '../rakit'
 import type { PembuatBagian } from '../tipe'
 
 const A = denah.benda('apron'), PZ = denah.pesawat.z, HIDUNG = denah.pesawat.hidung, AMBANG = denah.pesawat.ambang, PANJANG = denah.pesawat.panjang
@@ -51,42 +52,87 @@ function bulatkan(p: readonly (readonly [number, number])[]): [number, number][]
 }
 /** Dari pintu timur lantai 1 langsung ke perut pesawat; untuk gate 2 lewat jalan layanan dulu. */
 export const RUTE: readonly Jalan[] = PZ.map((z, g) => buatGaris(`kereta-koper-${g + 1}`, 'T', 2.4, 0, bulatkan(g ? [[TAPAK.x, PINTU_TIMUR[1]], [X_LAYANAN, PINTU_TIMUR[1]], [X_LAYANAN, z + PINTU_TIMUR[1]], [X_HENTI, z + PINTU_TIMUR[1]]] : [[TAPAK.x, PINTU_TIMUR[1]], [X_HENTI, PINTU_TIMUR[1]]])))
+/** Tikungan bebas sudut: tiap titik sudut diganti lengkung yang mulai sejauh `m` meter sebelumnya. */
+function lengkungkan(p: readonly (readonly [number, number])[], m: number): [number, number][] {
+  const h: [number, number][] = [[...p[0]!]]
+  for (let i = 1; i < p.length - 1; i++) {
+    const c = p[i]!, ke = (q: readonly [number, number]) => { const l = Math.hypot(q[0] - c[0], q[1] - c[1]), k = Math.min(m, l / 2) / l; return [(q[0] - c[0]) * k, (q[1] - c[1]) * k] as const }, a = ke(p[i - 1]!), b = ke(p[i + 1]!)
+    for (let k = 0; k <= 10; k++) { const u = k / 10, w = (1 - u) ** 2, v = u * u; h.push([c[0] + a[0] * w + b[0] * v, c[1] + a[1] * w + b[1] * v]) }
+  }
+  h.push([...p.at(-1)!])
+  return h
+}
+/** Jalan pulang: maju dari tempat bongkar, berputar ke sisi kamera, lalu kembali di lajur sendiri. Tidak pernah memakai lajur berangkat; gate 2 memotongnya sekali. */
+const PUTAR = 4.6, X_PUTAR = X_HENTI + 4, PISAH = 2.45
+export const RUTE_PULANG: readonly Jalan[] = PZ.map((z, g) => {
+  const z0 = z + PINTU_TIMUR[1], z1 = z0 + PUTAR, x = X_LAYANAN - PISAH
+  return buatGaris(`kereta-pulang-${g + 1}`, 'T', 2.4, 0, lengkungkan(g ? [[X_HENTI, z0], [X_PUTAR, z0], [X_PUTAR, z1], [x, z1], [x, PINTU_TIMUR[1] - PISAH], [TAPAK.x + 0.5, PINTU_TIMUR[1] - PISAH]] : [[X_HENTI, z0], [X_PUTAR, z0], [X_PUTAR, z1], [X_LAYANAN + 3, z1], [X_LAYANAN - 0.5, z0 + PISAH], [TAPAK.x + 0.5, z0 + PISAH]], 3))
+})
 /** Sama dengan rangkaian di lantai 1: satu kereta di belakang traktor. */
 export const GERBONG = 1
-const LAJU_KERETA = 2.5, SAMBUNG = 3.06, JEDA_PINTU = 12, LAMA_MIN = 60, LAMA_MAKS = 1500
-/** keluar = saat melewati pintu timur, tiba = saat berhenti di pesawat, pulang = saat mulai kembali (detik simulasi). */
-export interface Perjalanan { gate: number; keluar: number; tiba: number; pulang: number }
+const SAMBUNG = 3.06, LAMA_MIN = 60, LAMA_MAKS = 1500
+/** Sesudah pesawat mundur, tempatnya kosong selama ini sampai penggantinya merapat dan ban pemuat maju lagi. */
+const GANTI_PESAWAT = 2 * LAMA_MUNDUR + JEDA_GANTI + 20
+/** keluar = saat melewati pintu timur, lanjut = saat maju dari titik tunggu, tiba = saat berhenti di pesawat, pulang = saat mulai kembali (detik simulasi). */
+export interface Perjalanan { gate: number; keluar: number; lanjut: number; tiba: number; pulang: number }
+/** Tempat gate 2 memotong lajur berangkat: jarak di jalan pulang dan di jalan berangkat. */
+const POTONG = (() => {
+  const zp = PZ[1]! + PINTU_TIMUR[1] + PUTAR, cari = (r: Jalan, kena: (q: Titik) => boolean) => { const q: Titik = { x: 0, z: 0, arah: 0 }; for (let d = 0; d < r.panjang; d += 0.1) { r.titik(d, q); if (kena(q)) return d } return r.panjang }
+  return { pulang: cari(RUTE_PULANG[1]!, (q) => q.x <= X_LAYANAN && q.z >= zp - 0.1), pergi: cari(RUTE[1]!, (q) => q.x > X_LAYANAN - 0.2 && q.z <= zp) }
+})()
 /**
- * Perjalanan di luar gedung disusun dari keberangkatan kereta di lantai 1, jadi kereta yang keluar lewat pintu timur muncul lagi di sini.
- * Kereta menunggu di samping pesawat sampai rangkaian berikutnya untuk gate itu hampir berangkat, atau pesawatnya hampir pergi.
+ * Perjalanan di luar gedung disusun dari keberangkatan kereta di lantai 1, jadi semua kereta yang keluar lewat pintu timur diteruskan ke pesawat.
+ * Bila tempat bongkar masih terisi atau pesawatnya sedang berganti, kereta menunggu di titik tunggu. Kereta yang sudah kosong menunggu di samping
+ * pesawat sampai rangkaian berikutnya hampir sampai, atau pesawatnya hampir pergi.
  */
 export function susunPerjalanan(berangkat: readonly { gate: number; keluar: number }[]): Perjalanan[] {
-  const urut = [...berangkat].sort((a, b) => a.keluar - b.keluar), hasil: Perjalanan[] = []
-  urut.forEach((k, n) => {
-    const tempuh = RUTE[k.gate]!.panjang / LAJU_KERETA, tiba = k.keluar + tempuh, sebelum = hasil.findLast((h) => h.gate === k.gate)
-    if (sebelum && sebelum.pulang + tempuh + JEDA_PINTU > k.keluar) return
-    // pesawat sedang mundur atau baru masuk: tempat henti harus kosong
-    if (JADWAL_GATE[k.gate]!.some((d) => tiba + LAMA_MIN + tempuh > d && k.keluar < d + 2 * LAMA_MUNDUR + JEDA_GANTI + 20)) return
-    const berikut = urut.slice(n + 1).find((q) => q.gate === k.gate && q.keluar > tiba + LAMA_MIN + tempuh + JEDA_PINTU), terbang = JADWAL_GATE[k.gate]!.find((d) => d > tiba) ?? Infinity
-    let pulang = Math.min(tiba + LAMA_MAKS, terbang - tempuh - 30, (berikut?.keluar ?? Infinity) - tempuh - JEDA_PINTU - 1)
-    // jangan berpapasan di pintu timur dengan kereta gate lain
-    const papas = (p: number) => urut.some((q) => Math.abs(q.keluar - p - tempuh) < JEDA_PINTU) || hasil.some((h) => h.gate !== k.gate && Math.abs(h.pulang + RUTE[h.gate]!.panjang / LAJU_KERETA - p - tempuh) < JEDA_PINTU)
-    while (papas(pulang) && pulang > tiba + LAMA_MIN) pulang -= 2
-    hasil.push({ gate: k.gate, keluar: k.keluar, tiba, pulang })
-  })
-  return hasil
+  const hasil: Perjalanan[] = []
+  for (const gate of [0, 1]) {
+    const urut = berangkat.filter((k) => k.gate === gate).sort((a, b) => a.keluar - b.keluar), henti = (RUTE[gate]!.panjang - JARAK_TUNGGU) / LAJU_KERETA, maju = JARAK_TUNGGU / LAJU_KERETA, kembali = RUTE_PULANG[gate]!.panjang / LAJU_KERETA
+    let sebelum: Perjalanan | undefined
+    urut.forEach((k, n) => {
+      const sampai = k.keluar + henti
+      // titik tunggu masih dipakai: hanya terjadi bila tiga kereta satu gate keluar hampir bersamaan
+      if (sebelum && sebelum.lanjut + 3 > sampai) return
+      let lanjut = Math.max(sampai, sebelum ? sebelum.pulang + 3 : 0)
+      for (const d of JADWAL_GATE[gate]!) if (lanjut + maju + LAMA_MIN + kembali + 5 > d && lanjut + maju < d + GANTI_PESAWAT) lanjut = d + GANTI_PESAWAT
+      const tiba = lanjut + maju, terbang = JADWAL_GATE[gate]!.find((d) => d > tiba) ?? Infinity
+      let pulang = Math.max(tiba + LAMA_MIN, Math.min(tiba + LAMA_MAKS, terbang - kembali - 5, (urut[n + 1]?.keluar ?? Infinity) + henti - 6))
+      if (gate) {
+        const papas = (p: number) => urut.some((q) => Math.abs(p + POTONG.pulang / LAJU_KERETA - q.keluar - POTONG.pergi / LAJU_KERETA) < 4)
+        const semula = pulang
+        while (papas(pulang) && pulang > tiba + LAMA_MIN) pulang -= 1
+        if (papas(pulang)) { pulang = semula; while (papas(pulang)) pulang += 1 }
+      }
+      hasil.push(sebelum = { gate, keluar: k.keluar, lanjut, tiba, pulang })
+    })
+  }
+  return hasil.sort((a, b) => a.keluar - b.keluar)
 }
+const simpanan = new WeakMap<Rekaman, Perjalanan[]>()
 export function perjalananRekaman(r: Rekaman): Perjalanan[] {
-  return susunPerjalanan(jadwalKoper(r).kereta.filter((k) => Number.isFinite(k.berangkat)).map((k) => {
+  let p = simpanan.get(r)
+  if (!p) simpanan.set(r, (p = susunPerjalanan(jadwalKoper(r).kereta.filter((k) => Number.isFinite(k.berangkat)).map((k) => {
     const b = denah.kereta[k.cabang]!, turun = PINTU_TIMUR[1] - (b.z0 + b.z1) / 2, jauh = PINTU_TIMUR[0] - (b.x0 + b.x1) / 2 - SAMBUNG
     return { gate: k.cabang % 2, keluar: k.berangkat + (turun + jauh) / LAJU_KERETA }
-  }))
+  }))))
+  return p
 }
 /** Jarak traktor dari pintu; lebih dari panjang rute = sedang pulang; NaN = tidak tampak. */
 export function jarakKereta(p: Perjalanan, t: number): number {
   const L = RUTE[p.gate]!.panjang
-  if (t < p.keluar || t > p.pulang + L / LAJU_KERETA) return NaN
-  return t < p.tiba ? (t - p.keluar) * LAJU_KERETA : t < p.pulang ? L : L + (t - p.pulang) * LAJU_KERETA
+  if (t < p.keluar || t > p.pulang + (RUTE_PULANG[p.gate]!.panjang + SAMBUNG) / LAJU_KERETA) return NaN
+  return t < p.pulang ? jarakPergi(p, L, t) : L + (t - p.pulang) * LAJU_KERETA
+}
+/** Letak kendaraan ke-i (0 traktor) bila traktornya di jarak d; nilai balik = larut 0..1. */
+export function titikKereta(p: Perjalanan, d: number, i: number, keluar: Titik): number {
+  const L = RUTE[p.gate]!.panjang, s = d - i * SAMBUNG
+  if (s < 0) return 1
+  if (s <= L) { RUTE[p.gate]!.titik(s, keluar); return 0 }
+  const r = RUTE_PULANG[p.gate]!, sisa = r.panjang - (s - L)
+  if (sisa <= 0) return 1
+  r.titik(s - L, keluar)
+  return sisa < 3 ? 1 - sisa / 3 : 0
 }
 /** Ban pemuat merapat (0) atau mundur dari pesawat (1). */
 export function mundurPemuat(gate: number, t: number): number {
@@ -119,7 +165,7 @@ function lorong(p: Penyusun, a: Vector3, b: Vector3, lebar: number, tinggi: numb
   for (let i = 1; i < n; i++) { const u = (i * L) / n; p.kotak('#E9EEF0', u - 0.03, u + 0.03, tinggi, tinggi + 0.03, -h, h, { m }) }
   p.kotak('#C3CED4', 0.2, L - 0.2, tinggi, tinggi + 0.09, h * 0.35, h * 0.35 + 0.18, { m })
 }
-export function buatGarbarata(): { tetap: BufferGeometry; ikut: BufferGeometry } {
+export const buatGarbarata = rakit('apron.garbarata', (): { tetap: BufferGeometry; ikut: BufferGeometry } => {
   const p = new Penyusun(), q = new Penyusun(); q.dasar = new Matrix4().makeTranslation(0, -Y_LANTAI2, 0)
   for (const g of [0, 1]) {
     const [a, b, c, e] = garisGarbarata(g) as [Vector3, Vector3, Vector3, Vector3], arah = Math.sign(c.z - b.z)
@@ -134,7 +180,7 @@ export function buatGarbarata(): { tetap: BufferGeometry; ikut: BufferGeometry }
     for (const [t, r] of [[c, 0.55], [mula.clone().setZ(mula.z + arah * 1.2), 0.32]] as const) { p.tabung('#FFFFFF', t.x, t.z, 0, t.y - 0.3, r, r * 0.85, 20, { ao: 0.75 }); p.tabung('#EEF2F4', t.x, t.z, 0, 0.3, r + 0.4, r + 0.35, 20, { tint: BENDA.beton }); p.tabung('#FFCB52', t.x, t.z, 0.3, 1.1, r + 0.05, r + 0.05, 20) }
   }
   return { tetap: p.jadi('garbarata'), ikut: q.jadi('garbarata-pangkal') }
-}
+})
 
 // ---------- muka dan perabot apron ----------
 const SEGMEN: Record<string, string> = { '1': 'bc', '2': 'abged' }
@@ -142,7 +188,7 @@ function angka(p: Penyusun, s: string, x: number, z: number, u: number, y: numbe
   const b = u * 0.28, g = { a: [-u / 2, u / 2, -u, -u + b], b: [u / 2 - b, u / 2, -u, 0], c: [u / 2 - b, u / 2, 0, u], d: [-u / 2, u / 2, u - b, u], e: [-u / 2, -u / 2 + b, 0, u], g: [-u / 2, u / 2, -b / 2, b / 2] } as Record<string, number[]>
   for (const k of SEGMEN[s]!) { const q = g[k]!; p.rata('#2F8FCB', x + q[0]!, x + q[1]!, z + q[2]!, z + q[3]!, y) }
 }
-export function buatMuka(): BufferGeometry {
+export const buatMuka = rakit('apron.muka', (): BufferGeometry => {
   const p = new Penyusun(), y = Y_APRON, m = y + 0.012, kuning = '#FFC23D', putih = '#FFFFFF', koral = '#E08573', biru = '#71BBE8'
   p.rata(putih, A.x0, A.x1, A.z0, A.z1, y, { tint: MUKA.beton })
   p.jenis = MUKA.marka
@@ -192,9 +238,9 @@ export function buatMuka(): BufferGeometry {
     for (const s of [-1, 1]) { p.rata('#FFCB52', HIDUNG + 14, HIDUNG + 15.1, z + s * 9.4 - 0.55, z + s * 9.4 + 0.55, m); p.rata('#73899A', HIDUNG + 14.2, HIDUNG + 14.9, z + s * 9.4 - 0.35, z + s * 9.4 + 0.35, m + 0.004) }
   }
   return p.jadi('muka-apron')
-}
+})
 /** Kerucut, ganjal roda, truk bahan bakar, tangga, peti muatan, dan lampu sorot. */
-export function buatPerabot(): BufferGeometry {
+export const buatPerabot = rakit('apron.perabot', (): BufferGeometry => {
   const p = new Penyusun(), y = Y_APRON
   const kerucut = (x: number, z: number) => { p.kotak('#DB4A36', x - 0.2, x + 0.2, y, y + 0.04, z - 0.2, z + 0.2); p.tabung('#DB4A36', x, z, y + 0.04, y + 0.7, 0.15, 0.03, 10); p.tabung('#FFFFFF', x, z, y + 0.3, y + 0.45, 0.112, 0.08, 10) }
   const roda = (x: number, z: number, r: number, m: Matrix4) => {
@@ -238,7 +284,7 @@ export function buatPerabot(): BufferGeometry {
     for (let i = 0; i < 6; i++) { const m = new Matrix4().makeRotationY((i * Math.PI) / 3).setPosition(x, 14.8, z); p.bulat('#FFFFFF', 0.6, 1.2, -0.2, 0.15, -0.22, 0.22, 0.05, 1, { m }); p.kotak('#FFF6DC', 0.68, 1.12, -0.23, -0.19, -0.17, 0.17, { m, bawah: true, menyala: 0.6 }) }
   }
   return p.jadi('perabot-apron')
-}
+})
 const PANJANG_BAN = 9, NAIK_BAN = 1.75, SUDUT_BAN = Math.atan2(NAIK_BAN, PANJANG_BAN), Z_BAN = SETENGAH_BADAN - 0.45, Y_BAN = 0.85
 /** Mobil ban pemuat. Titik nol = ujung atas ban di pintu perut, memanjang ke +z. */
 function buatPemuat(): BufferGeometry {
@@ -326,13 +372,8 @@ export const buatApron: PembuatBagian = (alat) => {
       }
       let n = 0
       for (const p of perjalanan) {
-        const r = RUTE[p.gate]!, d = jarakKereta(p, b.t); if (Number.isNaN(d) || n >= MAKS_KERETA) continue
-        for (let i = 0; i <= GERBONG; i++) {
-          // pulang: traktor tetap di depan, kereta menyusul dari arah pesawat
-          const pulang = d > r.panjang, s = pulang ? 2 * r.panjang - d + i * SAMBUNG : d - i * SAMBUNG, x = i ? kereta : traktor
-          if (!(s >= 0 && s <= r.panjang + 0.01)) { taruh(x, n, 0, 0, 0, 1); continue }
-          r.titik(s, T); taruh(x, n, T.x, T.z, T.arah + (pulang ? Math.PI : 0), pulang && s < 3 ? 1 - s / 3 : 0)
-        }
+        const d = jarakKereta(p, b.t); if (Number.isNaN(d) || n >= MAKS_KERETA) continue
+        for (let i = 0; i <= GERBONG; i++) { const x = i ? kereta : traktor, l = titikKereta(p, d, i, T); if (l >= 1) taruh(x, n, 0, 0, 0, 1); else taruh(x, n, T.x, T.z, T.arah, l) }
         n++
       }
       for (let i = n; i < MAKS_KERETA; i++) { taruh(traktor, i, 0, 0, 0, 1); taruh(kereta, i, 0, 0, 0, 1) }

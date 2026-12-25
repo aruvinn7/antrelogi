@@ -36,6 +36,8 @@ export interface Keadaan {
   /** satu pagi contoh yang sedang diputar; null selama belum dihitung */
   rekaman: Rekaman | null
   statusRekaman: StatusMesin
+  /** pagi yang sama pada kondisi awal, untuk garis pembanding dan "tadinya" */
+  rekamanAwal: Rekaman | null
   /** detik sejak 04.00, diperbarui sekitar 10 kali per detik; adegan membaca `jamAdegan` yang tepat tiap bingkai */
   jam: number
   jeda: boolean
@@ -56,7 +58,7 @@ const JAM_PEMBUKA = 6600 // 05.50, saat paling ramai
 export const keadaanAwal: Keadaan = {
   halaman: 'tur', bagian: null, pos: 'ringkasan', lantai: 'keduanya', tebakan: {}, sakelar: {},
   kendali: KENDALI_AWAL, riwayat: [], sisi: 'awal', hasilAwal: null, hasil: null, hasilUntuk: null, statusHasil: 'siap',
-  rekaman: null, statusRekaman: 'siap', jam: JAM_PEMBUKA, jeda: gerakDikurangi, bukti: null, gerakDikurangi,
+  rekaman: null, statusRekaman: 'siap', rekamanAwal: null, jam: JAM_PEMBUKA, jeda: gerakDikurangi, bukti: null, gerakDikurangi,
   mode3d: 'memuat', pintasan: true, pesan: null,
 }
 
@@ -112,7 +114,9 @@ export function urungkan() {
 }
 export const aturSisi = (sisi: SisiSimulator) => atur({ sisi })
 
-/** Pindah ke momen lain. */
+/** aktif selama penunjuk jam dipegang: adegan ikut langsung, tanpa memudar di tiap langkah */
+export const seret = { aktif: false }
+/** Pindah ke jam lain. */
 export const geserJam = (jam: number) => atur({ jam, bukti: null })
 export function jedaAtauPutar() {
   const { jeda, jam, rekaman } = baca()
@@ -124,3 +128,9 @@ export const akhirJam = (r: Rekaman | null) => Math.max(21600, Math.ceil((r?.akh
 export const aturMode3d = (mode3d: Mode3d) => atur({ mode3d })
 /** Pesan yang masih tampil tidak ditimpa, melainkan disambung. */
 export const beriPesan = (pesan: string) => atur((s) => ({ pesan: s.pesan && !s.pesan.includes(pesan) ? `${s.pesan} ${pesan}` : pesan }))
+/** 'hilang' = konteks WebGL putus: Panggung tetap terpasang dan memulihkan diri, kerangka tampil lagi. Alasan lain final: denah 2D. */
+export function adeganGagal(alasan: 'webgl' | 'muat' | 'hilang') {
+  if (alasan === 'hilang') return aturMode3d('memuat')
+  aturMode3d('gagal')
+  beriPesan('Browser ini tidak bisa menampilkan 3D. Denah 2D memakai angka yang sama.')
+}

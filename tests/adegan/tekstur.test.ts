@@ -23,7 +23,13 @@ test('cahaya pada muka atas berjumlah 1', () => {
 })
 test('penghalang peta: tanpa kaca dan cadangan; semua di dalam batas', () => {
   const l1 = penghalang('L1'), t = penghalang('T')
-  expect(l1.length).toBe(denah.semuaBenda.filter((b) => b.l === 'L1' && !['kaca', 'cadangan'].includes(b.m) && b.h > 0.1 && !/^kereta\d/.test(b.id)).length + 2)
+  expect(l1.length).toBe(denah.semuaBenda.filter((b) => b.l === 'L1' && !['kaca', 'cadangan'].includes(b.m) && b.h > 0.1 && !/^(kereta|karusel)\d/.test(b.id)).length + 2)
+  // Karusel lonjong menggambar bayangannya sendiri (lantai1.ts); kotaknya akan menonjol di sudut
+  const karusel = denah.semuaBenda.filter((b) => b.id.startsWith('karusel')), tinggi = denah.semuaBenda.filter((b) => b.id.startsWith('ban-tiba'))
+  expect(karusel.length).toBe(2)
+  for (const k of karusel) expect(l1.some((p) => p.x0 === k.x0 && p.z0 === k.z0 && p.x1 === k.x1)).toBe(false)
+  // Ban di atas kepala tetap berbayang, dari tingginya yang sebenarnya
+  for (const k of tinggi) expect(l1.find((p) => p.x0 === k.x0 && p.z0 === k.z0 && p.x1 === k.x1)?.y0).toBe(k.y0)
   expect(t.filter((x) => x.bola).length).toBe(denah.pohon.length)
   for (const p of l1) { expect(p.x0).toBeGreaterThanOrEqual(BATAS.L1[0] - 0.5); expect(p.x1).toBeLessThanOrEqual(BATAS.L1[1] + 0.5) }
 })

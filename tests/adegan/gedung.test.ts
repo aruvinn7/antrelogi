@@ -51,7 +51,7 @@ describe('gedung', () => {
   it('pita alur tidak melintasi benda, dan bersambung dari pintu sampai gate', () => {
     const pita = daftarPita()
     for (const p of pita) {
-      const benda = denah.semuaBenda.filter((q) => q.l === p.lantai && q.m !== 'cadangan'), g = p.titik
+      const benda = denah.semuaBenda.filter((q) => q.l === p.lantai && q.m !== 'cadangan' && q.m !== 'zona' && q.y0 < 2.4) /* ban datang lewat di atas kepala */, g = p.titik
       for (let i = 1; i < g.length; i++) for (const q of benda) {
         const [a, c] = [g[i - 1]!, g[i]!], r = p.lebar / 2
         const bebas = Math.max(a[0], c[0]) + (a[0] === c[0] ? r : 0) <= q.x0 || Math.min(a[0], c[0]) - (a[0] === c[0] ? r : 0) >= q.x1 || Math.max(a[1], c[1]) + (a[1] === c[1] ? r : 0) <= q.z0 || Math.min(a[1], c[1]) - (a[1] === c[1] ? r : 0) >= q.z1

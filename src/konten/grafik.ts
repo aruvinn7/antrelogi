@@ -5,6 +5,8 @@ import { temuan, type Temuan } from './temuan'
 
 /** Teks pop-up grafik. Angka hasil diambil dari temuan; angka lain dihitung komponennya dari data grafik. */
 export interface TeksGrafik {
+  /** cara membaca bagian "Kalau asumsinya meleset" */
+  peka?: string[]
   /** kesimpulan grafik */
   judul: string
   /** cara membacanya, dua atau tiga kalimat */
@@ -66,7 +68,12 @@ export function buatTeksGrafik(t: Temuan): Record<PosTur, TeksGrafik> {
       baca: [
         'Pasang perbaikan satu per satu. Tiap batang menunjukkan penumpang yang masih terlambat setelah langkah itu.',
         `Coba tempat baki lebih dulu: hasilnya kecil, karena orang masih tertahan di check-in. Setelah jadwal petugas diatur, tempat baki yang sama menurunkannya sampai ${orang(T5.nilai.jadwalDanTempatBaki.rata)}.`,
-        'Tempat baki tambahan dianggap tidak butuh petugas baru.',
+        `Tempat baki tambahan dianggap tidak butuh petugas baru. Bila petugasnya diambil dari loket, yang terlambat menjadi ${orang(T5.nilai.kepekaanPetugasBaki.satuPetugasUntukDuaJalur.rata)}.`,
+      ],
+      peka: [
+        'Lama check-in dan waktu datang di sini asumsi. Pilih satu untuk melihat apa yang terjadi bila asumsinya meleset.',
+        'Batang adalah rata-ratanya. Garis di dalamnya menunjukkan pagi terbaik sampai pagi terburuk.',
+        'Jadwal petugasnya tidak disusun ulang untuk asumsi yang baru. Bandara sungguhan bisa menyesuaikannya.',
       ],
       dasar: pagi(T5.jumlahVariasi),
     },

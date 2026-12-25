@@ -1,5 +1,6 @@
 import { useRef, useState, type KeyboardEvent } from 'react'
 import { aturSakelar, gunakanKeadaan, naskah, PERLU_TEBAK, putarBukti, tebak } from '../keadaan'
+import { adaPembuat } from '../konten/identitas'
 import { URUTAN, type Naskah, type PosTur } from '../konten/naskah'
 import { jawaban, judulPengganti, syarat } from '../konten/syarat'
 import { temuan } from '../konten/temuan'
@@ -157,6 +158,7 @@ export function Temuan({ pos, n, tebakan }: { pos: PosTur; n: Naskah; tebakan: n
         </p>
       ) : null}
       <Batang angka={n.angka} satuan={n.satuan} nilai={sakelar ?? n.sakelar?.[0]!.id} {...(n.sakelar ? { pilih: (id: string) => aturSakelar(pos, id) } : {})} />
+      {n.catatan ? <p className="catatan">{n.catatan}</p> : null}
       <p className="lihat">
         <Teks>{n.lihat}</Teks>
         {pos === 'koper' ? (
@@ -170,7 +172,7 @@ export function Temuan({ pos, n, tebakan }: { pos: PosTur; n: Naskah; tebakan: n
       </p>
       <section className="konsep" aria-labelledby={`konsep-${pos}`}>
         <h2 id={`konsep-${pos}`}>
-          <span>Konsepnya</span> {n.konsep.nama}
+          <span>Konsep:</span> {n.konsep.nama}
         </h2>
         <p>
           <Teks>{n.konsep.arti}</Teks>
@@ -182,12 +184,11 @@ export function Temuan({ pos, n, tebakan }: { pos: PosTur; n: Naskah; tebakan: n
           Lihat grafiknya
         </button>
       </section>
-      <p className="contoh">
-        <strong>Contoh lain:</strong> {n.contoh}
-      </p>
-      {pos === 'gate' ? <p className="kecil">{naskah.pembuka.catatan}</p> : null}
       <details>
         <summary>Penjelasan lengkap</summary>
+        <p>
+          <strong>Contoh lain:</strong> {n.contoh}
+        </p>
         <p>{n.kenapa}</p>
         {n.rincian ? <p>{n.rincian}</p> : null}
         {n.syarat ? (
@@ -204,9 +205,11 @@ export function Temuan({ pos, n, tebakan }: { pos: PosTur; n: Naskah; tebakan: n
           <button type="button" className="tombol" onClick={() => void bagikan()}>
             Bagikan
           </button>
-          <a className="tombol" href="#metodologi/pembuat">
-            Tentang pembuat
-          </a>
+          {adaPembuat ? (
+            <a className="tombol" href="#metodologi/pembuat">
+              Tentang pembuat
+            </a>
+          ) : null}
         </div>
       ) : null}
     </>

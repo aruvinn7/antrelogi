@@ -25,7 +25,10 @@ b('sekat-kaca', 'L2', 21.13, 21.27, 6.6, 14, 3.2, 'kaca')
 b('toko', 'L2', 13.5, 19.5, -13.7, -9.2, 3, 'putih')
 b('meja-gate1', 'L2', 33.4, 34.4, 2.3, 4.1, 1.1, 'biru')
 b('meja-gate2', 'L2', 33.4, 34.4, -7.4, -5.6, 1.1, 'biru')
-KURSI = [dict(x=x, z=z, n=3) for x in (24.2, 27.6, 31.0) for z in (-11.5, -9.35, -7.2, 3.2, 5.35, 7.5, 9.65, 11.8)]
+KURSI = [dict(x=x, z=z, n=3) for x in (24.2, 27.6, 31.0) for z in (-11.5, -9.35, -7.2, 3.2, 5.35)]
+# tempat berkumpul penumpang yang ketinggalan pesawat; menumpuk sepanjang pagi
+b('zona-terlambat', 'L2', 22.2, 35.2, 7.4, 13.4, 0, 'zona')
+b('meja-bantuan', 'L2', 34.2, 35.1, 9.4, 11.4, 1.1, 'biru')
 for i, k in enumerate(KURSI, 1): b(f'kursi{i}', 'L2', k['x'] - .65, k['x'] + .65, k['z'] - .825, k['z'] + .825, .85, 'biru')
 
 # ---------- lantai 1: koper saja. Muka depan (z = 14) terbuka untuk x > -11
@@ -38,7 +41,17 @@ b('meja-periksa', 'L1', 1, 3, 9.9, 10.8, .9, 'putih')
 for i, x in enumerate((8, 13, 18, 23, 28), 1):
     b(f'cabang{i}', 'L1', x - .55, x + .55, 6.5, 9.2, .7, 'ban')
     b(f'kereta{i}', 'L1', x - 1.2, x + 1.2, 10.3, 11.8, 1.5, 'kuning')
-b('ruang-operator', 'L1', -18, -11.5, 8.8, 13.4, 1.4, 'putih')
+b('ruang-kendali', 'L1', -5, 3.5, -7.2, -1, 2.8, 'kaca')
+b('zona-koper-tertinggal', 'L1', 8.5, 31, -4.6, 3, 0, 'zona')          # koper yang tidak sempat naik kereta, menumpuk sepanjang pagi
+b('parkir-kereta', 'L1', 2, 14.4, -13.4, -11.4, 0, 'zona')
+# bagasi datang (hanya visual, gerak-tiba.ts): dibongkar di timur, lewat ban tinggi di atas ban-maju, ke aula bagasi di barat
+b('bongkar-tiba', 'L1', 23, 35, -13.6, -9.4, 0, 'zona')
+b('ban-tiba', 'L1', -27, 32, -10.5, -9.5, .3, 'ban', 2.6)
+b('ban-tiba-turun1', 'L1', -27, -26, -9.5, 5, .3, 'ban', 2.6)
+b('ban-tiba-turun2', 'L1', -17.5, -16.5, -9.5, 5, .3, 'ban', 2.6)
+b('sekat-bagasi', 'L1', -11.1, -10.9, -14, 14, 3.2, 'kaca')
+b('karusel1', 'L1', -32.5, -24.5, 5, 9, .45, 'ban')
+b('karusel2', 'L1', -22, -14, 5, 9, .45, 'ban')
 
 # ---------- luar: usul LUAR. Tanpa kota di barat; pohon berderet; kereta koper memutar di sisi kamera. Aman dijalankan berulang.
 def luar_baru(B, luarJ):
@@ -52,6 +65,9 @@ def luar_baru(B, luarJ):
     baris(23.5, (-33.5, -26)); baris(30.5, (-33.5, -26)); baris(33, (-18, -12.5, 17, 24, 31, 38), 1.4, 1.7)
     baris(-22.8, [-34 + 7.6 * i for i in range(10)]); baris(-29.4, [-30.2 + 7.6 * i for i in range(9)])  # dua deret di belakang gedung
     baris(-50.4, [-33 + 7.6 * i for i in range(9)]); baris(-56.2, [-29.2 + 7.6 * i for i in range(8)])
+    # tempat taksi dan bus di depan pintu keluar aula bagasi, menyambung ke lorong parkir
+    B = [q for q in B if q['id'] != 'halte'] + [dict(id='halte', l='T', x0=-36, x1=-21, z0=19.5, z1=27.8, h=.05, m='jalan', g='jalan', y0=0)]
+    P = [q for q in P if not (-37.5 < q['x'] < -21 and 19 < q['z'] < 28.5)]
     luarJ = [{**j, 'p': [[36.4, 12.95], [45.3, 12.95], [45.3, 21], [75.6, 21], [75.6, 5.4]]} if j['id'] == 'kereta-koper' else j for j in luarJ]
     return B, P, luarJ
 
@@ -101,4 +117,4 @@ j('lorong-kursi', 'L2', 1.6, [(22, -2), (33, -2)])
 j('petugas-koper', 'L1', .7, [(4, 9.75), (31, 9.75)])
 j('traktor', 'L1', 1.6, [(5, 12.95), (36, 12.95)])              # ujungnya = awal jalur luar 'kereta-koper', supaya sambungannya tidak melompat
 json.dump({'satuan': 'meter', 'versi': 'lurus', 'benda': B, 'jalur': J + luarJ, 'pohon': pohon, 'garbarata': garb[0], 'garbarata2': garb[1], 'kursi': KURSI, 'pesawat': pesawat,
-           'loketX': LOKET_X, 'keLoket': lama['keLoket'], 'urutanLoket': lama['urutanLoket'], 'urutanJalur': lama['urutanJalur'], 'keamananZ': KZ}, open(P, 'w', encoding='utf-8', newline='\n'), ensure_ascii=False, separators=(',', ':'))
+           'loketX': LOKET_X, 'urutanLoket': lama['urutanLoket'], 'urutanJalur': lama['urutanJalur'], 'keamananZ': KZ}, open(P, 'w', encoding='utf-8', newline='\n'), ensure_ascii=False, separators=(',', ':'))

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { teksGrafik } from '../../konten/grafik'
 import type { PosTur } from '../../konten/naskah'
+import { Pilihan } from './alat'
 import { Checkin } from './Checkin'
 import { muatData } from './data'
 import { Datang } from './Datang'
@@ -9,8 +10,10 @@ import './grafik.css'
 import type { DataGrafik } from './hitung'
 import { Jadwal } from './Jadwal'
 import { Keamanan } from './Keamanan'
+import { Kepekaan } from './Kepekaan'
 import { Koper } from './Koper'
 
+const TAMPAK = [{ id: 'utama', label: 'Pasang perbaikan' }, { id: 'peka', label: 'Kalau asumsinya meleset' }] as const
 type Muatan = { [P in PosTur]: { pos: P; data: DataGrafik[P] } }[PosTur]
 
 export function Gambar(m: Muatan) {
@@ -33,10 +36,13 @@ export default function PanelGrafik({ pos }: { pos: PosTur }) {
     return () => { aktif = false }
   }, [pos, coba])
   const teks = teksGrafik[pos]
+  const [tampak, setTampak] = useState<'utama' | 'peka'>('utama')
+  const peka = tampak === 'peka' ? teks.peka : undefined
   return (
     <div className="g-badan">
       <div className="g-kiri">
-        {muatan === 'gagal' ? (
+        {teks.peka ? <Pilihan label="Bagian grafik" pilihan={TAMPAK} nilai={tampak} ubah={setTampak} /> : null}
+        {peka ? <Kepekaan /> : muatan === 'gagal' ? (
           <div className="g-tunggu" role="alert">
             <p>Grafiknya gagal dihitung.</p>
             <button type="button" className="tombol utama" onClick={() => { setMuatan(null); setCoba(coba + 1) }}>Coba lagi</button>
@@ -47,7 +53,7 @@ export default function PanelGrafik({ pos }: { pos: PosTur }) {
       </div>
       <section className="g-baca" aria-label="Cara membaca">
         <h3>Cara membacanya</h3>
-        {teks.baca.map((b) => <p key={b}>{b}</p>)}
+        {(peka ?? teks.baca).map((b) => <p key={b}>{b}</p>)}
         <p className="kecil">{teks.dasar}</p>
       </section>
     </div>

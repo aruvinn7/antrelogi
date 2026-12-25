@@ -13,6 +13,9 @@ const B = { tint: BENDA.beton } as const
 const parkir = denah.benda('parkir'), akses = denah.benda('akses-parkir'), layang = denah.benda('jalan-layang'), dek = denah.benda('dek-turun')
 export const Y_JALAN = depan.y0 + depan.h
 export const Y_LAYANG = layang.y0 + layang.h
+const halte = denah.benda('halte')
+/** Yang menunggu penumpang di depan aula bagasi: jenis 3 taksi, 4 bus. */
+export const TUNGGU_HALTE = [{ x: -31, z: 21.15, jenis: 4 }, { x: -23.45, z: 20.75, jenis: 3 }, { x: -23.45, z: 23.35, jenis: 3 }] as const
 const TEPI = 0.3, MARKA = 0.012
 
 /** 9 petak tegak lurus di sisi terminal dan 4 petak sejajar di sisi jalan. arah = putaran y untuk mobil yang depannya +X. */
@@ -54,6 +57,11 @@ export function buatAspal(): BufferGeometry {
   p.rata(BIRU, parkir.x0 + 8 * lp + 0.12, parkir.x1 - 0.18, parkir.z0 + 0.2, zp - 0.05, y + 0.006)
   for (const [a, b] of [[parkir.x0, akses.x0], [akses.x1, parkir.x1]] as const) { p.rata(PUTIH, a + 0.06, b - 0.06, parkir.z1 - 2.6, parkir.z1 - 2.48, m); for (const x of [a + 0.12, (a + b) / 2, b - 0.12]) p.rata(PUTIH, x - 0.06, x + 0.06, parkir.z1 - 2.5, parkir.z1 - 0.15, m) }
   zebraZ(p, akses.x0 + 0.2, akses.x1 - 0.2, akses.z1 - 1.6, m, 1.8); panah(p, akses.x0 + 1.5, akses.z0 + 1.6, Math.PI / 2 + Math.PI, m); panah(p, akses.x1 - 1.5, akses.z0 + 1.6, Math.PI / 2, m)
+  // tempat taksi dan bus: beton terang, petak bus biru muda, petak taksi kuning
+  p.rata('#E9EEF1', halte.x0, halte.x1, halte.z0, halte.z1, y, { tint: MUKA.polos })
+  for (const x of [-33, -30, -27, -24]) p.rata('#CFD8DD', x - 0.015, x + 0.015, halte.z0, halte.z1, y + 0.004, { tint: MUKA.polos })
+  const petak = (w: string, x0: number, x1: number, z0: number, z1: number) => { for (const [a, b, d, e] of [[x0, x1, z0, z0 + 0.12], [x0, x1, z1 - 0.12, z1], [x0, x0 + 0.12, z0, z1], [x1 - 0.12, x1, z0, z1]] as const) p.rata(w, a, b, d, e, m) }
+  petak(BIRU, -35.9, -26.4, 19.65, 22.7); petak(KUNING, -26.2, -21.1, 19.65, 22); petak(KUNING, -26.2, -21.1, 22.2, 24.5); panah(p, -30, 26.2, 0, m)
   // jalan layang dan dek turun
   const Y = Y_LAYANG, M = Y + MARKA, L = LAJUR_LAYANG
   p.rata(ASPAL, layang.x0, layang.x1, layang.z0, layang.z1, Y, { tint: MUKA.aspal })
@@ -110,7 +118,7 @@ export function buatStruktur(): BufferGeometry {
   }
   bibir(depan.x0, akses.x0, depan.z0 - TEPI, depan.z0); bibir(akses.x1, depan.x1, depan.z0 - TEPI, depan.z0); bibir(depan.x0, depan.x1, depan.z1, depan.z1 + TEPI)
   bundaran(p, y)
-  bibir(parkir.x0 - TEPI, parkir.x1 + TEPI, parkir.z0 - TEPI, parkir.z0); bibir(parkir.x0 - TEPI, parkir.x0, parkir.z0, parkir.z1); bibir(parkir.x1, parkir.x1 + TEPI, parkir.z0, parkir.z1); bibir(parkir.x0 - TEPI, akses.x0, parkir.z1, parkir.z1 + TEPI); bibir(akses.x1, parkir.x1 + TEPI, parkir.z1, parkir.z1 + TEPI)
+  bibir(parkir.x0 - TEPI, parkir.x1 + TEPI, parkir.z0 - TEPI, parkir.z0); bibir(parkir.x0 - TEPI, parkir.x0, halte.z1, parkir.z1); bibir(halte.x0 - TEPI, halte.x0, halte.z0 - TEPI, halte.z1 + TEPI); bibir(halte.x0, parkir.x0 - TEPI, halte.z0 - TEPI, halte.z0); bibir(halte.x0, parkir.x0 - TEPI, halte.z1, halte.z1 + TEPI); bibir(parkir.x1, parkir.x1 + TEPI, parkir.z0, parkir.z1); bibir(parkir.x0 - TEPI, akses.x0, parkir.z1, parkir.z1 + TEPI); bibir(akses.x1, parkir.x1 + TEPI, parkir.z1, parkir.z1 + TEPI)
   bibir(akses.x0 - TEPI, akses.x0, parkir.z1 + TEPI, depan.z0 - TEPI); bibir(akses.x1, akses.x1 + TEPI, parkir.z1 + TEPI, depan.z0 - TEPI)
   for (const q of PETAK_PARKIR.slice(0, 9)) p.bulat('#FFFFFF', q.x - 0.8, q.x + 0.8, y, y + 0.12, parkir.z0 + 0.2, parkir.z0 + 0.38, 0.03, 1)
 

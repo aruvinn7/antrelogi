@@ -103,8 +103,8 @@ export const BAWAAN: Parameter = {
   keretaTerakhir: 20,
 }
 
-/** Jalan dari ujung antrean tunggal (x -8,65; z 0) ke tiap loket, menurut urutan buka. Kontrak, keputusan K1. */
-export const JARAK_ANTREAN_TUNGGAL: readonly number[] = [6, 6.3, 8.2, 8.5, 10.5, 10.8, 12.7, 13]
+/** Jalan dari ujung antrean tunggal ke tiap loket, menurut urutan buka (4, 5, 3, 6, 2, 7, 1, 8). Dihitung dari denah.json; tests/mesin/jarak-denah.test.ts gagal bila denahnya berubah. */
+export const JARAK_ANTREAN_TUNGGAL: readonly number[] = [7.2, 5.2, 9.1, 6.4, 11, 8.3, 12.9, 10.2]
 
 /** Sifat seorang penumpang, diundi sekali di awal sehingga dua rancangan selalu dibandingkan dengan orang yang sama. */
 export interface Penumpang {

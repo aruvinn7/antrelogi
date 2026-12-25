@@ -14,7 +14,7 @@ export const BAWAAN = {
   porsiKoper: 0.55,                        // perlu meja check-in; sisanya langsung ke keamanan
   checkin: { m: 161, sd: 51.5, g: 0.4, lo: 58, hi: 275 },
   gantiOrang: 5,                           // detik dari kepala antrean ke meja (antrean terpisah)
-  gantiOrangSatu: [6, 6.3, 8.2, 8.5, 10.5, 10.8, 12.7, 13], // antrean tunggal, menurut urutan buka meja 4 5 3 6 2 7 1 8 (kontrak K1)
+  gantiOrangSatu: [7.2, 5.2, 9.1, 6.4, 11, 8.3, 12.9, 10.2], // antrean tunggal, menurut urutan buka loket 4 5 3 6 2 7 1 8; dihitung dari denah.json, dijaga tests/mesin/jarak-denah.test.ts
   antre: 'banyak',                         // satu | banyak | pindah | acak | maskapai
   meja: Array(12).fill(6),                 // meja buka per 30 menit, 04.00-10.00
   jalur: 2, baki: 2, xray: 1, ambil: 4,    // jalur buka; sisanya per jalur

@@ -1,20 +1,38 @@
 import { useEffect, useRef, useState } from 'react'
-import { Color, DoubleSide, Group, HemisphereLight, DirectionalLight, MeshStandardMaterial, NoToneMapping, OrthographicCamera, SRGBColorSpace, Scene, WebGLRenderer, type Material } from 'three'
+import { Color, Group, NoToneMapping, OrthographicCamera, SRGBColorSpace, Scene, WebGLRenderer, type Object3D } from 'three'
+import { buatAset, unduhAwal } from './aset'
 import { perjalananRekaman, RUTE } from './bagian/apron'
-import { DAFTAR } from './daftar'
+import { buatBahan } from './bahan'
+import { pasangCahaya } from './cahaya'
+import { jeda, ukuranIrisan } from './cicil'
+import type { DAFTAR } from './daftar'
 import { Y_LANTAI2 } from './denah'
 import { buatGelung, type Gelung } from './gelung'
-import { BIDIKAN, KameraAdegan, pilihLod } from './kamera'
+import { KameraAdegan, pilihLod } from './kamera'
 import { jadwalKoper } from './gerak-koper'
-import { klipPos, titikKoper } from './klip'
-import { median, PengawasMutu, pilihTangga, TANGGA, TANGGA_UJI } from './mutu'
+import { ikutiKoper } from './klip'
+import { layarKecil, median, PengawasMutu, pilihTangga, TANGGA, TANGGA_UJI } from './mutu'
+import { mulaiRakit } from './mulai-rakit'
 import { pasangSentuh } from './sentuh'
-import type { Aset, Bagian, Bahan, Bingkai, Mutu, NamaBahan, PropsAdegan, Tampilan } from './tipe'
+import type { Rekaman } from '../mesin/tipe'
+import type { Aset, Bagian, Bingkai, Mutu, PropsAdegan, Tampilan } from './tipe'
+
+declare const __MODEL__: readonly string[] | undefined
+// Model diunduh sejak berkas ini dibaca, sementara geometri lain dibuat
+if (typeof __MODEL__ !== 'undefined') unduhAwal(__MODEL__)
+/** Diimpor terpisah supaya satu bagian yang rusak tidak mematikan halaman uji, yang membawa daftarnya sendiri. Berkasnya dimuat awal oleh vite.config.ts. */
+const daftarBawaan = import('./daftar').then((m) => m.DAFTAR)
+daftarBawaan.catch(() => {})
+/** Geometri statis mulai dihitung sekarang juga; pemasangan ulang memulai Worker baru. */
+let rakitanAwal: ReturnType<typeof mulaiRakit> | null = mulaiRakit()
 
 /**
  * Pemilik satu-satunya WebGLRenderer.
  * - `jam` hanya DIBACA. Yang memajukan jam adalah pemanggil, karena denah 2D memakai jam yang sama.
  * - Tombol kamera: window.dispatchEvent(new CustomEvent('giliran:kamera', { detail: 'dekat' | 'jauh' | 'kiri' | 'kanan' })).
+ * - Pemuatan dicicil: tiap bagian di daftar.ts dibuat dalam tugasnya sendiri, shader dikompilasi sambil jalan, lalu data dikirim ke GPU sedikit
+ *   demi sedikit. Bagian baru ikut otomatis. Satu `buat()` sebaiknya di bawah 50 ms di laptop, karena isinya tidak bisa dipotong dari sini.
+ * - LOD0 menyusul setelah adegan tampil (kecuali pembukanya memang dekat); di HP tidak pernah diminta.
  * - Bagian yang berubah sendiri saat jam berhenti (misalnya gambar selesai dimuat) meminta gambar lewat
  *   alat.hamparan.dispatchEvent(new Event('gambar')). Muatan lewat `Aset` sudah otomatis.
  */
@@ -26,39 +44,12 @@ export interface PropsPanggung extends PropsAdegan {
 }
 export interface AlatUji { renderer: WebGLRenderer; adegan: Scene; kamera: KameraAdegan; gelung: Gelung; /** gambar satu frame sekarang juga dan tunggu GPU selesai; ms */ gambar(): number; bingkai: Bingkai; tangga(): number; bagian: ReadonlyMap<string, Bagian> }
 
-type Pembuat = { bahan(r: WebGLRenderer, m: Mutu): Bahan; cahaya(s: Scene, r: WebGLRenderer): { buang(): void }; aset(): Aset }
-const TIRUAN: Pembuat = {
-  bahan() {
-    const warna: Record<NamaBahan, string> = { lantai: '#FFFFFF', dinding: '#FFFFFF', trim: '#6EC6F0', kaca: '#CBEAFA', baja: '#D8E2E9', karet: '#3C4A52', kain: '#2F8FCB', koper: '#2B5D8A', cat: '#FFFFFF', pesawat: '#FFFFFF', aspal: '#D3DCE1', apron: '#E6ECEF', tanah: '#EEF4F0', daun: '#93BF9A' }
-    const peta = new Map<NamaBahan, Material>()
-    return {
-      ambil(n) { let b = peta.get(n); if (!b) { b = new MeshStandardMaterial({ color: warna[n], roughness: 0.8, ...(n === 'kaca' ? { transparent: true, opacity: 0.35, side: DoubleSide, depthWrite: false } : {}) }); peta.set(n, b) } return b },
-      buang() { peta.forEach((b) => b.dispose()); peta.clear() },
-    }
-  },
-  cahaya(adegan) {
-    const langit = new HemisphereLight('#FFFFFF', '#F1F9FD', 2.4), matahari = new DirectionalLight('#FFFFFF', 0.9)
-    matahari.position.set(0.3, 1, 0.62); adegan.add(langit, matahari)
-    return { buang() { adegan.remove(langit, matahari) } }
-  },
-  aset: () => ({ geometri: async () => null, buang() {} }),
-}
-// Dipakai selama bahan.ts, cahaya.ts, dan aset.ts dibuat agen lain; berkas yang belum ada memakai TIRUAN.
-const LUAR = import.meta.glob<Record<string, unknown>>(['./bahan.ts', './cahaya.ts', './aset.ts'])
-async function muatPembuat(): Promise<Pembuat> {
-  const ambil = async <T,>(berkas: string, nama: string, ganti: T): Promise<T> => {
-    try { return ((await LUAR[berkas]?.())?.[nama] as T | undefined) ?? ganti } catch (e) { console.error(berkas, e); return ganti }
-  }
-  const [bahan, cahaya, aset] = await Promise.all([ambil('./bahan.ts', 'buatBahan', TIRUAN.bahan), ambil('./cahaya.ts', 'pasangCahaya', TIRUAN.cahaya), ambil('./aset.ts', 'buatAset', TIRUAN.aset)])
-  return { bahan, cahaya, aset }
-}
-
 const LAMA_LARUT = 0.3, TUNDA_LARUT = 0.2, TUNGGU_ASET = 12000
 const LANTAI_TAMPIL: Record<Tampilan, readonly [number, number]> = { keduanya: [1, 1], lantai1: [1, 0], lantai2: [1, 1] }
 
 interface Hidup { minta(): void; buang(): void }
 
-function pasang(wadah: HTMLElement, hamparan: HTMLElement, props: { current: PropsPanggung }, pembuat: Pembuat, hilang: () => void): Hidup {
+function pasang(wadah: HTMLElement, hamparan: HTMLElement, props: { current: PropsPanggung }, hilang: () => void): Hidup {
   const kanvas = document.createElement('canvas')
   kanvas.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block'
   kanvas.setAttribute('aria-hidden', 'true')
@@ -66,9 +57,11 @@ function pasang(wadah: HTMLElement, hamparan: HTMLElement, props: { current: Pro
   renderer.outputColorSpace = SRGBColorSpace; renderer.toneMapping = NoToneMapping
   wadah.prepend(kanvas)
   const lepas: (() => void)[] = []
+  const rakitan = rakitanAwal ?? mulaiRakit()
+  rakitanAwal = null
 
   const p0 = props.current
-  const hp = matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) <= 820
+  const hp = layarKecil()
   const rasioMaks = hp ? 1.5 : 2
   const tetap = p0.mutuTetap
   const pengawas = new PengawasMutu(tetap ? { tinggi: 0, sedang: 2, rendah: 4 }[tetap] : TANGGA_UJI)
@@ -82,21 +75,23 @@ function pasang(wadah: HTMLElement, hamparan: HTMLElement, props: { current: Pro
   L2.position.y = Y_LANTAI2
   adegan.add(tanah, L1, L2)
 
-  const cahaya = pembuat.cahaya(adegan, renderer), bahan = pembuat.bahan(renderer, tangga().mutu), asetAsli = pembuat.aset()
-  let menunggu = 0
+  const cahaya = pasangCahaya(adegan, renderer), bahan = buatBahan(renderer, tangga().mutu), asetAsli = buatAset()
+  let menunggu = 0, rinciMenunggu = 0, bukaRinci = () => {}
+  /** true sejak semua LOD0 terpasang; sebelum itu LOD0 tidak dipakai supaya bentuk pengganti yang kasar tidak pernah tampak */
+  let rinciSiap = false
+  const giliranRinci = new Promise<void>((r) => { bukaRinci = r })
   const aset: Aset = {
-    geometri(f, b, l) { menunggu++; return asetAsli.geometri(f, b, l).finally(() => { menunggu--; gelung?.minta() }) },
+    geometri(f, b, l) {
+      if (l === 0 && hp) l = 1
+      if (l > 0) { menunggu++; return asetAsli.geometri(f, b, l).finally(() => { menunggu--; gelung?.minta() }) }
+      rinciMenunggu++
+      return giliranRinci.then(() => asetAsli.geometri(f, b, 0)).finally(() => { void jeda().then(() => { if (!--rinciMenunggu) { rinciSiap = true; gelung?.minta() } }) })
+    },
     buang: () => asetAsli.buang(),
   }
   const bagian = new Map<string, Bagian>()
   const alat = { hamparan, pilihPos: (pos: PropsAdegan['pos']) => props.current.onPilihPos(pos), renderer, bahan, aset, mutu: tangga().mutu, tunggu: (p: Promise<unknown>) => { menunggu++; void p.finally(() => { menunggu--; gelung?.minta() }) } }
-  for (const d of p0.daftar ?? DAFTAR) {
-    // Satu bagian yang rusak tidak boleh mematikan seluruh adegan
-    try {
-      const b = d.buat(alat)
-      bagian.set(d.nama, b); (d.lantai === 'L1' ? L1 : d.lantai === 'L2' ? L2 : tanah).add(b.akar)
-    } catch (e) { console.error(`bagian ${d.nama}`, e) }
-  }
+  alat.tunggu(bahan.siap)
 
   const awal = LANTAI_TAMPIL[p0.tampilan]
   const b: Bingkai = { t: p0.jam.t, laju: 0, rekaman: null, angkat: 0, yLantai2: Y_LANTAI2, pos: p0.pos, tampilan: p0.tampilan, lihatL1: awal[0], lihatL2: awal[1], ppm: 1, lod: 2, kamera: kamera3, kurangiGerak: p0.kurangiGerak }
@@ -107,7 +102,7 @@ function pasang(wadah: HTMLElement, hamparan: HTMLElement, props: { current: Pro
     b.ppm = kamera.ppm(rasio())
     const turun = tangga().turunLod || hp ? 1 : 0
     lodAsli = pilihLod(b.ppm, lodAsli)
-    b.lod = Math.min(2, lodAsli + turun) as 0 | 1 | 2
+    b.lod = Math.min(2, Math.max(lodAsli + turun, rinciSiap ? 0 : 1)) as 0 | 1 | 2
   }
   let lodAsli: 0 | 1 | 2 = 2
   const koper = { x: 0, y: 0, z: 0 }
@@ -123,6 +118,7 @@ function pasang(wadah: HTMLElement, hamparan: HTMLElement, props: { current: Pro
     bagian.forEach((x) => x.mutu?.(m)); ukuran()
   }
 
+  const jadwalLuar = (r: Rekaman) => { jadwalKoper(r).luar = perjalananRekaman(r).map((k) => ({ ...k, rute: RUTE[k.gate]! })) }
   /** Mengubah keadaan menurut props terbaru; true bila ada yang berubah. */
   const periksa = (dt: number): boolean => {
     const p = props.current
@@ -137,7 +133,7 @@ function pasang(wadah: HTMLElement, hamparan: HTMLElement, props: { current: Pro
     }
     if (p.rekaman !== b.rekaman) {
       b.rekaman = p.rekaman
-      if (p.rekaman) jadwalKoper(p.rekaman).luar = perjalananRekaman(p.rekaman).map((k) => ({ ...k, rute: RUTE[k.gate]! }))
+      if (p.rekaman) jadwalLuar(p.rekaman)
       if (p.rekaman) for (const [nama, x] of bagian) try { x.rekaman?.(p.rekaman) } catch (e) { console.error(`rekaman ${nama}`, e) }
       ubah = true
     }
@@ -145,13 +141,7 @@ function pasang(wadah: HTMLElement, hamparan: HTMLElement, props: { current: Pro
 
     // Koper kuning diikuti kamera sampai pengunjung menggerakkan kameranya sendiri
     if (b.rekaman && ubah && ikut && b.pos === 'koper') {
-      const k = klipPos('koper', b.rekaman)
-      if (k.koper >= 0 && b.t >= k.mulai && b.t <= k.selesai) {
-        titikKoper(b.rekaman, k.koper, b.t, Y_LANTAI2, koper)
-        // Hanya bergeser sedikit ke arah koper: X-ray, semua cabang, dan kereta harus tetap di dalam layar
-        const d = BIDIKAN.koper, u = 0.15
-        kamera.ikuti(d.x + (koper.x - d.x) * u, 0, d.z + (koper.z - d.z) * u, p.kurangiGerak)
-      }
+      if (ikutiKoper(b.rekaman, b.t, Y_LANTAI2, koper)) kamera.ikuti(koper.x, koper.y, koper.z, p.kurangiGerak)
     }
 
     const lihat = LANTAI_TAMPIL[b.tampilan]
@@ -171,10 +161,11 @@ function pasang(wadah: HTMLElement, hamparan: HTMLElement, props: { current: Pro
     return ubah
   }
   const rusak = new Set<string>()
+  const perbaruiSatu = (nama: string, x: Bagian) => { try { x.perbarui?.(b) } catch (e) { if (!rusak.has(nama)) { rusak.add(nama); console.error(`perbarui ${nama}`, e) } } }
   const lukis = () => {
     L1.visible = b.lihatL1 > 0; L2.visible = b.lihatL2 > 0
     kamera.terapkan(kamera3); aturLod()
-    for (const [nama, x] of bagian) try { x.perbarui?.(b) } catch (e) { if (!rusak.has(nama)) { rusak.add(nama); console.error(`perbarui ${nama}`, e) } }
+    for (const [nama, x] of bagian) perbaruiSatu(nama, x)
     renderer.render(adegan, kamera3)
   }
   const piksel = new Uint8Array(4)
@@ -211,23 +202,100 @@ function pasang(wadah: HTMLElement, hamparan: HTMLElement, props: { current: Pro
   const kabur = (e: Event) => { e.preventDefault(); gelung?.tahan(true); hilang() }
   kanvas.addEventListener('webglcontextlost', kabur); lepas.push(() => kanvas.removeEventListener('webglcontextlost', kabur))
 
+  /** Menunggu GPU menyusul tanpa memblokir utas utama. */
+  const tungguGpu = async () => {
+    const gl = renderer.getContext() as WebGL2RenderingContext, tanda = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)
+    if (!tanda) return
+    gl.flush()
+    while (!dibuang && gl.clientWaitSync(tanda, 0, 0) === gl.TIMEOUT_EXPIRED) await new Promise((r) => setTimeout(r, 4))
+    gl.deleteSync(tanda)
+  }
+  /** Tiap langkah dalam tugasnya sendiri; false bila adegan sudah dibuang. */
+  const lanjut = async () => { await jeda(); return !dibuang }
+  const LAPIS_TUNDA = 31
+  /** Mengirim geometri, tekstur, dan program ke GPU beberapa mesh sekali gambar, ke sudut kanvas yang masih tertutup kerangka. */
+  const hangatkan = async () => {
+    const semua: { x: Object3D; lapis: number; saring: boolean }[] = []
+    adegan.traverse((x) => { if ('geometry' in x && 'material' in x) semua.push({ x, lapis: x.layers.mask, saring: x.frustumCulled }) })
+    for (const { x } of semua) { x.layers.set(LAPIS_TUNDA); x.frustumCulled = false }
+    const kembali = (i: number) => { const { x, lapis, saring } = semua[i]!; x.layers.mask = lapis; x.frustumCulled = saring }
+    let i = 0, banyak = 2
+    try {
+      while (i < semua.length) {
+        const akhir = Math.min(semua.length, i + banyak), a = performance.now()
+        for (let k = i; k < akhir; k++) semua[k]!.x.layers.mask = semua[k]!.lapis
+        renderer.setViewport(0, 0, 16, 16)
+        renderer.render(adegan, kamera3)
+        for (let k = i; k < akhir; k++) semua[k]!.x.layers.set(LAPIS_TUNDA)
+        i = akhir; banyak = ukuranIrisan(banyak, performance.now() - a)
+        await tungguGpu()
+        if (!await lanjut()) return
+      }
+    } finally { for (let k = 0; k < semua.length; k++) kembali(k); if (!dibuang) ukuran() }
+  }
+
   void (async () => {
     try {
-      periksa(0)
-      const batas = performance.now() + TUNGGU_ASET
-      while (menunggu && performance.now() < batas) await new Promise((r) => setTimeout(r, 30))
-      if (dibuang) return
+      // Pembuka yang dekat butuh LOD0 sejak awal; dihitung pada kerapatan piksel tertinggi yang mungkin dipilih kalibrasi
+      const perluRinci = !hp && pilihLod(kamera.ppm(Math.min(devicePixelRatio, rasioMaks)), 2) === 0
+      if (perluRinci) bukaRinci()
+      for (const d of p0.daftar ?? await daftarBawaan) {
+        const m = performance.now()
+        await rakitan.siap(d.nama)
+        performance.measure(`tunggu ${d.nama}`, { start: m })
+        if (!await lanjut()) return
+        // Satu bagian yang rusak tidak boleh mematikan seluruh adegan
+        try {
+          const a = performance.now(), x = d.buat(alat)
+          bagian.set(d.nama, x); (d.lantai === 'L1' ? L1 : d.lantai === 'L2' ? L2 : tanah).add(x.akar)
+          performance.measure(`buat ${d.nama}`, { start: a })
+          if (!await lanjut()) return
+          renderer.compile(x.akar, kamera3, adegan)
+        } catch (e) { console.error(`bagian ${d.nama}`, e) }
+      }
+      rakitan.buang()
+      if (!rinciMenunggu) rinciSiap = true
+      const r = props.current.rekaman
+      if (r) {
+        if (!await lanjut()) return
+        jadwalLuar(r)
+        for (const [nama, x] of bagian) if (x.rekaman) {
+          if (!await lanjut()) return
+          const a = performance.now()
+          try { x.rekaman(r) } catch (e) { console.error(`rekaman ${nama}`, e) }
+          performance.measure(`rekaman ${nama}`, { start: a })
+        }
+        b.rekaman = r
+      }
+      const batas = performance.now() + TUNGGU_ASET, mulaiTunggu = performance.now()
+      while ((menunggu || (perluRinci && !rinciSiap)) && performance.now() < batas) { await new Promise((r) => setTimeout(r, 16)); if (dibuang) return }
+      performance.measure('tunggu aset', { start: mulaiTunggu })
+      if (!await lanjut()) return
+      periksa(0); kamera.terapkan(kamera3); aturLod()
+      // Warna instance dan jumlah benda baru terisi di sini; keduanya menentukan varian shader
+      for (const [nama, x] of bagian) {
+        if (!await lanjut()) return
+        const a = performance.now()
+        perbaruiSatu(nama, x)
+        performance.measure(`perbarui ${nama}`, { start: a })
+      }
       // Semua grup terlihat supaya programnya ikut dikompilasi sekarang, bukan saat tombol lantai ditekan
-      L1.visible = L2.visible = true; kamera.terapkan(kamera3)
+      L1.visible = L2.visible = true
       await renderer.compileAsync(adegan, kamera3)
+      if (!await lanjut()) return
+      performance.mark('hangat')
+      await hangatkan()
       if (dibuang) return
-      gambarTunggu(); gambarTunggu()
+      performance.mark('kalibrasi')
+      gambarTunggu(); await tungguGpu()
       if (!tetap) {
-        const catatan: number[] = [], selesai = performance.now() + 500
-        while (catatan.length < 30 && (catatan.length < 8 || performance.now() < selesai)) catatan.push(gambarTunggu())
+        const catatan: number[] = [], selesai = performance.now() + (hp ? 120 : 400)
+        while (catatan.length < 30 && (catatan.length < (hp ? 5 : 8) || performance.now() < selesai)) { if (!await lanjut()) return; catatan.push(gambarTunggu()) }
         pengawas.tangga = pilihTangga(median(catatan), Math.min(devicePixelRatio, rasioMaks))
         turunMutu()
       }
+      if (!await lanjut()) return
+      periksa(0)
       gelung = buatGelung(periksa, (_, selang) => {
         lukis()
         if (!tetap && siap && pengawas.catat(gelung!.jeda ? 0 : selang)) turunMutu()
@@ -236,6 +304,8 @@ function pasang(wadah: HTMLElement, hamparan: HTMLElement, props: { current: Pro
       if (b.pos === 'ringkasan' && !b.kurangiGerak) { kamera.buka(); lukis() }
       siap = true
       props.current.onSiap()
+      // LOD0 menyusul sesudah kerangka selesai memudar
+      if (!perluRinci && !hp) setTimeout(bukaRinci, 700)
     } catch (e) { console.error(e); if (!dibuang) props.current.onGagal('muat') }
   })()
 
@@ -243,6 +313,7 @@ function pasang(wadah: HTMLElement, hamparan: HTMLElement, props: { current: Pro
     minta,
     buang() {
       dibuang = true
+      rakitan.buang()
       gelung?.buang(); lepas.forEach((f) => f())
       bagian.forEach((x) => x.buang()); aset.buang(); bahan.buang(); cahaya.buang()
       renderer.dispose(); renderer.forceContextLoss(); kanvas.remove(); hamparan.replaceChildren()
@@ -262,11 +333,14 @@ export default function Panggung(p: PropsPanggung) {
       props.current.onGagal('hilang')
       const kini = performance.now(), sering = kini - hilangTerakhir.current < 60_000
       hilangTerakhir.current = kini
-      if (!sering) jam = window.setTimeout(() => ulang((n) => n + 1), 800)
+      // Hilang dua kali dalam semenit: GPU tidak sanggup, jangan diulang terus
+      if (sering) props.current.onGagal('webgl')
+      else jam = window.setTimeout(() => ulang((n) => n + 1), 800)
     }
-    void muatPembuat().then((pembuat) => {
+    // Di luar efek React: pasang-lepas ganda StrictMode tidak sempat membuat dua renderer
+    void jeda().then(() => {
       if (batal || !wadah.current || !hamparan.current) return
-      try { hidup.current = pasang(wadah.current, hamparan.current, props, pembuat, hilang) } catch (e) { console.error(e); props.current.onGagal('webgl') }
+      try { hidup.current = pasang(wadah.current, hamparan.current, props, hilang) } catch (e) { console.error(e); props.current.onGagal('webgl') }
     })
     return () => { batal = true; clearTimeout(jam); hidup.current?.buang(); hidup.current = null }
   }, [percobaan])

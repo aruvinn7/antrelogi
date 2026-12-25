@@ -21,7 +21,7 @@ const angka = (nama: string, bawaan: number) => (u.has(nama) ? Number(u.get(nama
 const jamKe = (s: string) => { const m = /^(\d\d?)[.:](\d\d)$/.exec(s); return m ? (Number(m[1]) - 4) * 3600 + Number(m[2]) * 60 : Number(s) }
 
 /** Salinan kolom lantai dari daftar.ts: tiap berkas diimpor terpisah supaya satu bagian yang rusak tidak mematikan yang lain. */
-const LANTAI: Record<string, 'L1' | 'L2' | 'T'> = { sekitar: 'T', jalan: 'T', kendaraan: 'T', apron: 'T', gedung: 'T', lantai2: 'L2', pembatas: 'T', keamanan: 'L2', koper: 'T', orang: 'T', label: 'T' }
+const LANTAI: Record<string, 'L1' | 'L2' | 'T'> = { sekitar: 'T', jalan: 'T', kendaraan: 'T', apron: 'T', gedung: 'T', lantai1: 'T', lantai2: 'L2', pembatas: 'T', keamanan: 'L2', koper: 'T', orang: 'T', label: 'T' }
 const berkas = import.meta.glob<Record<string, PembuatBagian>>('./bagian/*.ts')
 const pilihan = u.get('bagian')?.split(',')
 const galat: string[] = []

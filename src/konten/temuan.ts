@@ -4,6 +4,9 @@ import data from '../../docs/temuan.json'
 export type Temuan = typeof data
 export const temuan: Temuan = data
 
+/** Orang terlambat bila satu asumsi digeser: persen lama check-in, atau menit datang (positif = lebih awal). */
+export type BarisPeka = Temuan['T6']['nilai']['layanan'][number]
+
 /** Benar bila setiap angka yang dipakai naskah ada dan terbatas. */
 export function temuanSah(t: Temuan): boolean {
   try {
@@ -14,7 +17,8 @@ export function temuanSah(t: Temuan): boolean {
       t.T2.nilai.jamPetugas, t.T2.nilai.tungguRataJadwalRata.rata, t.T2.nilai.tungguRataIkutGelombang.rata, t.T2.nilai.antreKeamananSebelum.rata, t.T2.nilai.antreKeamananSesudah.rata,
       t.T3.nilai.dasar.rata, t.T3.nilai.tambahXray.rata, t.T3.nilai.tambah1TempatBaki.rata,
       t.T4.nilai.koperTertinggalAwal.rata, t.T4.nilai.koperTertinggalBan2xCepat.rata, t.T4.nilai.koperTertinggalIkutGelombang.rata, t.T4.nilai.sampaiKeKereta.rata,
-      t.T5.nilai.total, t.T5.nilai.awal.rata, t.T5.nilai.hanyaSatuAntrean.rata, t.T5.nilai.hanyaTempatBaki.rata, t.T5.nilai.hanyaJadwal.rata, t.T5.nilai.jadwalDanTempatBaki.rata,
+      t.T5.nilai.total, t.T5.nilai.awal.rata, t.T5.nilai.hanyaSatuAntrean.rata, t.T5.nilai.hanyaTempatBaki.rata, t.T5.nilai.hanyaJadwal.rata, t.T5.nilai.jadwalDanTempatBaki.rata, t.T5.nilai.kepekaanPetugasBaki.satuPetugasUntukDuaJalur.rata,
+      ...[...t.T6.nilai.layanan, ...t.T6.nilai.datang].flatMap((b) => [b.awal.rata, b.jadwal.rata, b.jadwalBaki.rata, b.pagiMembaik.jadwal, b.pagiMembaik.jadwalBaki]),
     ].every(Number.isFinite)
   } catch {
     return false

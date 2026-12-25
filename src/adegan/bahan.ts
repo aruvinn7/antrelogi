@@ -1,10 +1,12 @@
 import {
-  BackSide, BufferAttribute, Color, DataTexture, Float32BufferAttribute, FrontSide, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, PMREMGenerator,
-  Scene, SphereGeometry, Vector4, type BufferGeometry, type IUniform, type Material, type Object3D, type Texture, type WebGLProgramParametersWithUniforms, type WebGLRenderer,
+  BackSide, BufferAttribute, Color, DataTexture, Float32BufferAttribute, FrontSide, Mesh, MeshBasicMaterial, MeshStandardMaterial, PerspectiveCamera, PlaneGeometry, PMREMGenerator,
+  Scene, SphereGeometry, Vector4, type BufferGeometry, type IUniform, type Material, type Object3D, type ShaderMaterial, type Texture, type WebGLCubeRenderTarget, type WebGLProgramParametersWithUniforms, type WebGLRenderer,
 } from 'three'
+import { jeda } from './cicil'
 import { TAPAK, Y_LANTAI2 } from './denah'
 import { BATAS, buatPeta, type PetaCahaya } from './peta'
-import { LAPIS, SISI_TERASO, teksturAlur, teksturDerau, teksturRelief, teksturTeraso } from './tekstur'
+import { layarKecil } from './mutu'
+import { LAPIS, muatTeksturBahan, SISI_TERASO, teksturAlur } from './tekstur'
 import type { Bahan, Mutu, NamaBahan } from './tipe'
 
 /*
@@ -404,8 +406,15 @@ function pasangSisipan(m: MeshStandardMaterial, jenis: Jenis, uniform: Record<st
   } as typeof m.clone
 }
 
-/** Kubah putih, bidang terang di atas, cakrawala sejuk. Dibuat sekali, tanpa berkas. */
-function buatLangit(renderer: WebGLRenderer): { tekstur: Texture; buang(): void } {
+type Uniform = Record<string, IUniform>
+/** Isi PMREMGenerator yang dipakai untuk mencicil; bila three.js mengubahnya, langitnya dibuat sekaligus. */
+interface DalamanPmrem { _setSize?(n: number): void; _allocateTarget?(): WebGLCubeRenderTarget; _renderCube?(t: WebGLCubeRenderTarget, lod: number, m: ShaderMaterial): void }
+
+/**
+ * Kubah putih, bidang terang di atas, cakrawala sejuk. Dibuat sekali, tanpa berkas.
+ * Teksturnya langsung bisa dipasang; isinya menyusul sesudah shader-nya terkompilasi tanpa memblokir, satu langkah per tugas.
+ */
+function buatLangit(renderer: WebGLRenderer): { tekstur: Texture; siap: Promise<void>; buang(): void } {
   const s = new Scene(), g = new SphereGeometry(10, 32, 16), warna = g.getAttribute('position'), c = new Float32Array(warna.count * 3)
   const bawah = new Color('#C3D1D8'), cakrawala = new Color('#DCE8ED'), atas = new Color('#FFFFFF'), k = new Color()
   for (let i = 0; i < warna.count; i++) {
@@ -419,26 +428,60 @@ function buatLangit(renderer: WebGLRenderer): { tekstur: Texture; buang(): void 
   panel.position.set(2.5, 8, 4)
   panel.lookAt(0, 0, 0)
   s.add(new Mesh(g, mk), panel)
-  const p = new PMREMGenerator(renderer), rt = p.fromScene(s, 0.03)
-  p.dispose()
-  for (const x of [g, mk, pg, mp]) x.dispose()
-  return { tekstur: rt.texture, buang: () => rt.dispose() }
+  const p = new PMREMGenerator(renderer), d = p as unknown as DalamanPmrem, sebar = d._renderCube
+  const beres = () => { p.dispose(); for (const x of [g, mk, pg, mp]) x.dispose() }
+  if (!sebar || !d._setSize || !d._allocateTarget) {
+    const rt = p.fromScene(s, 0.03)
+    beres()
+    return { tekstur: rt.texture, siap: Promise.resolve(), buang: () => rt.dispose() }
+  }
+  d._setSize(256)
+  const rt = d._allocateTarget(), kamera = new PerspectiveCamera()
+  renderer.initRenderTarget(rt)
+  let dibuang = false
+  /** Varian shader bergantung pada sasaran gambar, jadi dikompilasi seolah menggambar ke `rt`. */
+  const kompilasi = (x: Object3D) => {
+    const lama = renderer.getRenderTarget()
+    renderer.setRenderTarget(rt)
+    try { return renderer.compileAsync(x, kamera) } finally { renderer.setRenderTarget(lama) }
+  }
+  const isi = async () => {
+    try {
+      await kompilasi(s); await jeda()
+      if (dibuang) return
+      // Langkah penyaringan dicatat dulu, lalu diputar satu per satu
+      const langkah: { t: WebGLCubeRenderTarget; lod: number; m: ShaderMaterial; nilai: [string, unknown][] }[] = []
+      d._allocateTarget = () => rt
+      d._renderCube = (t, lod, m) => { langkah.push({ t, lod, m, nilai: Object.entries(m.uniforms as Uniform).map(([n, u]) => [n, u.value]) }) }
+      p.fromScene(s, 0.03)
+      const contoh = new Scene()
+      for (const m of new Set(langkah.map((q) => q.m))) contoh.add(new Mesh(pg, m))
+      await kompilasi(contoh)
+      for (const q of langkah) {
+        await jeda()
+        if (dibuang) return
+        for (const [n, nilai] of q.nilai) q.m.uniforms[n]!.value = nilai
+        sebar.call(p, q.t, q.lod, q.m)
+      }
+    } catch (e) { console.warn('Pantulan langit tidak dibuat.', e) } finally { beres() }
+  }
+  return { tekstur: rt.texture, siap: isi(), buang() { dibuang = true; rt.dispose() } }
 }
 
 /** Tingkat rinci tiap kumpulan bahan. Mutu bisa turun sesudah bahan dibuat; tidak ada shader yang dikompilasi ulang. */
 const SAKLAR = new WeakMap<Bahan, IUniform<number>>()
 /** Dipanggil bagian saat mutu berganti. 'rendah' mematikan relief, logam, dan pantulan; butir warnanya tetap. */
 export function aturRinci(b: Bahan, mutu: Mutu): void { const u = SAKLAR.get(b); if (u) u.value = mutu === 'rendah' ? 0 : 1 }
-const layarKecil = () => typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) <= 820
 
-export function buatBahan(renderer: WebGLRenderer, mutu: Mutu): Bahan {
+/** `siap` = tekstur dan peta cahaya sudah terisi. Bahannya sendiri langsung boleh dipasang dan dikompilasi. */
+export function buatBahan(renderer: WebGLRenderer, mutu: Mutu): Bahan & { siap: Promise<void> } {
   const kecil = mutu === 'rendah' || layarKecil(), anis = Math.min(kecil ? 2 : 4, renderer.capabilities.getMaxAnisotropy())
-  const derau = teksturDerau(kecil ? 256 : 512, anis), alur = teksturAlur(anis), relief = teksturRelief(kecil ? 128 : 256, anis), teraso = teksturTeraso(kecil ? 256 : 512, anis)
+  const tekstur = muatTeksturBahan(kecil ? { derau: 256, relief: 128, teraso: 256 } : { derau: 512, relief: 256, teraso: 512 }, anis), { derau, relief, teraso } = tekstur, alur = teksturAlur(anis)
   const putih = new DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1)
   putih.needsUpdate = true
   const langit = buatLangit(renderer)
   let peta: PetaCahaya | null = null
-  try { peta = buatPeta(renderer, mutu) } catch (e) { console.warn('Peta cahaya tidak dibuat, lantai memakai cahaya langsung.', e) }
+  try { peta = buatPeta(renderer, kecil) } catch (e) { console.warn('Peta cahaya tidak dibuat, lantai memakai cahaya langsung.', e) }
 
   const uYLantai2 = { value: Y_LANTAI2 }
   const uRinci = { value: mutu === 'rendah' ? 0 : 1 }, uUmum = { uDerau: { value: derau }, uRinci }
@@ -460,7 +503,8 @@ export function buatBahan(renderer: WebGLRenderer, mutu: Mutu): Bahan {
   }
 
   const jadi = new Map<NamaBahan, MeshStandardMaterial>()
-  const bahan: Bahan = {
+  const bahan: Bahan & { siap: Promise<void> } = {
+    siap: Promise.all([tekstur.siap, peta?.siap, langit.siap]).then(() => {}),
     ambil(nama) {
       const ada = jadi.get(nama)
       if (ada) return ada
@@ -477,7 +521,8 @@ export function buatBahan(renderer: WebGLRenderer, mutu: Mutu): Bahan {
     buang() {
       for (const m of jadi.values()) m.dispose()
       jadi.clear()
-      for (const t of [derau, alur, relief, teraso, putih]) t.dispose()
+      for (const t of [alur, putih]) t.dispose()
+      tekstur.buang()
       langit.buang()
       peta?.buang()
     },

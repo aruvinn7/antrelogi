@@ -5,5 +5,3 @@ export const MOMEN = [
   { t: 10800, nama: 'Mereda' },
   { t: 16200, nama: 'Ramai lagi' },
 ] as const
-/** Momen yang paling dekat dengan jam sekarang. */
-export const momenDekat = (t: number) => MOMEN.reduce((a, b) => (Math.abs(b.t - t) < Math.abs(a.t - t) ? b : a))

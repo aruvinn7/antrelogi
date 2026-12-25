@@ -1,6 +1,7 @@
 /**
  * BELUM DISETUJUI PEMILIK. Nama produk, bandara, maskapai, dan isi "Tentang pembuat" hanya ditulis di sini.
- * `null` berarti belum diisi; halaman menulis "Belum diisi" dan tidak mengarang apa pun.
+ * `null` berarti belum diisi: barisnya tidak ditampilkan. Selama semuanya null, bagian dan tautan "Tentang pembuat"
+ * disembunyikan; begitu satu saja diisi, keduanya tampil sendiri.
  */
 export const identitas = {
   /** Ditulis huruf kecil. Titik berwarna di belakangnya digambar oleh komponen Merek. */
@@ -18,3 +19,6 @@ export interface Pembuat {
 
 // ISI OLEH PEMILIK
 export const pembuat: Pembuat = { nama: null, peran: null, alat: null, kontak: null }
+
+export const pembuatTerisi = (p: Pembuat) => Object.values(p).some((v) => v !== null)
+export const adaPembuat = pembuatTerisi(pembuat)

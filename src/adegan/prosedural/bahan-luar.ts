@@ -1,5 +1,6 @@
 import { DataTexture, MeshLambertMaterial, type IUniform, type Material, type MeshStandardMaterial, type Texture, type WebGLProgramParametersWithUniforms } from 'three'
 import { denah } from '../denah'
+import { layarKecil } from '../mutu'
 import { BATAS } from '../peta'
 import type { Alat } from '../tipe'
 import { ALAS } from './terrain'
@@ -117,7 +118,7 @@ const simpanan = new WeakMap<Alat['bahan'], Simpan>()
 export function pinjamBahanLuar(alat: Alat): BahanLuar {
   const ada = simpanan.get(alat.bahan)
   if (ada) { ada.pemakai++; return ada }
-  const rendah = alat.mutu === 'rendah', putih = new DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); putih.needsUpdate = true
+  const rendah = alat.mutu === 'rendah' || layarKecil(), putih = new DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); putih.needsUpdate = true
   const tekstur = muatTeksturLuar(rendah), { rinci, daun, makro } = tekstur
   alat.tunggu?.(tekstur.siap)
   const u: Record<string, IUniform> = { uMakro: { value: makro }, uRinci: { value: rinci }, uDaun: { value: daun }, uPetaA: { value: petaTapak(alat, putih) }, uLayang: { value: MAKRO.lajur - LAJUR_MAKRO.x0 } }

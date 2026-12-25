@@ -1,6 +1,6 @@
 import { Component, lazy, Suspense, useEffect, useRef, useState, type ComponentType, type KeyboardEvent, type ReactNode } from 'react'
 import type { PropsAdegan, Tampilan } from '../adegan/tipe'
-import { aturMode3d, beriPesan, gunakanKeadaan, jamAdegan, naskah } from '../keadaan'
+import { adeganGagal, aturMode3d, gunakanKeadaan, jamAdegan, naskah, seret } from '../keadaan'
 import type { Lantai } from '../konten/naskah'
 import { Denah2D } from './Denah2D'
 import { Kerangka } from './Kerangka'
@@ -17,10 +17,6 @@ const BATAS_LAMA = 8000
 const TAMPILAN: Record<Lantai, Tampilan> = { keduanya: 'keduanya', l2: 'lantai2', l1: 'lantai1' }
 
 const siap = () => aturMode3d('siap')
-const gagal = () => {
-  aturMode3d('gagal')
-  beriPesan('Browser ini tidak bisa menampilkan 3D. Denah 2D memakai angka yang sama.')
-}
 
 type Gerak = 'dekat' | 'jauh' | 'kiri' | 'kanan' | 'atas' | 'bawah' | 'putar-kiri' | 'putar-kanan' | 'awal'
 const kamera = (detail: Gerak) => window.dispatchEvent(new CustomEvent('giliran:kamera', { detail }))
@@ -93,7 +89,7 @@ class PenangkapGalat extends Component<{ children: ReactNode }, { galat: boolean
     return { galat: true }
   }
   override componentDidCatch() {
-    gagal()
+    adeganGagal('muat')
   }
   override render() {
     return this.state.galat ? null : this.props.children
@@ -110,11 +106,14 @@ export function WadahAdegan() {
 
   // Adegan bisa dimuat ulang setelah konteks WebGL hilang
   if (mode === 'memuat' && !kerangka) setKerangka(true)
+  // Tawaran "koneksi lambat" hanya untuk pemuatan pertama, bukan saat memulihkan
+  if (mode === 'siap' && lama) setLama(false)
 
   // Pindah waktu atau kondisi: adegan memudar masuk, supaya orang tidak tampak melompat
   useEffect(
     () =>
       gunakanKeadaan.subscribe((s, l) => {
+        if (seret.aktif && s.rekaman === l.rekaman) return
         if (Math.abs(s.jam - l.jam) < 20 && (s.rekaman === l.rekaman || !l.rekaman)) return
         adegan.current?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: s.gerakDikurangi ? 0 : 600, easing: 'ease-out' })
       }),
@@ -182,5 +181,5 @@ function Adegan({ Panggung }: { Panggung: ComponentType<PropsAdegan> }) {
   const lantai = gunakanKeadaan((s) => s.lantai)
   const pos = gunakanKeadaan((s) => (s.halaman === 'simulator' ? 'ringkasan' : s.pos))
   const kurangiGerak = gunakanKeadaan((s) => s.gerakDikurangi)
-  return <Panggung rekaman={rekaman} tampilan={TAMPILAN[lantai]} pos={pos} jam={jamAdegan} kurangiGerak={kurangiGerak} onSiap={siap} onGagal={gagal} onPilihPos={menuju} />
+  return <Panggung rekaman={rekaman} tampilan={TAMPILAN[lantai]} pos={pos} jam={jamAdegan} kurangiGerak={kurangiGerak} onSiap={siap} onGagal={adeganGagal} onPilihPos={menuju} />
 }

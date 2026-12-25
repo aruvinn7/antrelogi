@@ -1,6 +1,7 @@
-import { geserJam, gunakanKeadaan, jedaAtauPutar } from '../keadaan'
+import { gunakanKeadaan, jedaAtauPutar } from '../keadaan'
 import { jam } from '../konten/format'
-import { MOMEN, momenDekat } from '../konten/momen'
+import { adaPembuat } from '../konten/identitas'
+import { GrafikJam } from './GrafikJam'
 
 export function BilahBawah() {
   return (
@@ -10,7 +11,8 @@ export function BilahBawah() {
       <p className="keterangan-data">
         <strong>Data simulasi.</strong>{' '}
         <span className="hanya-lebar">
-          Bandara dan maskapai fiktif. <a href="#metodologi/pembuat">Tentang pembuat</a>
+          Bandara dan maskapai fiktif.
+          {adaPembuat ? <a href="#metodologi/pembuat"> Tentang pembuat</a> : null}
         </span>
       </p>
     </div>
@@ -22,7 +24,6 @@ function PengaturWaktu() {
   const jeda = gunakanKeadaan((s) => s.jeda)
   const rekaman = gunakanKeadaan((s) => s.rekaman)
   const gagal = gunakanKeadaan((s) => s.statusRekaman === 'gagal')
-  const dekat = momenDekat(menitKe * 60)
   return (
     <div className="waktu">
       <button type="button" className="tombol ikon utama bulat" aria-label={jeda ? 'Jalankan' : 'Jeda'} disabled={!rekaman} onClick={jedaAtauPutar}>
@@ -31,14 +32,7 @@ function PengaturWaktu() {
         </svg>
       </button>
       <output aria-live="off">{jam(menitKe * 60)}</output>
-      <div className="momen" role="group" aria-label="Pilih waktu">
-        {MOMEN.map((m) => (
-          <button key={m.t} type="button" disabled={!rekaman} aria-pressed={m === dekat} onClick={() => geserJam(m.t)}>
-            <span>{m.nama}</span>
-            <small>{jam(m.t)}</small>
-          </button>
-        ))}
-      </div>
+      <GrafikJam />
       {gagal ? <p className="kecil">Pagi contoh gagal dihitung.</p> : null}
     </div>
   )
@@ -50,7 +44,6 @@ const SkalaWarna = () => (
     <div className="skala-warna" aria-hidden="true" />
     <div className="skala-angka">
       <span>baru</span>
-      
       <span>20+ menit</span>
     </div>
   </figure>

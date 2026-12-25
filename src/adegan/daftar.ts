@@ -1,3 +1,4 @@
+import { buatLantai1 } from './bagian/lantai1'
 import { buatLantai2 } from './bagian/lantai2'
 import { buatOrang } from './bagian/orang'
 import { buatPembatas } from './bagian/pembatas'
@@ -18,6 +19,7 @@ export const DAFTAR: readonly { nama: string; lantai: 'L1' | 'L2' | 'T'; buat: P
   { nama: 'kendaraan', lantai: 'T', buat: buatKendaraan },
   { nama: 'apron', lantai: 'T', buat: buatApron },
   { nama: 'gedung', lantai: 'T', buat: buatGedung },
+  { nama: 'lantai1', lantai: 'T', buat: buatLantai1 },
   { nama: 'lantai2', lantai: 'L2', buat: buatLantai2 },
   { nama: 'pembatas', lantai: 'T', buat: buatPembatas },
   { nama: 'keamanan', lantai: 'L2', buat: buatKeamanan },

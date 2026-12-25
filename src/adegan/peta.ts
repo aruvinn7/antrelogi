@@ -3,14 +3,14 @@ import {
   PlaneGeometry, RGBAFormat, Scene, ShaderMaterial, UnsignedByteType, Vector4, WebGLRenderTarget, ZeroFactor, type Texture, type WebGLRenderer, Color,
 } from 'three'
 import { ARAH_SURYA } from './cahaya'
+import { jeda } from './cicil'
 import { denah, TAPAK, type Lantai } from './denah'
-import type { Mutu } from './tipe'
 
 /**
  * Peta cahaya dihitung GPU sekali saat memuat, langsung dari denah. R = bagian langit yang terlihat (rumus bentuk Lambert, tanpa derau),
  * G = kena matahari, dengan tepi yang makin lembut makin jauh dari benda, B = garis kontak di kaki benda. Tata letak sama dengan panggang.py, jadi bisa ditukar dengan hasil Blender.
  */
-export interface PetaCahaya { L1: Texture; L2: Texture; T: Texture; buang(): void }
+export interface PetaCahaya { L1: Texture; L2: Texture; T: Texture; /** gambarnya selesai */ siap: Promise<void>; buang(): void }
 export const BATAS: Readonly<Record<Lantai, readonly [x0: number, x1: number, z0: number, z1: number]>> = { L1: [-TAPAK.x, TAPAK.x, -TAPAK.z, TAPAK.z], L2: [-TAPAK.x, TAPAK.x, -TAPAK.z, TAPAK.z], T: [-56, 96, -60, 60] }
 
 export interface Penghalang { x0: number; x1: number; z0: number; z1: number; y0: number; y1: number; bola: boolean }
@@ -18,8 +18,8 @@ const LEWATI = new Set(['kaca', 'cadangan', 'jalan', 'apron'])
 /** Benda berkaki: kolongnya terbuka, jadi lantai di bawahnya tidak segelap di bawah kotak penuh. */
 const kolong = (id: string) => (id.startsWith('kursi') || id.startsWith('bangku') ? 0.35 : id.startsWith('rol-') || id.startsWith('ban-') || id.startsWith('cabang') ? 0.4 : 0)
 export function penghalang(l: Lantai): Penghalang[] {
-  const h: Penghalang[] = denah.semuaBenda.filter((b) => b.l === l && !LEWATI.has(b.m) && !/^kereta\d/.test(b.id) && b.h > 0.1) // kereta bergerak, bayangannya digambar koper.ts
-    .map((b) => ({ x0: b.x0, x1: b.x1, z0: b.z0, z1: b.z1, y0: b.y0 + Math.min(kolong(b.id), b.h * 0.8), y1: b.y0 + b.h, bola: false }))
+  const h: Penghalang[] = denah.semuaBenda.filter((b) => b.l === l && !LEWATI.has(b.m) && !/^(kereta|karusel)\d/.test(b.id) && b.h > 0.1) // kereta bergerak (koper.ts) dan karusel lonjong (lantai1.ts) menggambar bayangannya sendiri
+    .map((b) => ({ x0: b.x0, x1: b.x1, z0: b.z0, z1: b.z1, y0: b.y0 + (b.y0 > 0.5 ? 0 : Math.min(kolong(b.id), b.h * 0.8)), y1: b.y0 + b.h, bola: false }))
   if (l === 'T') for (const p of denah.pohon) h.push({ x0: p.x - p.r, x1: p.x + p.r, z0: p.z - p.r, z1: p.z + p.r, y0: 3.4 - p.r * 1.3, y1: 3.4 + p.r * 1.3, bola: true })
   else {
     // Lantai 1 berdinding rapat; dinding lantai 2 kaca, jadi hanya kakinya yang menahan cahaya
@@ -82,15 +82,17 @@ void main() {
   gl_FragColor = vec4( langit, surya, kontak, 1. );
 }`
 
-export function buatPeta(renderer: WebGLRenderer, mutu: Mutu): PetaCahaya {
-  const skala = mutu === 'rendah' ? 0.5 : 1, kamera = new OrthographicCamera(), bidang = new PlaneGeometry(1, 1)
+/** Teksturnya langsung bisa dipasang ke bahan; isinya digambar sedikit demi sedikit sesudah shader-nya terkompilasi tanpa memblokir. */
+export function buatPeta(renderer: WebGLRenderer, kecil: boolean): PetaCahaya {
+  const skala = kecil ? 0.5 : 1, kamera = new OrthographicCamera(), bidang = new PlaneGeometry(1, 1)
   const uBatas = { value: new Vector4() }, bahan = new ShaderMaterial({
     vertexShader: V, fragmentShader: F, uniforms: { uBatas, uS: { value: ARAH_SURYA } }, side: DoubleSide, depthTest: false, depthWrite: false, transparent: true,
     // hasil = lama × baru, jadi beberapa penghalang tidak pernah membuat nilai negatif
     blending: CustomBlending, blendEquation: AddEquation, blendSrc: ZeroFactor, blendDst: SrcColorFactor,
   })
-  const lama = { sasaran: renderer.getRenderTarget(), warna: renderer.getClearColor(new Color()), alfa: renderer.getClearAlpha(), nada: renderer.toneMapping, bersih: renderer.autoClear }
-  const buat = (l: Lantai, w: number, h: number): WebGLRenderTarget => {
+  const sasaran = (w: number, h: number) => new WebGLRenderTarget(w * skala, h * skala, { format: RGBAFormat, type: UnsignedByteType, depthBuffer: false, generateMipmaps: true, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter, anisotropy: Math.min(4, renderer.capabilities.getMaxAnisotropy()) })
+  const rt: Record<Lantai, WebGLRenderTarget> = { L1: sasaran(2048, 796), L2: sasaran(2304, 896), T: sasaran(2048, 1616) }
+  const benda = (l: Lantai) => {
     const daftar = penghalang(l), g = new InstancedBufferGeometry(), k = new Float32Array(daftar.length * 4), t = new Float32Array(daftar.length * 3)
     daftar.forEach((b, i) => { k.set([b.x0, b.x1, b.z0, b.z1], i * 4); t.set([b.y0, b.y1, b.bola ? 1 : 0], i * 3) })
     g.index = bidang.index
@@ -98,26 +100,34 @@ export function buatPeta(renderer: WebGLRenderer, mutu: Mutu): PetaCahaya {
     g.setAttribute('aKotak', new InstancedBufferAttribute(k, 4))
     g.setAttribute('aTinggi', new InstancedBufferAttribute(t, 3))
     g.instanceCount = daftar.length
-    const rt = new WebGLRenderTarget(w * skala, h * skala, { format: RGBAFormat, type: UnsignedByteType, depthBuffer: false, generateMipmaps: true, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter, anisotropy: Math.min(4, renderer.capabilities.getMaxAnisotropy()) })
     const m = new Mesh(g, bahan), s = new Scene()
     m.frustumCulled = false
     s.add(m)
-    uBatas.value.fromArray(BATAS[l] as unknown as number[])
-    renderer.setRenderTarget(rt)
-    renderer.clear()
-    renderer.render(s, kamera)
-    g.dispose()
-    return rt
+    return { s, g }
   }
-  renderer.setClearColor('#ffffff', 1)
-  renderer.toneMapping = NoToneMapping
-  renderer.autoClear = true
-  const L1 = buat('L1', 2048, 796), L2 = buat('L2', 2304, 896), T = buat('T', 2048, 1616)
-  renderer.setRenderTarget(lama.sasaran)
-  renderer.setClearColor(lama.warna, lama.alfa)
-  renderer.toneMapping = lama.nada
-  renderer.autoClear = lama.bersih
-  bahan.dispose()
-  bidang.dispose()
-  return { L1: L1.texture, L2: L2.texture, T: T.texture, buang() { L1.dispose(); L2.dispose(); T.dispose() } }
+  /** Mengganti keadaan renderer hanya selama `kerja`; di antara dua irisan renderer milik yang lain. */
+  const pinjam = <T,>(l: Lantai, kerja: () => T): T => {
+    const lama = { sasaran: renderer.getRenderTarget(), warna: renderer.getClearColor(new Color()), alfa: renderer.getClearAlpha(), nada: renderer.toneMapping, bersih: renderer.autoClear }
+    renderer.setClearColor('#ffffff', 1); renderer.toneMapping = NoToneMapping; renderer.autoClear = true
+    renderer.setRenderTarget(rt[l])
+    try { return kerja() } finally {
+      renderer.setRenderTarget(lama.sasaran); renderer.setClearColor(lama.warna, lama.alfa); renderer.toneMapping = lama.nada; renderer.autoClear = lama.bersih
+    }
+  }
+  let dibuang = false
+  const gambar = async () => {
+    const isi = { L1: benda('L1'), L2: benda('L2'), T: benda('T') }
+    try {
+      await pinjam('L1', () => renderer.compileAsync(isi.L1.s, kamera))
+      for (const l of ['L1', 'L2', 'T'] as const) {
+        await jeda()
+        if (dibuang) return
+        pinjam(l, () => { uBatas.value.fromArray(BATAS[l] as unknown as number[]); renderer.clear(); renderer.render(isi[l].s, kamera) })
+      }
+    } catch (e) {
+      console.warn('Peta cahaya tidak dibuat, lantai memakai cahaya langsung.', e)
+      if (!dibuang) for (const l of ['L1', 'L2', 'T'] as const) pinjam(l, () => renderer.clear())
+    } finally { for (const l of ['L1', 'L2', 'T'] as const) isi[l].g.dispose(); bahan.dispose(); bidang.dispose() }
+  }
+  return { L1: rt.L1.texture, L2: rt.L2.texture, T: rt.T.texture, siap: gambar(), buang() { dibuang = true; for (const l of ['L1', 'L2', 'T'] as const) rt[l].dispose() } }
 }

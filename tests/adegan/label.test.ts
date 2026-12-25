@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { JARAK_TITIK, loketBuka, persenSibuk, renggangBulat, renggangKotak, teksAntre, teksSibuk, tempatPos, terlihat, type Tanda } from '../../src/adegan/bagian/label'
-import { jumlahTerlambat, menitAntre, susunTunggu } from '../../src/ui/antrean'
+import { JARAK_TITIK, loketBuka, persenSibuk, renggangBulat, renggangKotak, teksAntre, teksSibuk, teksTadinya, teksTerlambat, teksTertinggal, tempatPos, terlihat, type Tanda } from '../../src/adegan/bagian/label'
+import { jumlahTerlambat, susunTunggu, tungguTerlama } from '../../src/ui/antrean'
 import { TAPAK } from '../../src/adegan/denah'
 import { buatRekaman } from '../../src/mesin/rekaman'
 import { KENDALI_AWAL } from '../../src/mesin/tipe'
@@ -55,14 +55,22 @@ describe('label', () => {
     expect(Object.entries(p).filter(([, q]) => q.lantai === 1).map(([n]) => n)).toEqual(['koper'])
   })
   it('kata pendek yang dimengerti orang awam', () => {
-    expect(teksAntre(38.2)).toBe('Antre 38 menit')
+    expect(teksAntre(38.2)).toBe('Terlama 38 menit')
+    expect(teksAntre(0)).toBe('Tidak ada antrean')
+    expect(teksTertinggal(41)).toBe('Tertinggal 41 koper')
+    expect(teksTerlambat(12)).toBe('Ketinggalan pesawat 12 orang')
+    expect([teksTadinya(28), teksTadinya(0), teksTadinya(null)]).toEqual(['tadinya 28', 'tadinya 0', ''])
     expect(teksSibuk('baki', 100)).toBe('Baki 100% sibuk')
+  })
+  it('tunggu terlama hanya menghitung yang masih mengantre pada saat itu', () => {
+    const q = { masuk: Float64Array.of(0, 60, 120), lama: Float64Array.of(600, 1200, 300) }
+    expect([-1, 30, 90, 700, 1259, 1260].map((t) => tungguTerlama(q, t))).toEqual([0, 10, 20, 20, 20, 0])
   })
   it('angka berasal dari rekaman, nol saat sepi, dan jumlah terlambat berakhir sama dengan rekaman', () => {
     const r = buatRekaman(KENDALI_AWAL, 16), q = susunTunggu(r, 'antre-checkin', 'checkin'), maks = Math.max(...q.lama) / 60
-    expect(menitAntre(q, -1)).toBe(0)
+    expect(tungguTerlama(q, -1)).toBe(0)
     for (let t = 0; t < r.akhir; t += 300) {
-      const m = menitAntre(q, t); expect(m).toBeGreaterThanOrEqual(0); expect(m).toBeLessThanOrEqual(maks)
+      const m = tungguTerlama(q, t); expect(m).toBeGreaterThanOrEqual(0); expect(m).toBeLessThanOrEqual(maks)
       for (const l of ['baki', 'xray', 'ambil'] as const) { const s = persenSibuk(r, l, t); expect(s >= 0 && s <= 100, `${l} ${t} ${s}`).toBe(true) }
       expect(loketBuka(r, t)).toBeGreaterThan(0)
     }

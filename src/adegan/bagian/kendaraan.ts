@@ -8,7 +8,7 @@ import { bahanLarut, pasangLarut, tulisMatriks } from '../prosedural/bahan'
 import { letakKendaraan, susunKendaraan, type Kendaraan, type Letak } from '../prosedural/jadwal-kendaraan'
 import { DEPAN, PUTARAN, SEED } from '../prosedural/terrain'
 import type { PembuatBagian } from '../tipe'
-import { LAJUR_DEPAN, PETAK_PARKIR, Y_JALAN, Y_LAYANG } from './jalan'
+import { LAJUR_DEPAN, PETAK_PARKIR, TUNGGU_HALTE, Y_JALAN, Y_LAYANG } from './jalan'
 
 /** 60% putih, 20% abu, 12% biru muda, 8% kuning. */
 export const CAT = [...Array<string>(15).fill('#FFFFFF'), ...Array<string>(5).fill('#E5EAED'), ...Array<string>(3).fill('#8CC8ED'), ...Array<string>(2).fill('#FFCB52')].map((h) => new Color(h))
@@ -84,6 +84,7 @@ export const buatKendaraan: PembuatBagian = (alat) => {
       tLalu = b.t
       for (const m of badan) m.count = 0
       for (const p of parkir) if (p.ada) { L.x = p.x + (p.arah ? p.geser : p.geser * 2); L.z = p.z; L.arah = p.arah + p.geser * 0.12; L.larut = 0; taruh(p.jenis, p.warna, Y_JALAN) }
+      for (const h of TUNGGU_HALTE) { L.x = h.x; L.z = h.z; L.arah = 0; L.larut = 0; taruh(h.jenis, 0, Y_JALAN) }
       // gerak dikurangi: fase tidak maju, jadi lalu lintas latar tampil diam
       for (let i = 0; i < lalu.length; i++) { if (mutu === 'rendah' && i % 2) continue; const l = lalu[i]!; letakLalu(l, fase, L); if (L.larut < 1) taruh(l.jenis, l.warna, Y_JALAN) }
       for (let i = 0; i < LAYANAN.length; i++) { letakLayanan(i, fase, L); taruh(LAYANAN[i]!.jenis, LAYANAN[i]!.warna, Y_JALAN) }

@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 
 /** Kartu kiri di layar lebar; lembar bawah dua tinggi di layar sempit. */
-export function Lembar({ children, kaki, kelas = '', penuhAwal = false }: { children: ReactNode | ((perkecil: () => void) => ReactNode); kaki?: ReactNode; kelas?: string; penuhAwal?: boolean }) {
-  const [penuh, setPenuh] = useState(penuhAwal)
+export function Lembar({ children, kaki, kelas = '' }: { children: ReactNode | ((perkecil: () => void) => ReactNode); kaki?: ReactNode; kelas?: string }) {
+  const [penuh, setPenuh] = useState(false)
   const [terpotong, setTerpotong] = useState(false)
   const isi = useRef<HTMLDivElement>(null)
   // Tepi bawah memudar bila isinya masih berlanjut

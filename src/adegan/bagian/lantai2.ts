@@ -70,13 +70,15 @@ const semakPengganti = () => { const b = new Bentuk(); for (const [x, y, z, r] o
 
 type V3 = readonly [number, number, number]
 const TEPI = 1024
-class Rambu {
+export class Rambu {
   private p: number[] = []; private u: number[] = []; private c: number[] = []; private i: number[] = []
   private petak: { x: number; y: number; w: number; h: number; lukis(c: CanvasRenderingContext2D, w: number, h: number): void }[] = []
+  constructor(private lebar = TEPI, private tinggiKanvas = TEPI) {}
   private kx = 4; private ky = 4; private tinggi = 0
   /** Memesan tempat di tekstur; mengembalikan nomor petak. */
   pesan(w: number, h: number, lukis: (c: CanvasRenderingContext2D, w: number, h: number) => void): number {
-    if (this.kx + w + 4 > TEPI) { this.kx = 4; this.ky += this.tinggi + 8; this.tinggi = 0 }
+    if (this.kx + w + 4 > this.lebar) { this.kx = 4; this.ky += this.tinggi + 8; this.tinggi = 0 }
+    if (this.ky + h > this.tinggiKanvas) throw new Error('kanvas rambu penuh')
     this.petak.push({ x: this.kx, y: this.ky, w, h, lukis })
     this.kx += w + 8; this.tinggi = Math.max(this.tinggi, h)
     return this.petak.length - 1
@@ -89,7 +91,7 @@ class Rambu {
     const d = this.p.length / 3, k = this.petak[petak]!, w = linear(warna)
     for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]] as const) {
       this.p.push(p[0] + a * kanan[0] + b * atas[0], p[1] + a * kanan[1] + b * atas[1], p[2] + a * kanan[2] + b * atas[2])
-      this.u.push((k.x + (a > 0 ? k.w - 0.5 : 0.5)) / TEPI, 1 - (k.y + (b > 0 ? 0.5 : k.h - 0.5)) / TEPI)
+      this.u.push((k.x + (a > 0 ? k.w - 0.5 : 0.5)) / this.lebar, 1 - (k.y + (b > 0 ? 0.5 : k.h - 0.5)) / this.tinggiKanvas)
       this.c.push(w.r, w.g, w.b)
     }
     this.i.push(d, d + 1, d + 2, d, d + 2, d + 3)
@@ -107,7 +109,7 @@ class Rambu {
     let hidup = true, tekstur: CanvasTexture | null = null, segar = () => {}
     if (typeof document !== 'undefined') {
       const k = document.createElement('canvas'), c = k.getContext('2d')
-      k.width = k.height = TEPI
+      k.width = this.lebar; k.height = this.tinggiKanvas
       const lukis = () => { if (!c) return; for (const p of this.petak) { c.save(); c.translate(p.x, p.y); c.beginPath(); c.rect(0, 0, p.w, p.h); c.clip(); p.lukis(c, p.w, p.h); c.restore() } }
       lukis()
       segar = () => { if (hidup && tekstur) { lukis(); tekstur.needsUpdate = true; minta() } }
@@ -222,7 +224,7 @@ function isi() {
   }
   for (const x of [-29, -23, -17, -11, 4, 10, 16]) bak(x - 1.5, x + 1.5, 13, 13.75)
   for (const x of [-4.6, 3.4]) bak(x - 1.5, x + 1.5, -13.7, -12.95)
-  bak(21.9, 23, -13.5, -12.6); bak(33.6, 35.3, -13.6, -12.7); bak(34.2, 35.2, 10.4, 13.4)
+  bak(21.9, 23, -13.5, -12.6); bak(33.6, 35.3, -13.6, -12.7); bak(34.2, 35.2, 12.1, 13.5)
   bak(-35.3, -34.5, -8, -5.4)
 
   // Meja informasi bundar di ruang kosong belakang antrean keamanan
@@ -267,6 +269,12 @@ function isi() {
     cat.kotak(W.kuning, X + 0.08, X + 0.32, 2.93, 3.5, z - 1.2, z + 1.2, { r: 0.03, nyala: 1 })
     for (const a of [1, -1] as const) rambu.tegakX(tg, X + 0.2 + a * 0.125, 3.215, z, 1.6, 0.48, a, W.kuning)
   })
+  // Meja bantuan untuk yang ketinggalan pesawat; mereka berkumpul di depannya
+  const h = denah.benda('meja-bantuan'), hz = tengahZ(h), tBantuan = rambu.teks('Bantuan', 256, 80)
+  cat.kotak(W.tua, h.x0 + 0.08, h.x1 - 0.08, 0, 0.1, h.z0 + 0.06, h.z1 - 0.06).kotak(W.putih, h.x0, h.x1, 0.1, h.h - 0.06, h.z0, h.z1, { r: 0.05, kasar: 0.4 }).kotak(W.biru, h.x0 - 0.012, h.x0 + 0.04, 0.32, 0.82, h.z0 + 0.12, h.z1 - 0.12, { r: 0.01, kasar: 0.4 }).kotak(W.kayu, h.x0 - 0.05, h.x1 + 0.05, h.h - 0.06, h.h, h.z0 - 0.05, h.z1 + 0.05, { r: 0.02 })
+  for (const z of [h.z0 + 0.1, h.z1 - 0.1]) cat.batang(W.putih, [h.x1 - 0.1, h.h, z], [h.x1 - 0.1, 2.3, z], 0.035, 8)
+  cat.kotak(W.kuning, h.x1 - 0.17, h.x1 - 0.03, 2.2, 2.75, h.z0, h.z1, { r: 0.03, nyala: 1 }).kotak(W.karet, h.x0 + 0.42, h.x0 + 0.47, h.h + 0.1, h.h + 0.42, hz - 0.27, hz + 0.27).kotak(W.baja, h.x0 + 0.42, h.x0 + 0.47, h.h, h.h + 0.12, hz - 0.04, hz + 0.04)
+  rambu.tegakX(tBantuan, h.x1 - 0.175, 2.475, hz, 1.5, 0.46, -1, W.kuning); rambu.tegakX(tBantuan, h.x1 - 0.025, 2.475, hz, 1.5, 0.46, 1, W.kuning)
   return { cat, kaca, karet, rambu, alas, lampu, semak, aturJaga(v: ArrayLike<number>) { jaga = v } }
 }
 

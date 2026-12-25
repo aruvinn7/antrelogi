@@ -1,6 +1,7 @@
 import { denah, type Jalan } from '../adegan/denah'
 import type { Rekaman } from '../mesin/tipe'
-import { menitAntre, susunTunggu, type Tunggu } from './antrean'
+import { letakKoperTertinggal, letakTerlambat } from '../adegan/tertinggal'
+import { jumlahKoperTertinggal, jumlahTerlambat, susunTunggu, tungguTerlama, type Tunggu } from './antrean'
 
 /** x, z dalam meter (docs/kontrak.md). w = kelompok warna 0..4 menurut lama menunggu; -1 = tidak sedang mengantre. */
 export interface Titik {
@@ -9,7 +10,7 @@ export interface Titik {
   w: number
 }
 export interface Antrean {
-  /** lama antre orang yang baru masuk, sama dengan titik di adegan 3D */
+  /** tunggu paling lama di antara yang sedang mengantre, sama dengan titik di adegan 3D */
   menit: number
   /** orang yang tidak muat digambar */
   lebih: number
@@ -21,6 +22,15 @@ export interface IsiDenah {
   antreCheckin: Antrean | null
   antreKeamanan: Antrean | null
   terlambat: number
+  koperTertinggal: number
+}
+
+/** Tempat ke-0 sampai ke-(n-1) di zona yang tertinggal; yang tidak muat hanya ada di hitungannya. */
+export function letakTertinggal(n: number, letak: typeof letakTerlambat): Titik[] {
+  const hasil: Titik[] = []
+  const q = { x: 0, z: 0, arah: 0 }
+  for (let i = 0; i < n && letak(i, q); i++) hasil.push({ x: q.x, z: q.z, w: -1 })
+  return hasil
 }
 
 const ULAR = denah.jalan('antre-tunggal')
@@ -68,7 +78,6 @@ export function isiDenah(r: Rekaman, t: number): IsiDenah {
   const l2: Titik[] = []
   const ci: number[] = []
   const ka: number[] = []
-  let terlambat = 0
   for (let i = 0; i < r.jumlah; i++) {
     const tiba = w.tiba[i]!
     if (tiba > t) continue
@@ -85,8 +94,7 @@ export function isiDenah(r: Rekaman, t: number): IsiDenah {
       const x = t < w.pindai[i]! ? xray.x0 - 4.8 + Math.max(0, r.tempatBaki[i]!) * 1.3 : t < w.ambil[i]! ? (xray.x0 + xray.x1) / 2 : xray.x1 + 0.8 + Math.max(0, r.tempatAmbil[i]!) * 1.5
       l2.push({ x, z: denah.jalurKeamanan[n]!.titikSudut[0]![1], w: -1 })
     } else if (t < w.tunggu[i]!) l2.push(diJalan(KE_TUNGGU, (t - w.naik[i]!) / (w.tunggu[i]! - w.naik[i]!), i))
-    else if (r.terlambat[i]) terlambat++
-    else if (!(w['naik-pesawat'][i]! <= t)) {
+    else if (!r.terlambat[i] && !(w['naik-pesawat'][i]! <= t)) {
       l2.push({ ...KURSI[(i * 7) % KURSI.length]!, w: -1 })
     }
   }
@@ -115,10 +123,12 @@ export function isiDenah(r: Rekaman, t: number): IsiDenah {
     else lebihKa++
   })
   const tunggu = tungguRekaman(r)
-  const ringkas = (d: number[], q: Tunggu, lebih: number): Antrean | null => (d.length ? { menit: menitAntre(q, t), lebih } : null)
+  const ringkas = (d: number[], q: Tunggu, lebih: number): Antrean | null => (d.length ? { menit: tungguTerlama(q, t), lebih } : null)
+  const terlambat = jumlahTerlambat(r, t), koperTertinggal = jumlahKoperTertinggal(r, t)
+  l2.push(...letakTertinggal(terlambat, letakTerlambat))
   // Yang di depan digambar terakhir supaya tidak tertutup
   l2.sort((a, b) => a.z - b.z)
-  return { l2, koper: letakKoper(r, t), terlambat, antreCheckin: ringkas(ci, tunggu.checkin, lebihCi), antreKeamanan: ringkas(ka, tunggu.keamanan, lebihKa) }
+  return { l2, koper: [...letakKoper(r, t), ...letakTertinggal(koperTertinggal, letakKoperTertinggal)], terlambat, koperTertinggal, antreCheckin: ringkas(ci, tunggu.checkin, lebihCi), antreKeamanan: ringkas(ka, tunggu.keamanan, lebihKa) }
 }
 
 function letakKoper(r: Rekaman, t: number): Titik[] {

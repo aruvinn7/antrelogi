@@ -1,9 +1,13 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { aturSakelar, bukaPos, bukaSimulator, gunakanKeadaan, keadaanAwal, kondisiAdegan, naskah, ubahKendali, urungkan } from '../../src/keadaan'
+import { adeganGagal, aturMode3d, aturSakelar, bukaPos, bukaSimulator, gunakanKeadaan, keadaanAwal, kondisiAdegan, naskah, ubahKendali, urungkan } from '../../src/keadaan'
 import { KENDALI_AWAL, KENDALI_PERBAIKAN, type Hasil, type Kendali, type KlienMesin } from '../../src/mesin/tipe'
 import { buatRekaman } from '../../src/mesin/rekaman'
 import { URUTAN } from '../../src/konten/naskah'
+import { adaPembuat } from '../../src/konten/identitas'
+import { denah } from '../../src/adegan/denah'
+import { koperTertinggal } from '../../src/adegan/tertinggal'
+import { seriAntrean } from '../../src/ui/antrean'
 import { DaftarIstilah } from '../../src/ui/Dialog'
 import { isiDenah, kelompokWarna } from '../../src/ui/denahData'
 import { GrafikAntre } from '../../src/ui/GrafikAntre'
@@ -71,6 +75,21 @@ describe('keadaan', () => {
   })
 })
 
+describe('adegan 3D gagal', () => {
+  it('konteks hilang: kembali memuat tanpa pesan; hilang lagi (webgl) atau gagal memuat: denah 2D', () => {
+    const s = gunakanKeadaan.getState
+    aturMode3d('siap')
+    adeganGagal('hilang')
+    expect(s()).toMatchObject({ mode3d: 'memuat', pesan: null })
+    for (const alasan of ['webgl', 'muat'] as const) {
+      reset()
+      adeganGagal(alasan)
+      expect(s().mode3d).toBe('gagal')
+      expect(s().pesan).toMatch(/Denah 2D/)
+    }
+  })
+})
+
 describe('pengendali mesin', () => {
   const klien = (hasil: KlienMesin['hasil']): KlienMesin => ({ hasil, rekaman: () => new Promise(() => undefined), tutup: () => undefined })
   it('menghitung kedua sisi, membuang yang usang, dan menahan hasil lama saat gagal', async () => {
@@ -104,7 +123,21 @@ describe('denah 2D dari rekaman mesin asli', () => {
       for (const p of [...isi.l2, ...isi.koper]) expect(Math.abs(p.x) <= 36 && Math.abs(p.z) <= 14, `${t} ${p.x} ${p.z}`).toBe(true)
     }
   })
-  it('jumlah terlambat di akhir sama dengan rekaman', () => expect(isiDenah(r, r.akhir + 1).terlambat).toBe(r.terlambat.reduce((a, b) => a + b, 0)))
+  it('yang tertinggal di akhir sama dengan rekaman, dan semuanya digambar di zonanya', () => {
+    const isi = isiDenah(r, 1e9)
+    const di = (id: string, t: { x: number; z: number }[]) => { const b = denah.benda(id); return t.filter((p) => p.x > b.x0 && p.x < b.x1 && p.z > b.z0 && p.z < b.z1).length }
+    expect(isi.terlambat).toBe(r.terlambat.reduce((a, b) => a + b, 0))
+    expect(di('zona-terlambat', isi.l2)).toBe(isi.terlambat)
+    expect(isi.koperTertinggal).toBe(koperTertinggal(r).length)
+    expect(di('zona-koper-tertinggal', isi.koper)).toBe(isi.koperTertinggal)
+  })
+  it('grafik antrean sepanjang pagi sama dengan hitungan langsung', () => {
+    const s = seriAntrean(r)
+    for (const m of [60, 90, 120, 240]) {
+      const n = (a: 'antre-checkin' | 'antre-keamanan', b: 'checkin' | 'baki') => Array.from({ length: r.jumlah }, (_, i) => i).filter((i) => r.waktu[a][i]! >= 0 && r.waktu[a][i]! <= m * 60 && m * 60 < r.waktu[b][i]!).length
+      expect([s.checkin[m], s.keamanan[m]]).toEqual([n('antre-checkin', 'checkin'), n('antre-keamanan', 'baki')])
+    }
+  })
   it('koral hanya mulai 20 menit', () => expect([0, 600, 1199, 1200].map(kelompokWarna)).toEqual([0, 2, 3, 4]))
 })
 
@@ -124,7 +157,7 @@ describe('tampilan', () => {
   it('kartu berurutan: angka, konsep, tombol grafik, contoh', () => {
     for (const pos of URUTAN) {
       const h = html(<Temuan pos={pos} n={naskah.pos[pos]} tebakan="lewati" />)
-      const letak = [naskah.pos[pos].satuan, naskah.pos[pos].konsep.nama, 'Lihat grafiknya', 'Contoh lain', 'Penjelasan lengkap'].map((t) => h.indexOf(t))
+      const letak = [naskah.pos[pos].satuan, naskah.pos[pos].konsep.nama, 'Lihat grafiknya', 'Penjelasan lengkap', 'Contoh lain'].map((t) => h.indexOf(t))
       expect(letak.every((l, i) => l >= 0 && (!i || l > letak[i - 1]!)), `${pos} ${letak}`).toBe(true)
     }
   })
@@ -138,7 +171,9 @@ describe('tampilan', () => {
   it('metodologi dan istilah utuh', () => {
     const h = html(<Metodologi />)
     expect(h).not.toMatch(/NaN|\{\{|undefined/)
-    expect(h).toContain('Belum diisi')
+    // Bagian pembuat hanya ada setelah identitas.ts diisi pemilik
+    expect(h.includes('Tentang pembuat')).toBe(adaPembuat)
+    expect(h).toContain('Seberapa peka hasilnya')
     expect(html(<DaftarIstilah awal="zzz" />)).toContain('Tidak ada istilah itu.')
   })
 })

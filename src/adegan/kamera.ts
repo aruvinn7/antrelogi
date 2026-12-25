@@ -1,6 +1,6 @@
 import { MathUtils, type OrthographicCamera } from 'three'
 import { Y_LANTAI2 } from './denah'
-import { AZIMUT, BIDIKAN, ELEVASI, type Bidikan } from './sudut'
+import { AZIMUT, BIDIKAN, bidikanUntuk, ELEVASI, type Bidikan } from './sudut'
 import type { Pos, Tampilan } from './tipe'
 
 export { AZIMUT, BIDIKAN, ELEVASI, type Bidikan } from './sudut'
@@ -51,14 +51,14 @@ export class KameraAdegan {
   private lebarMin(b: Bidikan) { return Math.max(b.tinggi, (b.lebar * this.tinggi) / (this.lebar - this.geser * 2)) }
 
   bidik(pos: Pos, tampilan: Tampilan, langsung: boolean, gantiLantai = false) {
-    const b = BIDIKAN[pos]
+    const b = bidikanUntuk(pos, tampilan), az = b.azimut ?? AZIMUT
     // Tampilan satu lantai membidik lantai itu; selain itu menurut posnya
     const lantai = tampilan === 'lantai1' ? 1 : tampilan === 'lantai2' ? 2 : b.lantai
     const y = lantai === 1 ? 0 : lantai === 2 ? Y_LANTAI2 : Y_LANTAI2 / 2
     this.arahkan(b, y, langsung, gantiLantai)
     // Sudut bebas berputar penuh; kembali lewat arah terdekat
-    this.kini[AZ]! -= 360 * Math.round((this.kini[AZ]! - AZIMUT) / 360)
-    this.tujuan[AZ] = AZIMUT; this.tujuan[EL] = ELEVASI
+    this.kini[AZ]! -= 360 * Math.round((this.kini[AZ]! - az) / 360)
+    this.tujuan[AZ] = az; this.tujuan[EL] = b.elevasi ?? ELEVASI
     if (langsung) this.lompat()
   }
   arahkan(b: Bidikan, y: number, langsung: boolean, gantiLantai = false) {

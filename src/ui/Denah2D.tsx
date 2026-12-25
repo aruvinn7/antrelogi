@@ -1,10 +1,12 @@
 import { memo, useMemo, type CSSProperties } from 'react'
 import { denah, TAPAK, type Benda } from '../adegan/denah'
+import { jumlahAwal, letakKoperTertinggal, letakTerlambat } from '../adegan/tertinggal'
 import { gunakanKeadaan, naskah } from '../keadaan'
 import { menit, orang } from '../konten/format'
 import { URUTAN, type PosTur } from '../konten/naskah'
 import { URUTAN_BUKA } from '../mesin/tetapan'
-import { isiDenah, type Titik } from './denahData'
+import { jumlahKoperTertinggal, jumlahTerlambat } from './antrean'
+import { isiDenah, letakTertinggal, type Titik } from './denahData'
 import './penanda.css'
 
 /** Letak semua benda dari src/adegan/denah.ts. Proyeksi miring: x mendatar, z ke kiri bawah, y ke atas. */
@@ -13,11 +15,12 @@ const py = (z: number, y = 0) => z * 0.62 - y
 const titik3 = (...p: [x: number, z: number, y?: number][]) => p.map(([x, z, y = 0]) => `${px(x, z).toFixed(2)},${py(z, y).toFixed(2)}`).join(' ')
 const datar = (x1: number, z1: number, x2: number, z2: number, y = 0) => titik3([x1, z1, y], [x2, z1, y], [x2, z2, y], [x1, z2, y])
 
-function Balok({ x, z, l, d, t, atas, sisi }: { x: number; z: number; l: number; d: number; t: number; atas: string; sisi: string }) {
+/** Dari ketinggian y sampai t; y > 0 untuk ban yang melintas di atas ban lain. */
+function Balok({ x, z, l, d, t, y = 0, atas, sisi }: { x: number; z: number; l: number; d: number; t: number; y?: number; atas: string; sisi: string }) {
   return (
     <>
-      <polygon points={titik3([x, z + d, t], [x + l, z + d, t], [x + l, z + d], [x, z + d])} fill={sisi} />
-      <polygon points={titik3([x + l, z + d, t], [x + l, z, t], [x + l, z], [x + l, z + d])} fill={sisi} opacity=".8" />
+      <polygon points={titik3([x, z + d, t], [x + l, z + d, t], [x + l, z + d, y], [x, z + d, y])} fill={sisi} />
+      <polygon points={titik3([x + l, z + d, t], [x + l, z, t], [x + l, z, y], [x + l, z + d, y])} fill={sisi} opacity=".8" />
       <polygon points={datar(x, z, x + l, z + d, t)} fill={atas} />
     </>
   )
@@ -36,8 +39,24 @@ const BENDA = { L1: denah.semuaBenda.filter((b) => b.l === 'L1' && digambar(b)).
 const BendaLantai = ({ benda, padam }: { benda: Benda[]; padam: (id: string) => boolean }) =>
   benda.map((b) => {
     const kursi = b.id.startsWith('kursi')
-    return <Balok key={b.id} x={b.x0} z={b.z0} l={b.x1 - b.x0} d={b.z1 - b.z0} t={kursi ? 0.1 : Math.min(b.h, 1.6)} {...(kursi ? { atas: '#DDF1F7', sisi: '#C3E3EC' } : padam(b.id) ? PADAM : b.id.startsWith('xray') ? NYALA : RUPA[b.m]!)} />
+    return <Balok key={b.id} x={b.x0} z={b.z0} l={b.x1 - b.x0} d={b.z1 - b.z0} {...(b.id.startsWith('ban-tiba') ? { t: b.y0 + b.h, y: b.y0 } : { t: kursi ? 0.1 : Math.min(b.h, 1.6) })} {...(kursi ? { atas: '#DDF1F7', sisi: '#C3E3EC' } : padam(b.id) ? PADAM : b.id.startsWith('xray') ? NYALA : RUPA[b.m]!)} />
   })
+
+/** Kotak bergaris di lantai beserta tempat yang terisi pada kondisi awal: yang kosong berarti tertolong. */
+const zona = (id: string, n: number, letak: typeof letakTerlambat) => {
+  const b = denah.benda(id)
+  const l = { x: 0, z: 0, arah: 0 }
+  let x1 = b.x1
+  if (id === 'zona-koper-tertinggal') { x1 = 0; for (let i = 0; i < n; i++) if (letak(i, l)) x1 = Math.max(x1, l.x + 0.8) }
+  return { kotak: datar(b.x0, b.z0, x1, b.z1), tempat: letakTertinggal(n, letak) }
+}
+const ZONA = { koper: zona('zona-koper-tertinggal', jumlahAwal().koper, letakKoperTertinggal), orang: zona('zona-terlambat', jumlahAwal().orang, letakTerlambat) }
+const Zona = ({ z: { kotak, tempat } }: { z: (typeof ZONA)['koper'] }) => (
+  <>
+    <polygon points={kotak} fill="#FFF7E3" stroke="#D9A32E" strokeWidth=".2" strokeDasharray=".9 .6" />
+    {tempat.map((p) => <ellipse key={`${p.x},${p.z}`} cx={px(p.x, p.z)} cy={py(p.z)} rx=".42" ry=".3" fill="none" stroke="#AAB9C1" strokeWidth=".12" />)}
+  </>
+)
 
 const WARNA = ['#6EC6F0', '#9ABD8F', '#FFCB52', '#ED8B44', '#DB4A36']
 /** Tinggi lantai 2 pada tampilan Semua: di bawah tepinya, muka depan lantai 1 terlihat, seperti gedung yang dipotong. */
@@ -57,6 +76,7 @@ export function Denah2D() {
   const pos = gunakanKeadaan((s) => (s.halaman === 'tur' ? s.pos : null))
   const rekaman = gunakanKeadaan((s) => s.rekaman)
   const jam = gunakanKeadaan((s) => Math.floor(s.jam / 10) * 10)
+  const awal = gunakanKeadaan((s) => (s.rekamanAwal === s.rekaman ? null : s.rekamanAwal))
   const isi = useMemo(() => (rekaman ? isiDenah(rekaman, jam) : null), [rekaman, jam])
   const jalurBuka = useMemo(() => [...new Set(rekaman?.jalur)].filter((j) => j >= 0).sort().join(), [rekaman])
   const loketBuka = rekaman?.loketBuka[Math.min(rekaman.loketBuka.length - 1, Math.floor(jam / 1800))] ?? 0
@@ -89,9 +109,14 @@ export function Denah2D() {
           </g>
         ) : null}
       </svg>
-      {diPos && ada(2) && isi?.antreCheckin ? <Keadaan gaya={letak(-28, 7.5, angkat)} menitAntre={isi.antreCheckin.menit} /> : null}
-      {diPos && ada(2) && isi?.antreKeamanan ? <Keadaan gaya={letak(-7, -8.6, angkat)} menitAntre={isi.antreKeamanan.menit} /> : null}
-      {diPos && ada(2) && isi && isi.terlambat > 0 ? <Keadaan gaya={letak(27, 12, angkat)} terlambat={isi.terlambat} /> : null}
+      {diPos && isi ? (
+        <>
+          {ada(2) && isi.antreCheckin && pos !== 'keamanan' ? <Antre gaya={letak(-28, 7.5, angkat)} m={isi.antreCheckin.menit} /> : null}
+          {ada(2) && isi.antreKeamanan && ['jadwal', 'keamanan', 'gate'].includes(pos) ? <Antre gaya={letak(-7, -8.6, angkat)} m={isi.antreKeamanan.menit} /> : null}
+          {ada(2) && pos === 'gate' ? <Tertinggal gaya={letak(33, 3, angkat)} n={isi.terlambat} lalu={awal && jumlahTerlambat(awal, jam)} teks={(n) => `Ketinggalan pesawat ${orang(n)} orang`} /> : null}
+          {ada(1) && pos === 'koper' ? <Tertinggal gaya={letak(27, -9, 0)} n={isi.koperTertinggal} lalu={awal && jumlahKoperTertinggal(awal, jam)} teks={(n) => `Tertinggal ${orang(n)} koper`} /> : null}
+        </>
+      ) : null}
       {URUTAN.map((p, i) => {
         const { x, z, l } = LETAK_TITIK[p]
         return !diPos && ada(l) ? (
@@ -107,14 +132,25 @@ export function Denah2D() {
   )
 }
 
-function Keadaan({ gaya, menitAntre = 0, terlambat }: { gaya: CSSProperties; menitAntre?: number; terlambat?: number }) {
-  return (
-    <span className="keadaan ada" data-warna={terlambat || menitAntre >= 15 ? 'koral' : menitAntre >= 5 ? 'kuning' : 'biru'} style={gaya}>
+/** Sama dengan label adegan 3D: menit bulat. */
+const teksLama = (m: number) => `Terlama ${menit(m < 1 ? m : Math.round(m))}`
+const Antre = ({ gaya, m }: { gaya: CSSProperties; m: number }) => (
+  <span className="keadaan ada" data-warna={m >= 15 ? 'koral' : m >= 5 ? 'kuning' : 'biru'} style={gaya}>
+    <span className="keadaan-bulat" />
+    <span className="keadaan-teks">{teksLama(m)}</span>
+  </span>
+)
+/** Teksnya ke kiri titik karena zonanya di sisi kanan denah. `lalu` = jumlah di kondisi awal pada jam yang sama. */
+const Tertinggal = ({ gaya, n, lalu, teks }: { gaya: CSSProperties; n: number; lalu: number | null; teks: (n: number) => string }) =>
+  n || lalu ? (
+    <span className="keadaan ada keadaan-balik" data-warna={n ? 'koral' : 'biru'} style={gaya}>
       <span className="keadaan-bulat" />
-      <span className="keadaan-teks">{terlambat ? `${orang(terlambat)} terlambat` : `Antre ${menit(menitAntre)}`}</span>
+      <span className="keadaan-teks">
+        {teks(n)}
+        {lalu === null ? null : <span className="keadaan-tadinya">tadinya {orang(lalu)}</span>}
+      </span>
     </span>
-  )
-}
+  ) : null
 
 /** Titik bulat = garis sepanjang nol dengan ujung bundar, jadi ratusan orang cukup beberapa path. */
 const jejak = (t: Titik[], y: number) => t.map((p) => `M${px(p.x, p.z).toFixed(2)} ${py(p.z, y).toFixed(2)}h0`).join('')
@@ -200,6 +236,7 @@ const LantaiDua = memo(function LantaiDua({ buka, jalur, tiang }: { buka: number
       <polygon points={titik3([-X, -Z], [X, -Z], [X, -Z, 2.2], [-X, -Z, 2.2])} fill="#EEF5F8" />
       <polygon points={titik3([-X, -Z, 2.2], [X, -Z, 2.2], [X, -Z, 2.6], [-X, -Z, 2.6])} fill="#6EC6F0" />
       <path d={PITA_ORANG} fill="none" stroke="#DDF1FB" strokeWidth="1.3" strokeLinejoin="round" strokeLinecap="round" />
+      <Zona z={ZONA.orang} />
       <BendaLantai benda={BENDA.L2} padam={padam} />
     </>
   )
@@ -210,6 +247,7 @@ const LantaiSatu = memo(function LantaiSatu() {
     <>
       <Pelat tepi="#C3D3DB" />
       <path d={pita('traktor')} fill="none" stroke="#FFE7AE" strokeWidth="1" strokeLinecap="round" />
+      <Zona z={ZONA.koper} />
       <BendaLantai benda={BENDA.L1} padam={() => false} />
     </>
   )

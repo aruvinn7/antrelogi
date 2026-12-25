@@ -10,6 +10,8 @@ export const TANGGA: readonly Tangga[] = [
   { rasio: 1, mutu: 'rendah', turunLod: 1, jedaMs: 0 },
   { rasio: 1, mutu: 'rendah', turunLod: 1, jedaMs: 33 },
 ]
+/** HP: tekstur lebih kecil dan tidak pernah memakai LOD0. */
+export const layarKecil = () => typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) <= 820
 /** Tangga tempat kalibrasi dijalankan. */
 export const TANGGA_UJI = 1
 export const BATAS_MUAT = 11

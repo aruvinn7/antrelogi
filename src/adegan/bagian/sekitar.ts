@@ -64,7 +64,15 @@ function buatAlas(): BufferGeometry {
       if (r() < 0.55) p.bulat(r() < 0.7 ? '#FFFFFF' : '#6EC6F0', a - 0.05, a + 0.05, 0.78, 0.87, b - 0.05, b + 0.05, 0.04, 1)
     }
   }
-  for (let x = t.x0 + 2; x + 7.9 < t.x1 - 3.8; x += 8.4) { bak(x, x + 5.6, za, zb); bangku(p, x + 6.15, za + 0.2) }
+  // di depan pintu keluar aula bagasi pelatarannya lapang: peneduh bus dan tiang tanda
+  for (let x = -7.6; x + 7.9 < t.x1 - 3.8; x += 8.4) { bak(x, x + 5.6, za, zb); bangku(p, x + 6.15, za + 0.2) }
+  { // peneduh bus: atap tipis biru di atas empat tiang, bangku, dan sandaran kaca rendah
+    const x0 = -35.4, x1 = -31.9, z0 = 16.9, z1 = 18.2
+    for (const x of [x0 + 0.1, x1 - 0.1]) for (const z of [z0 + 0.1, z1 - 0.1]) p.kotak('#FFFFFF', x - 0.04, x + 0.04, 0.05, 2.4, z - 0.04, z + 0.04)
+    p.bulat('#FFFFFF', x0 - 0.15, x1 + 0.15, 2.4, 2.5, z0 - 0.15, z1 + 0.25, 0.04, 1); p.kotak('#6EC6F0', x0 - 0.16, x1 + 0.16, 2.43, 2.47, z0 - 0.16, z1 + 0.26); bangku(p, x0 + 0.9, z0 + 0.15)
+  }
+  for (const [x, w] of [[-31.2, '#2F8FCB'], [-21.4, '#FFCB52']] as const) { p.tabung('#FFFFFF', x, 18.9, 0.05, 2.5, 0.045, 0.045, 8); p.bulat(w, x - 0.32, x + 0.32, 1.95, 2.6, 18.86, 18.94, 0.03, 1); p.kotak('#FFFFFF', x - 0.2, x + 0.2, 2.18, 2.38, 18.94, 18.95) }
+  bak(-19.4, -15.2, za, zb)
   // pelataran belakang: deret bak yang sama, lebih jarang
   const u = PELATARAN.belakang; for (let x = u.x0 + 2; x + 5.6 < u.x1; x += 11.2) bak(x, x + 5.6, u.z0 + 0.5, u.z0 + 1.55)
   for (const s of TROTOAR.slice(3)) for (let x = s.x0 + 4; x < s.x1 - 3; x += 9) {

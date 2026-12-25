@@ -1,13 +1,21 @@
 import { BufferGeometry, Float32BufferAttribute, IcosahedronGeometry, Matrix4, Uint32BufferAttribute, Vector3 } from 'three'
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
 import { acak } from '../../mesin/acak'
+import { rakit } from '../rakit'
 import { simplex } from './kebisingan'
 import { Penyusun } from './penyusun'
 
 const DAUN = '#93BF9A', DAUN_TUA = '#7FAF8A', DAUN_MUDA = '#A6CDA8', BATANG = '#A58A72'
+const bola = new Map<number, BufferGeometry>()
+/** Bola segi tiga yang verteksnya sudah disatukan, sekali per tingkat rinci. */
+function bolaDasar(d: number): BufferGeometry {
+  let g = bola.get(d)
+  if (!g) { const a = new IcosahedronGeometry(1, d); a.deleteAttribute('uv'); a.deleteAttribute('normal'); bola.set(d, (g = mergeVertices(a, 1e-4))); a.dispose() }
+  return g.clone()
+}
 /** Gumpalan daun: bola yang digeser derau, normal tetap membulat supaya bayangannya lembut. */
 function gumpal(p: Penyusun, x: number, y: number, z: number, r: number, gepeng: number, warna: string, d: number, seed: number) {
-  let g: BufferGeometry = new IcosahedronGeometry(1, d); g.deleteAttribute('uv'); g.deleteAttribute('normal'); g = mergeVertices(g, 1e-4)
+  const g = bolaDasar(d)
   const a = g.attributes.position!, n = simplex(seed), v = new Vector3()
   for (let i = 0; i < a.count; i++) { v.fromBufferAttribute(a, i); const k = r * (1 + 0.13 * n(v.x * 1.6 + v.y, v.z * 1.6 - v.y) + 0.05 * n(v.x * 4 + 9, v.z * 4 + v.y * 3)); a.setXYZ(i, v.x * k, v.y * k * gepeng, v.z * k) }
   g.computeVertexNormals(); g.applyMatrix4(new Matrix4().makeTranslation(x, y, z))
@@ -15,7 +23,7 @@ function gumpal(p: Penyusun, x: number, y: number, z: number, r: number, gepeng:
 }
 
 /** Pohon cadangan bila model Blender tidak ada: jari-jari tajuk 1,05 dan tinggi 3. */
-export function buatPohon(lod: 0 | 1 | 2): BufferGeometry {
+export const buatPohon = rakit('sekitar.pohon', (lod: 0 | 1 | 2): BufferGeometry => {
   const p = new Penyusun(), r = acak(31), d = [3, 2, 1][lod]!, sisi = [10, 7, 5][lod]!, n = [8, 6, 4][lod]!
   p.batang(BATANG, new Vector3(0, -0.2, 0), new Vector3(0.03, 1.15, 0), 0.13, 0.08, sisi, { ao: 0.7 })
   for (let i = 0; i < n; i++) {
@@ -25,12 +33,12 @@ export function buatPohon(lod: 0 | 1 | 2): BufferGeometry {
   }
   gumpal(p, 0, 2.25, 0, 0.68, 0.92, DAUN_MUDA, d, 50)
   return p.jadi('pohon')
-}
-export function buatSemak(): BufferGeometry {
+}, [[0], [1], [2], [1]])
+export const buatSemak = rakit('sekitar.semak', (): BufferGeometry => {
   const p = new Penyusun()
   gumpal(p, 0, 0.42, 0, 0.62, 0.82, DAUN, 2, 81); gumpal(p, 0.5, 0.3, 0.2, 0.42, 0.85, DAUN_MUDA, 1, 82); gumpal(p, -0.38, 0.28, 0.36, 0.4, 0.8, DAUN_TUA, 1, 83)
   return p.jadi('semak')
-}
+})
 
 /**
  * Menabur helai daun di permukaan tajuk supaya siluetnya berjumbai, bukan bola mulus. Helai kira-kira menempel pada permukaan, terangnya

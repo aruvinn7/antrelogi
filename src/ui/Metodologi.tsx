@@ -1,8 +1,8 @@
 import { useEffect, useRef, type ReactNode } from 'react'
 import { gunakanKeadaan } from '../keadaan'
 import { tabelAsumsi, tabelValidasi } from '../konten/asumsi'
-import { angka } from '../konten/format'
-import { pembuat } from '../konten/identitas'
+import { angka, orang, rataOrang } from '../konten/format'
+import { adaPembuat, pembuat, type Pembuat } from '../konten/identitas'
 import { ALUR, buatMetodologi, DAFTAR_BAGIAN } from '../konten/metodologi'
 import type { BagianMetode } from '../konten/naskah'
 import { temuan } from '../konten/temuan'
@@ -72,6 +72,13 @@ export function Metodologi() {
         <Bagian id="banding">
           <Daftar isi={isi.banding} />
         </Bagian>
+        <Bagian id="peka">
+          <p>{isi.peka.pembuka}</p>
+          <TabelPeka />
+          <p>{isi.peka.simpulan}</p>
+          <p>{isi.peka.rentang}</p>
+          <p>{isi.peka.petugas}</p>
+        </Bagian>
         <Bagian id="uji">
           <p>{isi.uji}</p>
           <TabelUji />
@@ -85,20 +92,11 @@ export function Metodologi() {
         <Bagian id="visual">
           <p>{isi.visual}</p>
         </Bagian>
-        <Bagian id="pembuat">
-          <dl className="pembuat">
-            {(['nama', 'peran', 'alat'] as const).map((k) => (
-              <div key={k}>
-                <dt>{k}</dt>
-                <dd>{pembuat[k] ?? 'Belum diisi'}</dd>
-              </div>
-            ))}
-            <div>
-              <dt>kontak</dt>
-              <dd>{pembuat.kontak ? <a href={pembuat.kontak.tautan}>{pembuat.kontak.label}</a> : 'Belum diisi'}</dd>
-            </div>
-          </dl>
-        </Bagian>
+        {adaPembuat ? (
+          <Bagian id="pembuat">
+            <IsiPembuat p={pembuat} />
+          </Bagian>
+        ) : null}
         <button type="button" className="tombol" onClick={() => bukaDialog({ jenis: 'istilah' })}>
           Buka daftar istilah
         </button>
@@ -106,6 +104,53 @@ export function Metodologi() {
     </div>
   )
 }
+
+/** Hanya baris yang sudah diisi pemilik. */
+export const IsiPembuat = ({ p }: { p: Pembuat }) => (
+  <dl className="pembuat">
+    {(['nama', 'peran', 'alat'] as const).map((k) =>
+      p[k] ? (
+        <div key={k}>
+          <dt>{k}</dt>
+          <dd>{p[k]}</dd>
+        </div>
+      ) : null,
+    )}
+    {p.kontak ? (
+      <div>
+        <dt>kontak</dt>
+        <dd>
+          <a href={p.kontak.tautan}>{p.kontak.label}</a>
+        </dd>
+      </div>
+    ) : null}
+  </dl>
+)
+
+const TabelPeka = () => (
+  <div className="gulir-tabel" tabIndex={0} role="region" aria-label="Tabel kepekaan">
+    <table>
+      <thead>
+        <tr>
+          <th scope="col">Rata-rata orang terlambat</th>
+          <th scope="col">Kondisi awal</th>
+          <th scope="col">Jadwal baru</th>
+          <th scope="col">Jadwal + tempat baki</th>
+        </tr>
+      </thead>
+      <tbody>
+        {isi.peka.skenario.map(({ id, nama, baris: b }) => (
+          <tr key={id}>
+            <th scope="row">{nama}</th>
+            <td>{orang(b.awal.rata)}</td>
+            <td>{rataOrang(b.jadwal)}</td>
+            <td>{rataOrang(b.jadwalBaki)}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  </div>
+)
 
 const Daftar = ({ isi }: { isi: string[] }) => (
   <ul>

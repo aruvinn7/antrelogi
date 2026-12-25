@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
 import { denah } from '../../src/adegan/denah'
-import { buatPosisi, garisAntre, isiPosisi, KLIP, laporanKecepatan, MAKS_ORANG, SESUDAH_TERLAMBAT, siapkanPosisi, type PosisiOrang } from '../../src/adegan/posisi'
+import { buatPosisi, garisAntre, isiPosisi, KLIP, laporanKecepatan, MAKS_ORANG, siapkanPosisi, type PosisiOrang } from '../../src/adegan/posisi'
 import { buatRekaman } from '../../src/mesin/rekaman'
 import { KENDALI_AWAL, KENDALI_PERBAIKAN, type Kendali, type Rekaman } from '../../src/mesin/tipe'
 
@@ -118,7 +118,7 @@ test('isiPosisi ≤ 1 ms', () => {
 /*
  * Tidak ada yang hilang diam-diam: jumlah + sisa = yang ada di terminal menurut rekaman (tiba sampai naik-pesawat).
  * Pengecualian yang disengaja:
- *  1. Terlambat (naik-pesawat NaN): di rekaman tidak pernah pergi; di gambar memudar SESUDAH_TERLAMBAT detik setelah sampai di ruang tunggu.
+ *  1. Terlambat (naik-pesawat NaN): di rekaman tidak pernah pergi; di gambar tetap di zona-terlambat, atau dihitung sebagai sisa bila tempatnya habis.
  *  2. Baru lewat naik-pesawat atau batas nomor 1: boleh masih tampak sebentar, karena lewat pintu gate satu per satu.
  */
 describe.each([...kasus, ...berat])('jumlah + sisa: %s', { timeout: 60_000 }, (nama, kendali) => {
@@ -134,7 +134,7 @@ describe.each([...kasus, ...berat])('jumlah + sisa: %s', { timeout: 60_000 }, (n
       const sisa = o.sisa.reduce((a, s) => a + s.orang, 0)
       let ada = 0, masih = 0, tersembunyi = 0
       for (let i = 0; i < r.jumlah; i++) {
-        const pergi = Number.isNaN(w['naik-pesawat'][i]!) ? w.tunggu[i]! + SESUDAH_TERLAMBAT : w['naik-pesawat'][i]!
+        const pergi = Number.isNaN(w['naik-pesawat'][i]!) ? Infinity : w['naik-pesawat'][i]!
         if (w.tiba[i]! <= t && t < pergi) { ada++; if (!tampak.has(i)) tersembunyi++ }
         else if (tampak.has(i)) { masih++; expect(t).toBeGreaterThanOrEqual(pergi); telatPergi = Math.max(telatPergi, t - pergi) }
       }

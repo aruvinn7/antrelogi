@@ -68,7 +68,7 @@
   "T1": {
     "judul": "Satu antrean vs banyak antrean",
     "satuan": "menit",
-    "kondisi": "6 meja, orang memilih antrean terpendek dan tidak pindah; jalan ke meja: antrean terpisah 5 detik, antrean tunggal 6-13 detik menurut jarak di denah",
+    "kondisi": "6 meja, orang memilih antrean terpendek dan tidak pindah; jalan ke meja: antrean terpisah 5 detik, antrean tunggal 5-13 detik menurut jarak di denah",
     "sumber": "40 hari simulasi (seed 1-40), docs/percobaan/mesin/hasil.json [U]",
     "varian": "hampir-sama",
     "jumlahVariasi": 40,
@@ -80,9 +80,9 @@
         "maks": 20.2
       },
       "tungguRataSatu": {
-        "rata": 16,
-        "min": 10.1,
-        "maks": 21.4
+        "rata": 15.8,
+        "min": 10,
+        "maks": 21.2
       },
       "p95Banyak": {
         "rata": 32.8,
@@ -90,9 +90,9 @@
         "maks": 42.6
       },
       "p95Satu": {
-        "rata": 33.8,
-        "min": 23.5,
-        "maks": 43.2
+        "rata": 33.5,
+        "min": 23.3,
+        "maks": 42.8
       },
       "palingLamaBanyak": {
         "rata": 38.9,
@@ -100,9 +100,9 @@
         "maks": 50
       },
       "palingLamaSatu": {
-        "rata": 36.4,
-        "min": 26.8,
-        "maks": 46.1
+        "rata": 36.1,
+        "min": 26.6,
+        "maks": 46
       },
       "persenDisalipBanyak": {
         "rata": 58,
@@ -274,6 +274,7 @@
     "varian": "membaik",
     "jumlahVariasi": 40,
     "arahSama": 40,
+    "arahSamaJadwal": 40,
     "nilai": {
       "total": 1224,
       "terbaik": "jadwal petugas",
@@ -284,9 +285,9 @@
         "maks": 54
       },
       "hanyaSatuAntrean": {
-        "rata": 32,
-        "min": 14,
-        "maks": 61
+        "rata": 31,
+        "min": 12,
+        "maks": 56
       },
       "hanyaTempatBaki": {
         "rata": 22,
@@ -314,9 +315,9 @@
         "maks": 16
       },
       "ketiganya": {
-        "rata": 6,
+        "rata": 5,
         "min": 0,
-        "maks": 21
+        "maks": 19
       },
       "hanyaJalurPrioritas": {
         "rata": 22,
@@ -347,6 +348,153 @@
         }
       }
     },
-    "putusan": "Terbukti di 40 dari 40 hari. setelahPerbaikan = jadwal gelombang + 1 tempat baki per jalur, antrean tetap terpisah, jam petugas check-in sama; tempat baki tambahan diasumsikan tanpa petugas baru. Klaim terkuat jadwal saja, tanpa asumsi itu. ketiganya = setelahPerbaikan + satu antrean, sedikit lebih buruk karena jalan ke meja lebih jauh."
+    "putusan": "Jadwal petugas saja mengurangi yang terlambat di 40 dari 40 hari, dengan jam petugas check-in yang sama; ini klaim utamanya. setelahPerbaikan = jadwal itu + 1 tempat baki per jalur (40 dari 40 hari), dengan anggapan tempat baki tidak butuh petugas baru. Bila petugasnya diambil dari check-in, hasilnya lebih buruk daripada kondisi awal (kepekaanPetugasBaki). ketiganya = setelahPerbaikan + satu antrean, sedikit lebih buruk karena jalan ke meja lebih jauh."
+  },
+  "T6": {
+    "judul": "Bila asumsinya meleset",
+    "satuan": "orang terlambat dari 1.224",
+    "kondisi": "rancangan dan jadwal petugas tetap, tidak disusun ulang; layanan = semua lama check-in dikali 0,9 atau 1,1 (persen); datang = rata-rata waktu datang digeser (menit, positif = datang lebih awal)",
+    "sumber": "40 hari simulasi (seed 1-40) tiap baris, docs/percobaan/mesin/tulis-temuan.mjs [U]",
+    "varian": "arah-tetap",
+    "jumlahVariasi": 40,
+    "nilai": {
+      "layanan": [
+        {
+          "ubah": -10,
+          "awal": {
+            "rata": 14,
+            "min": 4,
+            "maks": 26
+          },
+          "jadwal": {
+            "rata": 8,
+            "min": 3,
+            "maks": 17
+          },
+          "jadwalBaki": {
+            "rata": 0,
+            "min": 0,
+            "maks": 2
+          },
+          "pagiMembaik": {
+            "jadwal": 37,
+            "jadwalBaki": 40
+          }
+        },
+        {
+          "ubah": 0,
+          "awal": {
+            "rata": 28,
+            "min": 13,
+            "maks": 54
+          },
+          "jadwal": {
+            "rata": 12,
+            "min": 4,
+            "maks": 27
+          },
+          "jadwalBaki": {
+            "rata": 4,
+            "min": 0,
+            "maks": 16
+          },
+          "pagiMembaik": {
+            "jadwal": 40,
+            "jadwalBaki": 40
+          }
+        },
+        {
+          "ubah": 10,
+          "awal": {
+            "rata": 82,
+            "min": 26,
+            "maks": 146
+          },
+          "jadwal": {
+            "rata": 41,
+            "min": 12,
+            "maks": 79
+          },
+          "jadwalBaki": {
+            "rata": 32,
+            "min": 2,
+            "maks": 76
+          },
+          "pagiMembaik": {
+            "jadwal": 40,
+            "jadwalBaki": 40
+          }
+        }
+      ],
+      "datang": [
+        {
+          "ubah": -10,
+          "awal": {
+            "rata": 76,
+            "min": 43,
+            "maks": 122
+          },
+          "jadwal": {
+            "rata": 59,
+            "min": 23,
+            "maks": 101
+          },
+          "jadwalBaki": {
+            "rata": 36,
+            "min": 7,
+            "maks": 76
+          },
+          "pagiMembaik": {
+            "jadwal": 39,
+            "jadwalBaki": 40
+          }
+        },
+        {
+          "ubah": 0,
+          "awal": {
+            "rata": 28,
+            "min": 13,
+            "maks": 54
+          },
+          "jadwal": {
+            "rata": 12,
+            "min": 4,
+            "maks": 27
+          },
+          "jadwalBaki": {
+            "rata": 4,
+            "min": 0,
+            "maks": 16
+          },
+          "pagiMembaik": {
+            "jadwal": 40,
+            "jadwalBaki": 40
+          }
+        },
+        {
+          "ubah": 10,
+          "awal": {
+            "rata": 8,
+            "min": 1,
+            "maks": 20
+          },
+          "jadwal": {
+            "rata": 3,
+            "min": 0,
+            "maks": 8
+          },
+          "jadwalBaki": {
+            "rata": 0,
+            "min": 0,
+            "maks": 2
+          },
+          "pagiMembaik": {
+            "jadwal": 39,
+            "jadwalBaki": 40
+          }
+        }
+      ]
+    },
+    "putusan": "Arahnya tetap, besarnya berubah. Rata-rata yang terlambat turun di semua baris; per hari, jadwal saja membaik di sedikitnya 37 dari 40 hari dan jadwal + tempat baki di sedikitnya 40."
   }
 }

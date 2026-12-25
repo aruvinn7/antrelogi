@@ -15,9 +15,9 @@ describe('lantai 2', () => {
       expect(loketMenyala(r, 1e9)).toBe(loketMenyala(r, (r.loketBuka.length - 0.5) * 1800))
     }
   })
-  it('48 bangku berisi tiga = 144 kursi berjarak, semuanya di dalam blok kursi denah', () => {
+  it('30 bangku berisi tiga = 90 kursi berjarak, semuanya di dalam blok kursi denah', () => {
     const b = letakBangku(), blok = denah.semuaBenda.filter((q) => /^kursi\d/.test(q.id))
-    expect(b.length * 3).toBe(144)
+    expect(b.length * 3).toBe(90)
     for (const q of b) expect(blok.some((k) => q.x > k.x0 && q.x < k.x1 && q.z - 0.825 > k.z0 - 0.01 && q.z + 0.825 < k.z1 + 0.01)).toBe(true)
   })
 })

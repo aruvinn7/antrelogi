@@ -4,6 +4,8 @@ const KOSONG = '–'
 
 export const angka = (n: number, desimal: 0 | 1 = 0) => (Number.isFinite(n) ? pemformat[desimal]!.format(n) : KOSONG)
 export const orang = (n: number) => angka(Math.round(n))
+/** Rata-rata yang membulat ke 0 padahal kadang ada: "hampir 0", bukan "0". */
+export const rataOrang = (r: { rata: number; maks: number }) => (Math.round(r.rata) === 0 && r.maks > 0 ? 'hampir 0' : orang(r.rata))
 export const persen = (n: number) => (Number.isFinite(n) ? `${angka(Math.round(n))}%` : KOSONG)
 
 /** Menit tanpa satuan: di bawah 10 satu desimal, selebihnya bulat. */

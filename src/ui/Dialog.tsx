@@ -1,5 +1,6 @@
 import { lazy, Suspense, useDeferredValue, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { gunakanKeadaan, naskah } from '../keadaan'
+import { adaPembuat } from '../konten/identitas'
 import { cariIstilah, KETERANGAN_CONTOH, saringIstilah, type Istilah } from '../konten/glosarium'
 import { teksGrafik } from '../konten/grafik'
 import { NAVIGASI } from './BilahAtas'
@@ -159,9 +160,11 @@ export function DialogMenu() {
         <button type="button" onClick={() => bukaDialog({ jenis: 'istilah' })}>
           Istilah
         </button>
-        <a href="#metodologi/pembuat" onClick={tutupDialog}>
-          Tentang pembuat
-        </a>
+        {adaPembuat ? (
+          <a href="#metodologi/pembuat" onClick={tutupDialog}>
+            Tentang pembuat
+          </a>
+        ) : null}
         <button type="button" onClick={() => bukaDialog({ jenis: 'pintasan' })}>
           Tombol keyboard
         </button>

@@ -1,6 +1,7 @@
 import type { Rekaman } from '../mesin/tipe'
 import { buatAntrean, cacah, pembaca, type Antrean } from './baca'
 import { denah, TAPAK, URUTAN_JALUR, type Lantai } from './denah'
+import { letakTerlambat } from './tempat-tertinggal'
 
 /**
  * Posisi semua orang sebagai fungsi murni dari waktu simulasi t.
@@ -29,10 +30,12 @@ const LANGKAH = 36, RAMBAT = 6, RAMBAT_MAKS = 30, JENDELA = LANGKAH + RAMBAT_MAK
 const JARAK_RAPAT = 0.66
 /** Jarak waktu dua orang yang masuk lorong antrean keamanan. */
 const JEDA_LORONG = 1.1
-/** Yang terlambat tidak naik pesawat; ia memudar selama ini sesudah sampai di ruang tunggu. */
-export const SESUDAH_TERLAMBAT = 900
+/** Yang terlambat berdiri di depan gate yang sudah tutup selama ini, lalu ke meja bantuan dan tetap di sana sampai akhir pagi. */
+const DI_GATE_TUTUP = 14
+/** Paling singkat di dalam toko sebelum keluar lagi untuk naik pesawat. */
+const DI_TOKO = 45
 /** Ruang tunggu sengaja digambar lapang: selebihnya masuk `sisa` 'tunggu'. Perhitungannya tetap memakai semua orang. */
-const MAKS_DUDUK = 84, MAKS_BERDIRI = 14
+const MAKS_DUDUK = 78, MAKS_BERDIRI = 14
 
 export interface PosisiOrang {
   jumlah: number
@@ -133,7 +136,14 @@ const tempat = (() => {
     zLoket: keLoket[keLoket.length - 1]![1], zKeLoket: keLoket[1]![1], zKeluar: keAman[1]![1], xLorong: keAman[2]![0],
     /** lorong di muka antrean keamanan */
     zMuka: denah.jalan('antre-keamanan').titikSudut[0]![1] + 0.9,
-    jalur, kursi, berdiri, zLorong, xGate, xKeluar: tunggu[0]![0], lajurZ: ['gate1', 'gate2'].map((g) => denah.jalan(g).titikSudut[2]![1]), toko,
+    jalur, kursi, berdiri, zLorong, xGate, xKeluar: tunggu[0]![0], 
+    /** ujung jalan naik pesawat: di dalam pangkal garbarata, jadi orang memudar di balik dindingnya */
+    xDalam: TAPAK.x + 1.6,
+    /** titik muncul dan keluar dari balik toko, lajur ke timur, lajur di antara toko dan kursi */
+    balikToko: [toko.x0 - 0.8, toko.z0 + 1.2] as P, zToko: toko.z1 + 1.2, xToko: (toko.x1 + kolom[0]!) / 2,
+    /** dari gate ke zona-terlambat: di antara kursi dan meja gate, lalu di depan barisan pertamanya */
+    xTurun: (kolom[kolom.length - 1]! + 0.65 + denah.benda('meja-gate1').x0) / 2, zZona: denah.benda('zona-terlambat').z0 - 0.75,
+    lajurZ: ['gate1', 'gate2'].map((g) => denah.jalan(g).titikSudut[2]![1]), toko,
   }
 })()
 
@@ -359,11 +369,36 @@ function susun(r: Rekaman): Jadwal {
   }
   const kosongKursi = new Float64Array(tempat.kursi.length).fill(-1), kosongBerdiri = new Float64Array(tempat.berdiri.length).fill(-1)
   const penuhDari = new Float64Array(n).fill(Infinity), penuhSampai = new Float64Array(n).fill(-Infinity)
+  /** Yang tidak kebagian tempat di gambar: menunggu di toko, dihitung sebagai sisa, dan muncul lagi dari balik toko pada gilirannya naik. */
+  const keToko = (off: number, i: number, dari: P[]): P[] => { const k = tempat.toko, x = k.x0 + 1 + undi(i, 10) * (k.x1 - k.x0 - 2), zt = tempat.zToko - 0.35 + off * 0.5, e = dari[dari.length - 1]!; return [...dari, [e[0], zt], [x, zt], [x, k.z1 + 0.05]] }
+  const letakZona = { x: 0, z: 0, arah: 0 }
+  let nomorTerlambat = 0
   for (const i of urutNaik) {
     const j = tempat.jalur[jalurDenah(r, i)]!, t = w.naik[i]!, off = (undi(i, 5) - 0.5) * 0.6, a = sini(i), zl = tempat.zLorong + off, xg = tempat.xGate + off * 0.5
-    const d = diPintu[i]!, terlambat = Number.isNaN(d), zg = tempat.lajurZ[r.penerbangan[i]! % 2]!, pintu: P = [TAPAK.x, zg]
+    const d = diPintu[i]!, zg = tempat.lajurZ[r.penerbangan[i]! % 2]!, pintu: P = [tempat.xDalam, zg]
     const keluarJalur: P[] = [a, [a[0] + 0.3, j.zLajur], [tempat.xKeluar + off, j.zLajur]], pangkal: P[] = [...keluarJalur, [tempat.xKeluar + off, zl]]
-    const q0: P[] = [...pangkal, [xg, zl], [xg, zg + off], pintu], Lq0 = panjang(q0)
+    if (Number.isNaN(d)) {
+      // Terlambat: berjalan cepat ke gate, berdiri sebentar di depan pintu yang sudah tutup, lalu ke meja bantuan
+      const q: P[] = [...pangkal, [xg, zl], [xg, zg + off], [TAPAK.x - 1.2 - undi(i, 12) * 0.8, zg + off]], L = panjang(q)
+      const v = Math.min(1.5, Math.max(1, L / Math.max(1, w.tunggu[i]! - t))), sampai = t + L / v
+      jalan(i, t, sampai, q)
+      catat('tempat ambil ke gate yang tutup', L, w.tunggu[i]! - t, v)
+      diam(i, sampai, 0, KLIP.berdiri)
+      const pergi = Math.max(sampai, w.tunggu[i]!) + DI_GATE_TUTUP, dari: P[] = [sini(i), [tempat.xTurun + off * 0.6, zg + off]]
+      if (r.terlambat[i] && letakTerlambat(nomorTerlambat++, letakZona)) {
+        const zz = tempat.zZona + off * 0.5, h: P[] = [...dari, [tempat.xTurun + off * 0.6, zz], [letakZona.x, zz], [letakZona.x, letakZona.z]], tiba = pergi + panjang(h) / LAJU_LORONG
+        jalan(i, pergi, tiba, h)
+        diam(i, tiba, letakZona.arah, berdiri(i, 13))
+        selesai[i] = Infinity
+      } else {
+        const h = keToko(off, i, [...dari, [tempat.xTurun + off * 0.6, zl], [tempat.xToko + off, zl]])
+        selesai[i] = penuhDari[i] = pergi + panjang(h) / LAJU_SANTAI
+        jalan(i, pergi, selesai[i]!, h, HILANG)
+        penuhSampai[i] = Infinity
+      }
+      continue
+    }
+    const q0: P[] = [...pangkal, [xg, zl], [xg, zg + off * 0.4], pintu], Lq0 = panjang(q0)
     if (d - t < Lq0 / 0.5) { // tidak ada waktu duduk
       const akhir = Math.max(d, t + Lq0 / LAJU_MAKS_ANTRE)
       jalan(i, t, akhir, q0, HILANG)
@@ -384,30 +419,36 @@ function susun(r: Rekaman): Jadwal {
     if (pilih >= 0) {
       const m = tempat.kursi[pilih]!, lx = m.lorong + off * 0.6
       q = [...pangkal, [lx, zl], [lx, m.z], [m.x, m.z]]
-      keluar = [[m.x, m.z], [lx, m.z], [lx, zl], [xg, zl], [xg, zg + off], pintu]
+      keluar = [[m.x, m.z], [lx, m.z], [lx, zl], [xg, zl], [xg, zg + off * 0.4], pintu]
       hadap = m.arah; kl = KLIP.duduk; kosong = kosongKursi
     } else {
       for (let s = 0; tegak < MAKS_BERDIRI && s < tempat.berdiri.length; s++) { if (kosongBerdiri[s]! > t) continue; const u = undi(i * 577 + s, 7); if (u < nilai) { nilai = u; pilih = s } }
       if (pilih < 0) {
-        // Ruang tunggu di gambar sudah penuh: masuk ke toko, lalu dihitung sebagai sisa
-        const k = tempat.toko, x = k.x0 + 1 + undi(i, 10) * (k.x1 - k.x0 - 2), zt = k.z1 + 1 + off * 0.5, q: P[] = [...keluarJalur, [tempat.xKeluar + off, zt], [x, zt], [x, k.z1 + 0.05]]
-        selesai[i] = penuhDari[i] = t + panjang(q) / LAJU_SANTAI
-        jalan(i, t, selesai[i]!, q, HILANG)
-        penuhSampai[i] = terlambat ? w.tunggu[i]! + SESUDAH_TERLAMBAT : naikPesawat[i]!
+        // Ruang tunggu di gambar sudah penuh
+        const q = keToko(off, i, keluarJalur), masuk = t + panjang(q) / LAJU_SANTAI, b = tempat.balikToko
+        const h: P[] = [[b[0] + off * 0.3, b[1]], [b[0] + off * 0.3, tempat.zToko + off * 0.5], [tempat.xToko + off, tempat.zToko + off * 0.5], [tempat.xToko + off, zl], [xg, zl], [xg, zg + off * 0.4], pintu], muncul = d - panjang(h) / LAJU_SANTAI
+        if (muncul < masuk + DI_TOKO) { // hampir gilirannya: langsung ke gate dengan lebih pelan
+          jalan(i, t, d, q0, HILANG); selesai[i] = d
+          continue
+        }
+        jalan(i, t, masuk, q, HILANG)
+        penuhDari[i] = masuk; penuhSampai[i] = muncul
+        jalan(i, muncul, d, h, MUNCUL | HILANG)
+        catat('toko ke pintu gate', panjang(h), d - muncul, LAJU_SANTAI)
+        selesai[i] = d
         continue
       }
       const m = tempat.berdiri[pilih]!
       q = [...pangkal, [m.x, zl], [m.x, m.z]]
-      keluar = [[m.x, m.z], [m.x, zl], [xg, zl], [xg, zg + off], pintu]
+      keluar = [[m.x, m.z], [m.x, zl], [xg, zl], [xg, zg + off * 0.4], pintu]
       hadap = m.z < zl ? -Math.PI / 2 : Math.PI / 2; kl = berdiri(i, 8); kosong = kosongBerdiri
     }
     const Lq = panjang(q), v = Math.max(LAJU_LORONG, Math.min(1.3, Lq / Math.max(1, w.tunggu[i]! - t))), sampai = t + Lq / v, Lk = panjang(keluar)
     jalan(i, t, sampai, q)
     catat('tempat ambil ke ruang tunggu', Lq, w.tunggu[i]! - t, v)
-    const pergi = terlambat ? Math.max(sampai, w.tunggu[i]!) + SESUDAH_TERLAMBAT : Math.max(sampai + 5, d - Lk / LAJU_SANTAI)
-    diam(i, sampai, hadap, kl, terlambat ? HILANG : 0)
+    const pergi = Math.max(sampai + 5, d - Lk / LAJU_SANTAI)
+    diam(i, sampai, hadap, kl)
     kosong[pilih] = pergi + 5
-    if (terlambat) { selesai[i] = pergi; continue }
     const habis = Math.max(d, pergi + Lk / LAJU_MAKS_ANTRE)
     jalan(i, pergi, habis, keluar, HILANG)
     catat('ruang tunggu ke pintu gate', Lk, habis - pergi, Lk / (habis - pergi))
@@ -465,7 +506,7 @@ export function isiPosisi(r: Rekaman, t: number, keluar: PosisiOrang): number {
   for (let s = 0; s < o.sisa.length; s++) o.sisa[s]!.orang = 0
   let n = 0
   for (let i = 0; i < r.jumlah; i++) {
-    if (t >= j.penuhDari[i]! && t < j.penuhSampai[i]!) o.sisa[SISA_TUNGGU]!.orang++
+    if (t >= j.penuhDari[i]! && t < j.penuhSampai[i]!) { o.sisa[SISA_TUNGGU]!.orang++; continue }
     if (t < j.mulai[i]! || t >= j.selesai[i]!) continue
     let s = j.ruasAwal[i]!
     const akhir = j.ruasAwal[i + 1]!
@@ -475,7 +516,6 @@ export function isiPosisi(r: Rekaman, t: number, keluar: PosisiOrang): number {
     let lantai = 2, klip = j.klip[s]!, fase = undi(i, 9), cepat = 0, larut = 1, arah: number
     if (jenis === DIAM) {
       ax = j.px[p]!; az = j.pz[p]!; arah = j.arah[s]!
-      if (tanda & HILANG) larut = jepit((j.lama[s]! - dt) / 60)
     } else {
       let d: number
       if (jenis === ANTRE) {

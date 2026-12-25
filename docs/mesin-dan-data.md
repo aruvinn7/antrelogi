@@ -1,6 +1,6 @@
 # Mesin dan data `giliran.`
 
-> Tata letak, palet, penunjuk, dan isi kartu sudah berganti sejak 25 Des 2026. Bila berbeda, yang berlaku adalah docs/rombak.md.
+> Tata letak, palet, penunjuk, dan isi kartu sudah berganti sejak 25 Des 2026. Bila berbeda, yang berlaku adalah docs/rombak-2.md, lalu docs/rombak.md.
 
 Tunduk pada [kontrak.md](kontrak.md). Berwenang atas: model, parameter, tipe data, rumus KPI, dan angka temuan. Teks layar ada di [prd.md](prd.md), tampilan di [desain-3d.md](desain-3d.md), tugas di [rencana-eksekusi.md](rencana-eksekusi.md).
 
@@ -9,7 +9,7 @@ Penanda: [S] bersumber, [A] asumsi desain, [U] terukur di prototipe, [T] target 
 ## 1. Ringkasan
 
 - Simulasi kejadian diskret: satu pagi, 04.00–10.00, 8 penerbangan, 1.224 penumpang, orang demi orang.
-- Prototipenya sudah jalan dan **lulus uji teori** (bagian 6). Mesin aplikasi (`src/mesin/`, sedang dibangun) adalah salinan TypeScript-nya dan harus memberi angka yang sama persis (`docs/percobaan/mesin/acuan.json`).
+- Prototipenya sudah jalan dan **lulus uji teori** (bagian 6). Mesin aplikasi (`src/mesin/`) adalah salinan TypeScript-nya dan memberi angka yang sama persis (`docs/percobaan/mesin/acuan.json`).
 - Satu pagi dihitung ±6–10 ms di Node [U]. Tidak perlu server.
 - Angka besar di layar = rata-rata 40 pagi (seed 1–40). Adegan 3D = satu pagi contoh (seed 16).
 
@@ -21,7 +21,7 @@ Waktu `t` dalam detik sejak 04.00.
 |---|---|---|
 | `tiba` | Turun di jalan layang. Orang yang seharusnya datang sebelum 04.00 (1,6% [U]) menunggu pintu dibuka | `tiba` |
 | `antre-checkin` | Hanya yang berkoper, 25 dtk setelah tiba. `satu`: FIFO bersama. `banyak`: pilih loket dengan orang paling sedikit (termasuk yang dilayani), seri = nomor terkecil, tidak pindah | `antreCI` |
-| `checkin` | Berjalan ke loket + lama layanan orang itu. Jalan: `banyak` 5 dtk; `satu` 6–13 dtk menurut denah | `mulaiCI` |
+| `checkin` | Berjalan ke loket + lama layanan orang itu. Jalan: `banyak` 5 dtk; `satu` 5–13 dtk menurut denah | `mulaiCI` |
 | `turun` | Jalan 40 dtk, lalu eskalator: satu orang tiap 0,6 dtk, 45 dtk sampai antrean keamanan. Yang tanpa koper langsung ke sini | `selesaiCI` |
 | `antre-keamanan` | Satu FIFO untuk semua jalur yang buka | `antreK` |
 | `baki` | Menempati satu tempat baki. Tidak bisa pergi bila ban di depan X-ray penuh (macet balik) | `mulaiK` |
@@ -50,7 +50,7 @@ Waktu `t` dalam detik sejak 04.00.
 | `datangRata`, `datangSd` | 90, 30 menit sebelum terbang; miring kanan, dijepit 20–230 | Bentuk [S1]: rata-rata 64, simpangan 30, kemiringan 3 **di pos keamanan**. Rata-rata 90 di pintu terminal [A] |
 | `porsiKoper` | 0,55 | [A] |
 | `checkin` | rata-rata 161, simpangan 51,5, batas 58–275 dtk | [S2] diukur pada 120 penumpang domestik di Bali; batas aturan 150 dtk |
-| `gantiOrang` | `banyak`: 5 dtk. `satu`, menurut urutan buka loket 4, 5, 3, 6, 2, 7, 1, 8: 6,0; 6,3; 8,2; 8,5; 10,5; 10,8; 12,7; 13,0 dtk | [K] jarak denah ÷ 1,3 m/dtk + 2,7 dtk orang sebelumnya menyingkir [A]. Ujung antrean tunggal di x −8,65; z 0 |
+| `gantiOrang` | `banyak`: 5 dtk. `satu`, menurut urutan buka loket 4, 5, 3, 6, 2, 7, 1, 8: 7,2; 5,2; 9,1; 6,4; 11,0; 8,3; 12,9; 10,2 dtk | [K] jalan siku di denah ÷ 1,3 m/dtk + 2,7 dtk orang sebelumnya menyingkir [A]. Ujung antrean tunggal di x −18,9; z −6,4, orang dilayani di z −9,2. Dengan rumus yang sama `banyak` = 4,85 dtk, dipakai 5. `tests/mesin/jarak-denah.test.ts` menghitungnya langsung dari `denah.json` |
 | `jalur`, `baki`, `xray`, `ambil` | 2 jalur buka; per jalur 2, 1, 4 | [A], dicocokkan dengan aliran 115–139 orang/jam/jalur [S3]; mesin memberi 131 [U] |
 | `tLepas` | 50 dtk + 4 dtk maju | [A]; [S3] mencatat 69 dtk untuk satu kelompok penumpang |
 | `nBaki` | 1–3, rata-rata 2 | [A]; [S3] 1,4–2,3 menurut kelompok |
@@ -142,19 +142,34 @@ Angka lengkap: [temuan.json](temuan.json). Semuanya [U] dari prototipe, rata-rat
 
 | id | Dugaan awal | Putusan |
 |---|---|---|
-| T1 | Satu antrean lebih cepat | **Tidak terbukti.** Hampir sama: satu 16,0, banyak 15,1 menit; satu antrean sedikit lebih lama di 40 dari 40 pagi. Yang terbukti: lebih adil. Didahului orang belakangan: 58% → 0% |
+| T1 | Satu antrean lebih cepat | **Tidak terbukti.** Hampir sama: satu 15,8, banyak 15,1 menit; satu antrean sedikit lebih lama di 40 dari 40 pagi. Yang terbukti: lebih adil. Didahului orang belakangan: 58% → 0% |
 | T2 | Jadwal mengikuti gelombang lebih cepat | **Terbukti, 40 dari 40 pagi.** 15,1 → 5,8 menit. Mengalahkan tambahan satu loket (7,8). Antrean lalu pindah ke keamanan: 2,7 → 6,8 menit |
 | T3 | Tempat baki, bukan X-ray | **Terbukti, bersyarat.** 131 → 165 orang/jam; X-ray tambahan 132 |
 | T4 | Ada mesin koper yang macet | **Tidak terbukti.** Loket ke kereta 4 menit, 3,3 di antaranya di atas ban. Koper tertinggal karena check-in: 56 → 13 dengan jadwal baru |
-| T5 | Perbaikan mengurangi yang terlambat | **Terbukti, 40 dari 40 pagi.** 28 → 12 (jadwal saja, klaim terkuat) → **4** (jadwal + tempat baki = paket perbaikan) |
-| – | Eskalator membatasi aliran | **Tidak terbukti.** Tunggu paling lama ±5 dtk. Baru terasa bila kapasitasnya turun di bawah ±750 orang/jam, dan itu pun tidak menambah yang terlambat |
+| T5 | Perbaikan mengurangi yang terlambat | **Terbukti, 40 dari 40 pagi.** Klaim utama: **28 → 12**, jadwal saja, jam petugas sama. Langkah lanjutan: 4 bila tempat baki tidak butuh petugas baru, 66 bila petugasnya diambil dari loket |
+| T6 | Hasilnya tahan bila asumsi meleset | **Arahnya tahan, besarnya tidak.** Lihat 5.1 |
+| – | Eskalator membatasi aliran | **Tidak terbukti.** Tunggu paling lama 9 dtk (kondisi awal, 40 pagi). Baru terasa bila kapasitasnya turun di bawah ±750 orang/jam, dan itu pun tidak menambah yang terlambat |
 
 ### 5.1 Kepekaan
+
+**T6, tampil di situs.** Rancangan dan jadwal tetap, tidak disusun ulang; hanya asumsinya yang meleset. Terlambat ke gate, 40 pagi [U]:
+
+| Asumsi | Awal | Jadwal | Jadwal + baki | Pagi yang membaik: jadwal, + baki |
+|---|---|---|---|---|
+| Layanan check-in 10% lebih cepat | 14 | 8 | 0,4 | 37, 40 |
+| **Bawaan** | **28** | **12** | **4** | **40, 40** |
+| Layanan 10% lebih lama | 82 | 41 | 32 | 40, 40 |
+| Datang 10 menit lebih mepet | 76 | 59 | 36 | 39, 40 |
+| Datang 10 menit lebih awal | 8 | 3 | 0,2 | 39, 40 |
+
+Layanan = semua lama check-in, termasuk batas 58 dan 275 dtk, dikali 0,9 atau 1,1. Di `temuan.json` angkanya dibulatkan, jadi 0,4 dan 0,2 tertulis 0 (paling banyak 2 orang).
+
+**Uji lebih luas**, jadwal disusun ulang untuk tiap asumsi, 15 pagi:
 
 12 variasi asumsi: porsi koper 45–65%, layanan 120–180 dtk, datang 75–110 menit, sebaran lebih lebar, jadwal terbang merata, melepas barang 40 dtk, X-ray 12–15 dtk (`kepekaan-1.json`, `kepekaan-2.json`).
 
 - T2 dan T5 arahnya sama di semua variasi.
-- T1: satu antrean sedikit lebih lama di semua variasi. Masih "hampir sama" menurut aturan PRD di 11 dari 12; pada jadwal terbang merata tidak (20,7 lawan 18,6 menit, 11%).
+- T1: satu antrean sedikit lebih lama di semua variasi. Dengan denah baru masih "hampir sama" menurut aturan PRD di 12 dari 12; paling jauh pada jadwal terbang merata (20,3 lawan 18,6 menit, 9%).
 - T3 **terbalik** bila X-ray butuh ≥ 13 dtk per baki.
 - **Besarnya** berubah banyak. Dengan porsi koper 65%, yang terlambat 190 → 82, bukan 28 → 4. Jadi yang boleh diklaim adalah arahnya; besarnya hanya untuk terminal ini.
 
@@ -205,12 +220,55 @@ Semula mesin memakai 5 dtk untuk kedua bentuk antrean, dan paketnya memberi 28 �
 |---|---|---|---|---|
 | Asumsi lama | 5 dtk | 14,8 | 26 | 3 |
 | Ujung antrean di sudut, z 11 | 9–24 dtk | 18,4 | 48 | 16 |
-| **Ujung antrean di tengah (dipakai)** | 6–13 dtk | 16,0 | 32 | 6 |
+| Ujung antrean di tengah, denah sampai 25 Des 2026 pagi | 6–13 dtk | 16,0 | 32 | 6 |
+| **Ujung antrean di x −18,9; z −6,4 (denah sekarang, dipakai)** | 5–13 dtk | 15,8 | 31 | 5 |
 | Tetap banyak antrean (**paket**) | 5 dtk | – | – | **4** (0–16) |
 
-Memanggil satu orang lebih awal ke depan tiap loket tidak menolong: tunggu 16,1 menit dan 48% orang didahului lagi (`jarak.txt`). Jadi satu antrean diceritakan sebagai soal **keadilan**, bukan kecepatan.
+Memanggil satu orang lebih awal ke depan tiap loket tidak menolong (dihitung pada denah lama): tunggu 16,1 menit dan 48% orang didahului lagi (`jarak.txt`). Jadi satu antrean diceritakan sebagai soal **keadilan**, bukan kecepatan.
 
-Di `temuan.json` T5: `jadwalSaja` = 12, `setelahPerbaikan` = 4, `ketiganya` (ditambah satu antrean) = 6. Uji K1: `tests/mesin/keputusan-k1.test.ts`.
+Di `temuan.json` T5: `jadwalSaja` = 12, `setelahPerbaikan` = 4, `ketiganya` (ditambah satu antrean) = 5. Uji K1: `tests/mesin/keputusan-k1.test.ts`.
+
+### 5.5 Tinjauan ulang model (25 Des 2026, putaran 2)
+
+Tidak ada kesalahan yang membalik putusan. Yang diuji, terlambat ke gate 40 pagi: awal / jadwal / jadwal + baki [U].
+
+| Pertanyaan | Hasil |
+|---|---|
+| Ketidakpastian selisih berpasangan | Tabel di bawah |
+| 200 pagi lain (seed 1001–1200) | 28,6 / 12,7 / 4,1, jadi seed 1–40 tidak kebetulan bagus |
+| Orang boleh pindah ke antrean lain | 26,7 / 12,0 / 3,3. Tunggu check-in 14,8, sama dengan satu antrean tanpa jarak |
+| Check-in menolak orang 20, 30, 45 menit sebelum terbang (yang ditolak dihitung terlambat) | 25 / 13 / 4; 45 / 17 / 13; 97 / 50 / 48. Jadwal membaik di 40 dari 40 pagi pada ketiganya |
+| Yang tanpa antrean pun terlambat ikut dihitung | 28,4 / 12,3 / 3,8 |
+| Gate tutup 5, 15, 20 menit sebelum terbang (bawaan 10; tanpa pengecualian) | 15 / 6 / 2; 49 / 23 / 9; 78 / 42 / 17 |
+| Pintu buka satu jam lebih awal, jadi pukul 04.00 terminalnya tidak kosong (bawaan: 28,3 / 12,3 / 3,8) | 28,2 / 12,3 / 3,8. Mulai dari kosong tidak berpengaruh |
+| Tiap pagi berbeda: kursi terisi 75–95% dan lama layanan ±7% [A], 200 pagi | **51,9 / 29,1 / 16,8**. Jadwal membaik di 197 pagi, sama di 2, memburuk di 1. Kondisi awal 4–164 orang (P5–P95) |
+| Jadwal dicari menurut yang terlambat, bukan tunggu | 36 jam: 12,9, tidak lebih baik daripada 12. Baki dengan petugas dari loket: 57 (30 jam) dan 202 (24 jam), tetap jauh lebih buruk daripada 28 |
+
+**Selisih berpasangan**, 40 pagi, selang kepercayaan 95% (t, 39 derajat bebas) [U]:
+
+| Selisih | Rata-rata | Selang 95% | Pagi yang searah |
+|---|---|---|---|
+| Terlambat: awal − jadwal (28 → 12) | 16,0 orang | 13,9 sampai 18,1 | 40 dari 40 |
+| Terlambat: awal − paket (28 → 4) | 24,5 | 22,0 sampai 27,0 | 40 |
+| Terlambat: hanya baki − hanya jadwal (22 lawan 12) | 10,0 | 7,5 sampai 12,5 | 36 |
+| Terlambat: loket ke-7 − jadwal (12 lawan 12) | 0,0 | −1,1 sampai 1,2 | tidak berbeda |
+| Terlambat: satu antrean − banyak (31 lawan 28) | 2,5 | 1,5 sampai 3,5 | 31 |
+| Tunggu check-in: satu − banyak (15,8 lawan 15,1) | 0,68 menit | 0,61 sampai 0,75 | 40 |
+| Tunggu check-in: awal − jadwal | 9,3 menit | 9,0 sampai 9,6 | 40 |
+| Koper tertinggal: awal − jadwal (56 → 13) | 43,7 | 39,3 sampai 48,1 | 40 |
+
+40 pagi cukup: selangnya jauh dari nol. Tetapi selang ini hanya memuat keacakan undian. Kesalahan asumsi tidak ada di dalamnya, dan jauh lebih besar (T6). Selisih satu lawan banyak antrean nyata tetapi kecil (41 detik), jadi "hampir sama" adalah penilaian praktis, bukan "tidak terbukti berbeda".
+
+Yang perlu ditulis jujur:
+
+- **Keragaman antarpagi terlalu kecil.** Penumpang selalu tepat 1.224 dan lama layanan rata-ratanya sama. Hari nyata lebih beragam, dan hari ramai jauh lebih buruk daripada untungnya hari sepi. Jadi 13–54 orang bukan rentang untuk bandara nyata; dengan ragam di tabel di atas rata-ratanya 52 → 29, turun 44%, bukan 56%.
+- **Koper tertinggal tidak memakai pengecualian** seperti penumpang terlambat: 1,9 dari 56 koper tertinggal walaupun tanpa antrean. Pada kondisi awal sekitar separuhnya (29) milik orang yang tetap sempat naik, jadi 56 koper dan 28 orang tidak bertentangan.
+- **T0 `puncak` 373 adalah laju per jam pada setengah jam tersibuk**, bukan orang dalam satu jam. Dalam 60 menit tersibuk datang 351 orang; dalam jam bulat tersibuk 330.
+- **"Jam petugas sama" berarti jam terjadwal.** Loket yang tutup masih menyelesaikan orang yang dilayani: pada jadwal gelombang kira-kira 20 menit petugas sepagi (0,9% dari 36 jam). Bila satu jam petugas dikurangi sebagai gantinya, yang terlambat tetap 16–19, di bawah 28.
+- **Check-in tidak pernah menolak orang.** Di mesin, orang tetap dilayani walaupun sudah hampir pasti terlambat. Besarnya angka bergantung pada ini, arahnya tidak.
+- **Jadwal disusun dari sebaran kedatangan yang benar.** Hari latihannya berbeda, tetapi polanya sama. T6 menunjukkan akibatnya bila polanya meleset.
+- Orang yang antreannya dipindah karena loket tutup masuk dari belakang antrean lain. Ini merugikan jadwal gelombang, bukan menguntungkannya.
+- `menungguKereta` (T4) = selisih dua rata-rata dengan kelompok koper yang sedikit berbeda: 23,4; bila kelompoknya sama 23,5 menit. Tidak diubah.
 
 ## 6. Validasi prototipe
 
@@ -288,4 +346,4 @@ Nama di `acuan.json` → `Hasil`: `ciRata` tungguCheckin, `ciP95` tungguCheckinP
 
 ## 10. Menjalankan ulang
 
-Dari `docs/percobaan/mesin/`: `percobaan.mjs` (±90 dtk) → `tulis-temuan.mjs` (±20 dtk) → `acuan.mjs`. Terpisah: `validasi.mjs`, `kepekaan.mjs 1`, `kepekaan.mjs 2`, `tambahan.mjs`, `tambahan2.mjs`, `lama.mjs` (butuh `warehousing/node_modules` dan Edge).
+Dari `docs/percobaan/mesin/`: `percobaan.mjs` (±90 dtk) → `tulis-temuan.mjs` (±20 dtk) → `acuan.mjs`. Terpisah: `validasi.mjs`, `kepekaan.mjs 1`, `kepekaan.mjs 2`, `tambahan.mjs`, `tambahan2.mjs`, `tinjauan.mjs` (bagian 5.5, ±30 dtk), `lama.mjs` (butuh `warehousing/node_modules` dan Edge).

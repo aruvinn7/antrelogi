@@ -8,6 +8,7 @@ import { tandai } from '../bahan'
 import { cacah, pembaca } from '../baca'
 import { buatBahanBayangan } from '../bayangan'
 import { denah, URUTAN_JALUR, URUTAN_LOKET, Y_LANTAI2 } from '../denah'
+import { isiOrangTiba, isiPetugasTiba, MAKS_ID_TIBA, ORANG_TIBA, warnaKoperTiba } from '../gerak-tiba'
 import { buatPosisi, isiPosisi, KLIP, MAKS_ORANG, siapkanPosisi } from '../posisi'
 import type { Bingkai, PembuatBagian } from '../tipe'
 import { BINGKAI, DURASI, muatTeksturGerak, teksturGerakPengganti, tubuhPengganti } from './orangPose'
@@ -113,7 +114,7 @@ export const buatOrang: PembuatBagian = (alat) => {
   const muat = (w: Kawanan, nama: string, olah: (g: BufferGeometry) => BufferGeometry = (g) => g) => {
     for (const l of LODS) void aset.geometri(nama, nama, l).then((g) => { if (g && hidup) { pasangGeometri(w, l, tandai(olah(g), nama.startsWith('koper') ? 'koper' : nama === 'ransel' ? 'ransel' : 'orang')); alat.hamparan.dispatchEvent(new Event('gambar')) } })
   }
-  const orang = TUBUH.map((n) => tambahKawanan(n, MAKS_ORANG)), petugas = tambahKawanan('petugas', 40)
+  const orang = TUBUH.map((n) => tambahKawanan(n, MAKS_ORANG)), petugas = tambahKawanan('petugas', 64)
   for (const l of LODS) {
     const g = tubuhPengganti(l), p = tubuhPengganti(l, '#2B5D8A')
     milikSendiri.push(g, p)
@@ -141,13 +142,15 @@ export const buatOrang: PembuatBagian = (alat) => {
   denah.loket.forEach((b, i) => tambahTugas((b.x0 + b.x1) / 2, b.z0 - 0.55, -Math.PI / 2, KLIP.ketik, 2, i))
   for (let j = 0; j < 4; j++) { const x = denah.benda(`xray${j + 1}`); tambahTugas(x.x1 - 0.3, x.z1 + 0.3, Math.PI, KLIP.berdiri, 2, -1, j) }
   for (const id of ['meja-gate1', 'meja-gate2']) { const b = denah.benda(id); tambahTugas(b.x1 + 0.45, (b.z0 + b.z1) / 2, Math.PI, KLIP.ketik, 2) }
-  { const [a] = denah.jalan('petugas-koper').titikSudut, m = denah.benda('meja-periksa'); for (const k of [0, 2]) { const c = denah.kereta[k]!; tambahTugas((c.x0 + c.x1) / 2 + 0.9, a![1], -Math.PI / 2, KLIP.angkat, 1) } tambahTugas((m.x0 + m.x1) / 2, m.z1 + 0.45, Math.PI / 2, KLIP.baki, 1) }
+  { const m = denah.benda('meja-periksa'); tambahTugas((m.x0 + m.x1) / 2, m.z1 + 0.45, Math.PI / 2, KLIP.baki, 1) } // petugas lantai 1 lainnya dari gerak-tiba.ts
 
   const biru = new Color('#6EC6F0'), tengah = new Color('#A5D6BC'), kuning = new Color('#FFCB52'), koral = new Color('#DB4A36')
   // Baju yang tidak sedang mengantre: tenang, dan tidak sama dengan kursi. Warna lama menunggu hanya untuk yang mengantre.
   const warnaBaju = ['#FFFFFF', '#FAFCFE', '#D8E2E9', '#AEBDC6', '#E0F1FB', '#CFE8F8', '#2B5D8A', '#4F7FA8', '#FFFFFF', '#6EC6F0'].map((c) => new Color(c))
   const warnaKoper = ['#2B5D8A', '#FFFFFF', '#8FA3AD', '#2F8FCB', '#4F7FA8', '#D8E2E9'].map((c) => new Color(c))
-  const posisi = buatPosisi(), proyeksi = new Matrix4()
+  const warnaTiba = Array.from({ length: MAKS_ID_TIBA }, (_, n) => new Color(warnaKoperTiba(ORANG_TIBA + n)))
+  /** Penumpang; penumpang yang baru tiba di lantai 1; petugas lantai 1. */
+  const posisi = buatPosisi(), tiba = buatPosisi(MAKS_ID_TIBA), petugasTiba = buatPosisi(40), proyeksi = new Matrix4()
   // Keadaan gerak tiap orang; hanya untuk peralihan klip yang halus
   let klipKini = new Uint8Array(0), barisKini = new Float32Array(0), barisLama = new Float32Array(0), campur = new Float32Array(0), terakhir = new Float64Array(0), antre = new Float32Array(0), menit = new Float32Array(0)
   let rekaman: Rekaman | null = null, jam = 0, nyata = 0, waktuNyata = 0, mutu = alat.mutu, lod: 0 | 1 | 2 | 3 = 2, lodLama = -1, majuLod = 1, pertama = true, tampak = Infinity
@@ -181,22 +184,25 @@ export const buatOrang: PembuatBagian = (alat) => {
     const r = rekaman
     if (r) {
       isiPosisi(r, b.t, posisi)
+      if (b.lihatL1 > 0.01) { isiOrangTiba(b.t, tiba, 0); isiPetugasTiba(b.t, petugasTiba, 0, r) } else tiba.jumlah = petugasTiba.jumlah = 0
       const P = proyeksi.multiplyMatrices(b.kamera.projectionMatrix, b.kamera.matrixWorldInverse).elements, tepiX = 1 + 2.5 * Math.abs(b.kamera.projectionMatrix.elements[0]!), tepiY = 1 + 2.5 * Math.abs(b.kamera.projectionMatrix.elements[5]!)
       const mulaiBaki = r.waktu.baki, selesaiAmbil = r.waktu.naik
-      const skalaTanda = Math.max(1, 7 / (0.35 * b.ppm)), o = posisi
-      for (let k = 0; k < o.jumlah; k++) {
-        const i = o.orang[k]!, L = o.lantai[k]!, x = o.x[k]!, z = o.z[k]!, y = Y_LANTAI2
-        const larut = o.larut[k]! * (L === 2 ? b.lihatL2 : 1)
+      const skalaTanda = Math.max(1, 7 / (0.35 * b.ppm))
+      for (let rombongan = 0; rombongan < 2; rombongan++) { const o = rombongan ? tiba : posisi; for (let k = 0; k < o.jumlah; k++) {
+        const id = o.orang[k]!, L = o.lantai[k]!, x = o.x[k]!, z = o.z[k]!, y = L === 1 ? 0 : Y_LANTAI2
+        // i = tempat keadaan geraknya; yang baru tiba memakai tempat sesudah semua penumpang rekaman
+        const i = rombongan ? r.jumlah + id - ORANG_TIBA : id
+        const larut = o.larut[k]! * (L === 2 ? b.lihatL2 : L === 1 ? b.lihatL1 : 1)
         if (larut <= 0.01) continue
         if (Math.abs(P[0]! * x + P[4]! * y + P[8]! * z + P[12]!) > tepiX || Math.abs(P[1]! * x + P[5]! * y + P[9]! * z + P[13]!) > tepiY) continue
 
         nOrang++
-        const bagasiAda = o.bawaKoper[k] === 1, sifat = acak(i, 3), diperiksa = b.t >= mulaiBaki[i]! && b.t < selesaiAmbil[i]!, kabinAda = !bagasiAda && !diperiksa && sifat < 0.3, ranselAda = !diperiksa && sifat >= 0.3 && sifat < 0.6
+        const bagasiAda = o.bawaKoper[k] === 1, sifat = rombongan ? 1 : acak(id, 3), diperiksa = !rombongan && b.t >= mulaiBaki[i]! && b.t < selesaiAmbil[i]!, kabinAda = !bagasiAda && !diperiksa && sifat < 0.3, ranselAda = !diperiksa && sifat >= 0.3 && sifat < 0.6
         let klip = o.klip[k]!, fase = o.fase[k]!
         const siklus = (o.cepat[k]! * b.laju) / (klip === KLIP.maju ? 0.8 : 1.4)
-        if (klip === KLIP.maju && siklus > 1.6) { klip = bagasiAda ? KLIP.jalanKoper : KLIP.jalan; fase = (jam * 1.6 + acak(i, 5)) % 1 }
-        else if (klip <= KLIP.jalanKoper) { if (siklus > SIKLUS_MAKS) fase = (jam * SIKLUS_MAKS + acak(i, 5)) % 1 }
-        else if (klip !== KLIP.maju) fase = (fase + jam / DURASI[klip]!) % 1
+        if (klip === KLIP.maju && siklus > 1.6) { klip = bagasiAda ? KLIP.jalanKoper : KLIP.jalan; fase = (jam * 1.6 + acak(id, 5)) % 1 }
+        else if (klip <= KLIP.jalanKoper) { if (siklus > SIKLUS_MAKS) fase = (jam * SIKLUS_MAKS + acak(id, 5)) % 1 }
+        else if (klip !== KLIP.maju && !rombongan) fase = (fase + jam / DURASI[klip]!) % 1
         if (klip === KLIP.jalan && kabinAda) klip = KLIP.jalanKoper
         const baris = klip * BINGKAI + Math.min(fase, 0.99999) * BINGKAI
 
@@ -212,15 +218,15 @@ export const buatOrang: PembuatBagian = (alat) => {
         const m = menit[i]!, u0 = Math.min(2.999, m < MENIT_KUNING ? (m / MENIT_KUNING) * 2 : 2 + (m - MENIT_KUNING) / (MENIT_KORAL - MENIT_KUNING)), u = u0 % 1
         // Lewat hijau pucat: biru langsung ke kuning menjadi abu-abu di tengah
         const c1 = u0 < 1 ? biru : u0 < 2 ? tengah : kuning, c2 = u0 < 1 ? tengah : u0 < 2 ? kuning : koral
-        const s1 = warnaBaju[Math.floor(acak(i, 6) * warnaBaju.length)]!, q1 = antre[i]!, c = campur[i]!, bl = barisLama[i]!, a = o.arah[k]!, skala = 0.92 + 0.15 * acak(i, 1)
-        tulis(orang[Math.floor(acak(i, 2) * 4)]!, x, y, z, a, baris, bl, c, skala, s1.r + (c1.r + (c2.r - c1.r) * u - s1.r) * q1, s1.g + (c1.g + (c2.g - c1.g) * u - s1.g) * q1, s1.b + (c1.b + (c2.b - c1.b) * u - s1.b) * q1, larut)
-        if (bagasiAda || kabinAda || ranselAda) { const w = warnaKoper[Math.floor(acak(i, 4) * 6)]!; tulis(bagasiAda ? bagasi : kabinAda ? kabin : ransel, x, y, z, a, baris, bl, c, skala, w.r, w.g, w.b, larut) }
+        const s1 = warnaBaju[Math.floor(acak(id, 6) * warnaBaju.length)]!, q1 = antre[i]!, c = campur[i]!, bl = barisLama[i]!, a = o.arah[k]!, skala = 0.92 + 0.15 * acak(id, 1)
+        tulis(orang[Math.floor(acak(id, 2) * 4)]!, x, y, z, a, baris, bl, c, skala, s1.r + (c1.r + (c2.r - c1.r) * u - s1.r) * q1, s1.g + (c1.g + (c2.g - c1.g) * u - s1.g) * q1, s1.b + (c1.b + (c2.b - c1.b) * u - s1.b) * q1, larut)
+        if (bagasiAda || kabinAda || ranselAda) { const w = rombongan ? warnaTiba[id - ORANG_TIBA]! : warnaKoper[Math.floor(acak(id, 4) * 6)]!; tulis(bagasiAda ? bagasi : kabinAda ? kabin : ransel, x, y, z, a, baris, bl, c, skala, w.r, w.g, w.b, larut) }
         if (mengantre && m >= MENIT_KORAL && larut > 0.5) {
           const q = nTanda++ * 16, s = skalaTanda
           mTanda.fill(0, q, q + 16)
           mTanda[q] = s * 0.8; mTanda[q + 5] = s; mTanda[q + 10] = s * 0.8; mTanda[q + 12] = x; mTanda[q + 13] = y + 1.95 + 0.2 * s; mTanda[q + 14] = z; mTanda[q + 15] = 1
         }
-      }
+      } }
 
       const buka = r.loketBuka[Math.max(0, Math.min(r.loketBuka.length - 1, Math.floor(b.t / 1800)))]!, baca = pembaca(r)
       for (let k = 0; k < tugas.length; k++) {
@@ -237,6 +243,12 @@ export const buatOrang: PembuatBagian = (alat) => {
         const larut = g.larut * (g.lantai === 1 ? b.lihatL1 : b.lihatL2)
         if (larut > 0.01) tulis(petugas, gx, g.lantai === 1 ? 0 : b.yLantai2, g.z, g.arah, g.klip * BINGKAI + ((jam / DURASI[g.klip]! + acak(k, 9)) % 1) * 31.999, 0, 0, 0.96 + 0.08 * acak(k, 8), 1, 1, 1, larut)
       }
+    }
+
+    if (r) for (let k = 0, o = petugasTiba; k < o.jumlah; k++) {
+      const klip = o.klip[k]!, id = o.orang[k]!, siklus = (o.cepat[k]! * b.laju) / 1.4
+      const fase = klip === KLIP.jalan && siklus > SIKLUS_MAKS ? (jam * SIKLUS_MAKS + acak(id, 5)) % 1 : o.fase[k]!, larut = o.larut[k]! * b.lihatL1
+      if (larut > 0.01) tulis(petugas, o.x[k]!, o.y[k]!, o.z[k]!, o.arah[k]!, (klip + Math.min(fase, 0.99999)) * BINGKAI, 0, 0, 0.96 + 0.08 * acak(id, 8), 1, 1, 1, larut)
     }
 
     for (let k = 0; k < kawanan.length; k++) {
@@ -259,7 +271,8 @@ export const buatOrang: PembuatBagian = (alat) => {
     rekaman(r) {
       rekaman = r
       siapkanPosisi(r)
-      if (klipKini.length < r.jumlah) { klipKini = new Uint8Array(r.jumlah); barisKini = new Float32Array(r.jumlah); barisLama = new Float32Array(r.jumlah); campur = new Float32Array(r.jumlah); terakhir = new Float64Array(r.jumlah); antre = new Float32Array(r.jumlah); menit = new Float32Array(r.jumlah) }
+      const n = r.jumlah + MAKS_ID_TIBA
+      if (klipKini.length < n) { klipKini = new Uint8Array(n); barisKini = new Float32Array(n); barisLama = new Float32Array(n); campur = new Float32Array(n); terakhir = new Float64Array(n); antre = new Float32Array(n); menit = new Float32Array(n) }
       terakhir.fill(-1)
     },
     buang() {

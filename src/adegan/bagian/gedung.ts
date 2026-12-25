@@ -3,6 +3,7 @@ import {
 } from 'three'
 import { KELAS, kelasBenda, type Kelas } from '../bahan'
 import { denah, TAPAK, Y_LANTAI2 } from '../denah'
+import { PINTU_DEPAN, SETENGAH_PINTU } from '../gerak-tiba'
 import type { Bingkai, PembuatBagian } from '../tipe'
 import { lukisLantai } from './alur-lantai'
 
@@ -177,8 +178,8 @@ const TEBAL = 0.4
 /** Tebal pelat lantai 2; dinding lantai 1 berhenti di bawahnya. */
 export const TEBAL_PELAT = 0.9
 const T_L1 = Y_LANTAI2 - TEBAL_PELAT
-/** Batas timur ruang layanan tertutup di lantai 1. */
-const X_LAYANAN = -11.2
+/** Batas timur aula bagasi datang di lantai 1. */
+const X_AULA = -11.1
 interface Pintu { a: number; b: number; y1: number }
 type Kotak = (t: Bentuk, w: Hex, u0: number, u1: number, y0: number, y1: number, d0: number, d1: number, o?: Opsi) => void
 /** Kotak menurut arah dinding: u sepanjang dinding, d ke dalam ruangan. */
@@ -329,56 +330,29 @@ function kanopi(): Bentuk {
   return cat
 }
 
-/** Ruang layanan di barat lantai 1: sekat, loker, bangku, dan rak gudang, terlihat lewat kaca depan. */
-function layanan(cat: Bentuk) {
-  const { x, z } = TAPAK, warna: Hex[] = [W.biru, W.putih, W.langit, W.putih]
-  for (const u of [-28, -20]) cat.kotak(W.putih, u - 0.08, u + 0.08, 0, 3, 1.5, z - 0.5).kotak(W.biru, u - 0.1, u + 0.1, 3, 3.08, 1.5, z - 0.5, { r: 0.01, kasar: 0.4 })
-  cat.kotak(W.putih, -x, X_LAYANAN, 0, 3, 1.34, 1.5).kotak(W.biru, -x, X_LAYANAN, 3, 3.08, 1.32, 1.52, { r: 0.01, kasar: 0.4 })
-  for (let i = 0; i < 12; i++) { const u = -x + 0.6 + i * 0.58; cat.kotak(warna[i % 4]!, u, u + 0.55, 0.08, 2, 1.55, 2.1, { r: 0.015, kasar: 0.4 }).kotak(W.baja, u + 0.42, u + 0.46, 1, 1.18, 2.1, 2.13, { r: 0.006 }) }
-  for (const q of [5.2, 8.6]) cat.kotak(W.kayu, -34.4, -30, 0.42, 0.5, q, q + 0.5, { r: 0.03 }).kotak(W.baja, -34, -33.9, 0, 0.42, q + 0.05, q + 0.45).kotak(W.baja, -30.5, -30.4, 0, 0.42, q + 0.05, q + 0.45)
-  for (const q of [2, 6.4, 10.6]) {
-    for (const y of [0.15, 1.05, 1.95]) cat.kotak(W.baja, -27.2, -20.8, y, y + 0.06, q, q + 0.9, { r: 0.01 })
-    for (const u of [-27.2, -24.05, -20.88]) cat.kotak(W.tua, u, u + 0.08, 0, 2.6, q, q + 0.9, { r: 0.01 })
-    for (let i = 0; i < 14; i++) { const u = -26.9 + (i % 7) * 0.87, y = i < 7 ? 0.21 : 1.11, t = 0.4 + ((i * 5) % 4) * 0.08; cat.kotak(i % 3 === 0 ? W.biru : i % 3 === 1 ? W.kayu : W.langit, u, u + 0.66, y, y + t, q + 0.12, q + 0.78) }
-  }
-}
-
-/** Kulit lantai 1: alas, dinding belakang dan barat, muka kaca ruang layanan, kolom ramping. */
+/** Kulit lantai 1: alas, dinding belakang dan barat, muka kaca aula bagasi datang, kolom ramping. Isinya di lantai1.ts dan koper.ts. */
 function lantai1() {
   const { x, z } = TAPAK, cat = new Bentuk(), kaca = new Bentuk(), alas = new Bentuk()
   alas.kotak(W.putih, -x - TEBAL, x + TEBAL, -0.5, 0, -z - TEBAL, z + TEBAL, { r: 0 })
   lukisLantai(alas, 'L1')
   cat.kotak(W.abu, -x - TEBAL - 0.25, x + TEBAL + 0.25, -0.5, -0.12, -z - TEBAL - 0.25, z + TEBAL + 0.25, { r: 0.04 })
-  rapat(cat, kaca, 'x', -x, x, -z, 1, [-24, 0, 16])
+  rapat(cat, kaca, 'x', -x, x, -z, 1, [0, 16])
   rapat(cat, kaca, 'z', -z, z - 0.3, -x, 1)
-  // Muka kaca ruang layanan: panel buram berirama di antara kaca bening
-  const n = 12, l = (X_LAYANAN + x) / n
-  for (let i = 0; i < n; i++) {
-    const u = -x + i * l
-    if (i % 3 === 1) cat.kotak(W.langit, u + 0.04, u + l - 0.04, 0.42, T_L1, z - 0.27, z - 0.17, { r: 0.01, kasar: 0.3, kelas: KELAS.polos }); else kaca.kotak(W.putih, u + 0.04, u + l - 0.04, 0.42, T_L1, z - 0.24, z - 0.2, { r: 0 })
-    cat.kotak(W.putih, u - 0.04, u + 0.04, 0, T_L1, z - 0.36, z - 0.04, { r: 0.012 })
-  }
-  cat.kotak(W.putih, -x, X_LAYANAN, 0, 0.42, z - 0.32, z - 0.08).kotak(W.putih, -x, X_LAYANAN, 3.05, 3.15, z - 0.34, z - 0.06, { r: 0.015 }).kotak(W.biru, -x, X_LAYANAN, 0.42, 0.48, z - 0.34, z - 0.06, { r: 0.01, kasar: 0.4 })
-  for (let q = 7.5; q < z - 0.4; q += 2.05) { kaca.kotak(W.putih, X_LAYANAN - 0.02, X_LAYANAN + 0.02, 0.3, T_L1, q + 0.04, q + 2.01, { r: 0 }); cat.kotak(W.putih, X_LAYANAN - 0.06, X_LAYANAN + 0.06, 0, T_L1, q - 0.04, q + 0.04, { r: 0.012 }) }
-  cat.kotak(W.putih, X_LAYANAN - 0.08, X_LAYANAN + 0.08, 0, 0.3, 7.5, z - 0.1, { r: 0.015 })
-  layanan(cat)
-  // Kontainer kosong dan rak alat di sepanjang dinding belakang
-  for (let i = 0; i < 7; i++) {
-    const u = 3.2 + i * 4 + (i > 3 ? 1.2 : 0), w: Hex = i % 3 === 1 ? W.langit : W.putih
-    cat.prisma(w, [[u, 0.18], [u + 1.9, 0.18], [u + 2.4, 0.7], [u + 2.4, 1.75], [u, 1.75]], -12.9, -11.2, 'xy', { r: 0.03, kelas: KELAS.polos, kasar: 0.35 })
-    cat.kotak(W.baja, u - 0.05, u + 1.95, 0.08, 0.18, -12.95, -11.15).kotak(W.biru, u + 0.12, u + 2.28, 1.1, 1.24, -11.2, -11.17, { r: 0, kasar: 0.4 })
-    for (const q of [0.1, 0.8, 1.5]) cat.kotak(W.baja, u + q, u + q + 0.04, 0.2, 1.72, -11.2, -11.16, { r: 0.008 })
-  }
+  // Muka kaca aula: setinggi orang saja, supaya karusel dan orangnya terlihat jelas dari depan
+  const H = 2.9, batas = [-x, ...PINTU_DEPAN.flatMap((p) => [p - SETENGAH_PINTU, p + SETENGAH_PINTU]), X_AULA]
+  for (let i = 0; i < batas.length; i += 2) { pagarKaca(cat, kaca, 'x', batas[i]!, batas[i + 1]!, z - 0.15, H, 2.2); cat.kotak(W.biru, batas[i]!, batas[i + 1]!, H + 0.02, H + 0.1, z - 0.23, z - 0.07, { r: 0.01, kasar: 0.4 }) }
   // Kolom ramping tiap 8 m, melebar di puncak
   for (let u = -x; u <= x + 0.01; u += 8) for (const q of [z + 0.15, 2, -8]) {
-    if ((u < X_LAYANAN && q === 2) || (u === -4 && q === -8)) continue // di dalam ruang layanan, dan di depan tabung koper
+    if (u === -4 && q === -8) continue // di depan tabung koper
     const c = u === -x ? u + 0.3 : u
     cat.batang(W.putih, [c, 0, q], [c, T_L1 - 0.7, q], 0.2, 20, {}, 0.16).batang(W.putih, [c, T_L1 - 0.7, q], [c, T_L1, q], 0.16, 20, {}, 0.5).batang(W.biru, [c, 0, q], [c, 0.14, q], 0.22, 20, { kasar: 0.4 })
   }
   // Pintu timur untuk kereta koper: tiang belang di sisi dalam jalur
   const j = denah.jalan('traktor'), a = j.titikSudut.at(-1)![1] - j.lebar / 2 - 0.25
   for (let i = 0; i < 4; i++) cat.kotak(i % 2 ? W.tua : W.kuning, x + 0.1, x + 0.3, i * 0.3, (i + 1) * 0.3, a - 0.1, a + 0.1, { r: 0.012 })
-  pagarKaca(cat, kaca, 'z', -z, a - 0.2, x + 0.2, 1.1)
+  // terbuka di jalan masuk kereta datang dan jalan keluarnya bersama forklift
+  for (const [p, q] of [[-z, -13.8], [-11.2, -7.6], [-3.4, a - 0.2]] as const) pagarKaca(cat, kaca, 'z', p, q, x + 0.2, 1.1)
+  for (const q of [-13.8, -11.2, -7.6, -3.4]) for (let i = 0; i < 3; i++) cat.kotak(i % 2 ? W.tua : W.kuning, x + 0.1, x + 0.3, i * 0.38, (i + 1) * 0.38, q - 0.1, q + 0.1, { r: 0.012 })
   return { cat, kaca, alas }
 }
 

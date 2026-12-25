@@ -39,11 +39,6 @@ function geometriStatis(): BufferGeometry {
     ...[sortirB.x0 + 0.045, sortirB.x1 - 0.045].map((x) => kotak(WARNA.putih, x, sortirB.h - 0.24, ZS, 0.09, 0.28, sortirB.z1 - sortirB.z0)),
   ]
   isi.push(kotakBenda(meja, WARNA.putih, meja.h - 0.08, 0.08), ...[meja.x0 + 0.15, meja.x1 - 0.15].map((x) => kotak(WARNA.baja, x, 0, tengahZ(meja), 0.08, meja.h - 0.08, meja.z1 - meja.z0 - 0.2)))
-  // Ruang operator: dinding rendah dengan pintu di timur, meja, dan dua layar
-  const o = denah.benda('ruang-operator'), t = 0.12, ox = o.x1 - o.x0, oz = o.z1 - o.z0
-  isi.push(kotak(WARNA.putih, tengahX(o), 0, o.z0 + t / 2, ox, o.h, t), kotak(WARNA.putih, tengahX(o), 0, o.z1 - t / 2, ox, o.h, t), kotak(WARNA.putih, o.x0 + t / 2, 0, tengahZ(o), t, o.h, oz),
-    kotak(WARNA.putih, o.x1 - t / 2, 0, o.z0 + oz * 0.3, t, o.h, oz * 0.6), kotak(WARNA.sisi, tengahX(o) - 0.5, 0, o.z0 + 0.6, ox * 0.6, 0.75, 0.7))
-  for (const s of [-1.2, 0, 1.2]) isi.push(kotak(WARNA.tua, tengahX(o) - 0.5 + s, 0.8, o.z0 + 0.4, 0.8, 0.45, 0.06))
   // Batang henti belang di ujung tiap cabang, dan papan kecil di atasnya
   for (const c of CABANG) for (let i = 0; i < 4; i++) isi.push(kotak(i % 2 ? WARNA.tua : WARNA.kuning, c.x0 + 0.14 + i * 0.275, c.h - 0.02, c.z1 - 0.03, 0.27, 0.09, 0.07, 0.012))
   // Garis tepi jalur kereta
@@ -106,15 +101,15 @@ function geometriTabung(): { kaca: BufferGeometry; rangka: BufferGeometry } {
 
 /** Pengganti sebelum xray-koper.glb termuat; titik asal di lantai, tengah tapak. */
 const geometriXray = () => { const px = mesin.x1 - mesin.x0, pz = mesin.z1 - mesin.z0; return gabung([kotak(WARNA.putih, 0, 0.12, 0, px - 0.4, mesin.h - 0.12, pz, 0.1), kotak(WARNA.biru, 0, 0.1, 0, 0.34, mesin.h, pz + 0.06, 0.05), ...[-1, 1].map((s) => kotak(WARNA.karet, s * (px / 2 - 0.2), 0.8, 0, 0.1, 0.75, 1.1, 0.02))]) }
-const geometriTraktor = () => gabung([kotak(WARNA.putih, 0, 0.25, 0, 2.8, 0.6, 1.36, 0.08), kotak(WARNA.putih, -0.38, 1.9, 0, 1.75, 0.07, 1.36, 0.03), ...[-1.1, 0.42].flatMap((x) => [-0.6, 0.6].map((z) => kotak(WARNA.putih, x, 0.8, z, 0.06, 1.12, 0.06))), ...[-0.88, 0.92].map((x) => kotak(WARNA.karet, x, 0, 0, 0.56, 0.5, 1.3, 0.1))])
+export const geometriTraktor = () => gabung([kotak(WARNA.putih, 0, 0.25, 0, 2.8, 0.6, 1.36, 0.08), kotak(WARNA.putih, -0.38, 1.9, 0, 1.75, 0.07, 1.36, 0.03), ...[-1.1, 0.42].flatMap((x) => [-0.6, 0.6].map((z) => kotak(WARNA.putih, x, 0.8, z, 0.06, 1.12, 0.06))), ...[-0.88, 0.92].map((x) => kotak(WARNA.karet, x, 0, 0, 0.56, 0.5, 1.3, 0.1))])
 
-const geometriKoper = () => gabung([
+export const geometriKoper = () => gabung([
   kotak(WARNA.putih, 0, 0.02, 0, UKURAN.panjang - 0.04, UKURAN.tinggi - 0.02, UKURAN.lebar, 0.06, true),
   ...[-0.12, 0, 0.12].map((z) => kotak(WARNA.sisi, -0.01, UKURAN.tinggi - 0.015, z, UKURAN.panjang * 0.8, 0.015, 0.03, 0.006, true)),
   kotak(WARNA.karet, UKURAN.panjang / 2 - 0.03, 0.1, 0, 0.05, 0.07, 0.2, 0.015), ...[-0.17, 0.17].map((z) => kotak(WARNA.karet, -UKURAN.panjang / 2 + 0.03, 0.02, z, 0.06, 0.08, 0.06, 0.02)),
 ])
 /** Model Blender berdiri (tinggi di y); direbahkan dan disamakan ukurannya. */
-function rebahkan(asalnya: BufferGeometry): BufferGeometry {
+export function rebahkan(asalnya: BufferGeometry): BufferGeometry {
   const g = asalnya.clone()
   g.applyMatrix4(new Matrix4().makeRotationZ(-Math.PI / 2))
   g.computeBoundingBox()

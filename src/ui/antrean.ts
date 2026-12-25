@@ -1,3 +1,5 @@
+import { cacah, jumlahAntre } from '../adegan/baca'
+import { koperTertinggal, orangTerlambat } from '../adegan/tertinggal'
 import type { Rekaman } from '../mesin/tipe'
 
 /** Hitungan antrean dari rekaman, dipakai bersama titik di adegan 3D dan denah 2D supaya angkanya sama. */
@@ -7,17 +9,21 @@ export function susunTunggu(r: Rekaman, dari: 'antre-checkin' | 'antre-keamanan'
   const a = r.waktu[dari], b = r.waktu[sampai], i = Array.from({ length: r.jumlah }, (_, k) => k).filter((k) => a[k]! >= 0 && b[k]! >= 0).sort((x, y) => a[x]! - a[y]!)
   return { masuk: Float64Array.from(i, (k) => a[k]!), lama: Float64Array.from(i, (k) => b[k]! - a[k]!) }
 }
-/** Menit antre: rata-rata lima orang terakhir yang masuk antrean dalam 10 menit terakhir; 0 bila tidak ada. */
-export function menitAntre(q: Tunggu, t: number): number {
-  let lo = 0, hi = q.masuk.length
-  while (lo < hi) { const m = (lo + hi) >> 1; if (q.masuk[m]! <= t) lo = m + 1; else hi = m }
-  let n = 0, s = 0
-  for (let k = lo - 1; k >= 0 && n < 5 && q.masuk[k]! > t - 600; k--) { s += q.lama[k]!; n++ }
-  return n ? s / n / 60 : 0
+/** Menit: tunggu paling lama (sampai dilayani) di antara orang yang sedang mengantre; 0 bila antreannya kosong. */
+export function tungguTerlama(q: Tunggu, t: number): number {
+  let m = 0
+  for (let k = cacah(q.masuk, t) - 1; k >= 0; k--) if (q.masuk[k]! + q.lama[k]! > t) m = Math.max(m, q.lama[k]!)
+  return m / 60
+}
+/** Orang yang sedang mengantre pada tiap menit sepanjang pagi. */
+export interface SeriAntrean { checkin: Uint16Array; keamanan: Uint16Array; puncak: number }
+export function seriAntrean(r: Rekaman): SeriAntrean {
+  const n = Math.ceil(Math.max(21600, r.akhir) / 60) + 2
+  const isi = (tempat: 'checkin' | 'keamanan') => Uint16Array.from({ length: n }, (_, m) => jumlahAntre(r, tempat, m * 60))
+  const checkin = isi('checkin'), keamanan = isi('keamanan')
+  return { checkin, keamanan, puncak: Math.max(...checkin, ...keamanan) }
 }
 /** Orang yang sudah sampai di ruang tunggu setelah gate-nya ditutup. */
-export function jumlahTerlambat(r: Rekaman, t: number): number {
-  let n = 0
-  for (let i = 0; i < r.jumlah; i++) if (r.terlambat[i] && r.waktu.tunggu[i]! <= t) n++
-  return n
-}
+export const jumlahTerlambat = (r: Rekaman, t: number) => cacah(orangTerlambat(r), t)
+/** Koper yang sudah ditinggal keretanya. */
+export const jumlahKoperTertinggal = (r: Rekaman, t: number) => cacah(koperTertinggal(r), t)

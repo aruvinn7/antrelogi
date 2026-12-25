@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { buatLalu, letakLalu, letakLayanan } from '../../src/adegan/bagian/kendaraan'
 import { RUTE } from '../../src/adegan/bagian/apron'
 import { LAMPU_SOROT } from '../../src/adegan/prosedural/rencana-jalan'
-import { PETAK_PARKIR } from '../../src/adegan/bagian/jalan'
+import { PETAK_PARKIR, TUNGGU_HALTE } from '../../src/adegan/bagian/jalan'
 import { letakKendaraan, susunKendaraan, type Letak } from '../../src/adegan/prosedural/jadwal-kendaraan'
 import { buatRekaman } from '../../src/mesin/rekaman'
 import { KENDALI_AWAL } from '../../src/mesin/tipe'
@@ -44,7 +44,7 @@ it('lalu lintas latar dan parkir tidak tumpang tindih', () => {
   const lalu = buatLalu()
   expect(lalu.length).toBeGreaterThanOrEqual(6); expect(lalu.length).toBeLessThanOrEqual(12)
   for (let t = 0; t < 120; t += 0.25) expect(hitungTumpang(lalu.flatMap((l) => { letakLalu(l, t, L); return L.larut < 1 ? [{ x: L.x, z: L.z, arah: L.arah, jenis: l.jenis }] : [] })), `t ${t}`).toBe(0)
-  expect(hitungTumpang(PETAK_PARKIR.map((p) => ({ ...p, jenis: 2 })))).toBe(0)
+  expect(hitungTumpang([...PETAK_PARKIR.map((p) => ({ ...p, jenis: 2 })), ...TUNGGU_HALTE.map((p) => ({ ...p, arah: 0 }))])).toBe(0)
 })
 it('kendaraan layanan apron jauh dari jalur kereta koper dan lampu sorot, dan tidak saling menyentuh', () => {
   const M: Letak = { ...L }, zKereta = Math.max(...RUTE.flatMap((r) => r.titikSudut.map((p) => p[1])))

@@ -12,7 +12,8 @@ export const BATAS = {
 
 export const PRESET: { id: string; nama: string; kendali: Kendali }[] = [
   { id: 'biasa', nama: 'Pagi biasa', kendali: KENDALI_AWAL },
-  { id: 'perbaikan', nama: 'Setelah perbaikan', kendali: KENDALI_PERBAIKAN },
+  { id: 'jadwal', nama: 'Jadwal petugas baru', kendali: { ...KENDALI_AWAL, jadwal: 'gelombang' } },
+  { id: 'perbaikan', nama: 'Jadwal baru + tempat baki', kendali: KENDALI_PERBAIKAN },
   { id: 'mudik', nama: 'Musim mudik', kendali: { ...KENDALI_AWAL, penumpangPersen: 130 } },
   { id: 'tambah', nama: 'Tambah satu petugas', kendali: { ...KENDALI_AWAL, loket: 7 } },
 ]
@@ -55,5 +56,6 @@ export const teksSimulator = {
   menghitung: 'Menghitung…',
   gagal: 'Simulasi gagal dihitung.',
   gagalLama: 'Simulasi gagal dihitung. Hasil terakhir masih ditampilkan.',
+  bakiTambahan: 'Tempat baki tambahan dianggap tidak butuh petugas baru.',
   loketPenuh: 'Semua loket sudah buka',
 }

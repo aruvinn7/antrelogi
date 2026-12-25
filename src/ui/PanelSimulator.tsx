@@ -18,7 +18,7 @@ export function PanelSimulator() {
   const preset = presetCocok(kendali)
   const awal = samaKendali(kendali, KENDALI_AWAL)
   return (
-    <Lembar kelas="simulator" penuhAwal>
+    <Lembar kelas="simulator">
       {(perkecil) => (
         <>
           <h1 className="judul kecilan" ref={ref} tabIndex={-1}>
@@ -83,6 +83,7 @@ function Kontrol({ k }: { k: Kendali }) {
       {penuh ? <p className="kecil">{teksSimulator.loketPenuh}</p> : null}
       <Hitungan nama="Jalur keamanan buka" bidang="jalur" nilai={k.jalur} />
       <Hitungan nama="Tempat baki per jalur" bidang="baki" nilai={k.baki} />
+      {k.baki > KENDALI_AWAL.baki ? <p className="kecil">{teksSimulator.bakiTambahan}</p> : null}
     </div>
   )
 }

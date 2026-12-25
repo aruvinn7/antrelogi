@@ -1,5 +1,6 @@
 import { BufferGeometry, Float32BufferAttribute, Uint32BufferAttribute } from 'three'
 import { denah, TAPAK } from '../denah'
+import { rakit } from '../rakit'
 import { mulus, simplex } from './kebisingan'
 
 export const SEED = 7
@@ -14,10 +15,11 @@ export const jarakKotak = (b: { x0: number; x1: number; z0: number; z1: number }
 export function jarakRuas(p: readonly (readonly [number, number])[], x: number, z: number): number {
   let d = Infinity
   for (let i = 1; i < p.length; i++) {
-    const [ax, az] = p[i - 1]!, [bx, bz] = p[i]!, ux = bx - ax, uz = bz - az, l = ux * ux + uz * uz, k = l ? Math.min(1, Math.max(0, ((x - ax) * ux + (z - az) * uz) / l)) : 0
-    d = Math.min(d, Math.hypot(x - ax - ux * k, z - az - uz * k))
+    const P = p[i - 1]!, Q = p[i]!, ax = P[0], az = P[1], ux = Q[0] - ax, uz = Q[1] - az, l = ux * ux + uz * uz, k = l ? Math.min(1, Math.max(0, ((x - ax) * ux + (z - az) * uz) / l)) : 0
+    const dx = x - ax - ux * k, dz = z - az - uz * k
+    d = Math.min(d, dx * dx + dz * dz)
   }
-  return d
+  return Math.sqrt(d)
 }
 
 /** Di dalam tapak; bangunan kota di luar tepi maket tidak digambar. */
@@ -51,17 +53,31 @@ export function jarakBangunan(x: number, z: number): number {
   for (const g of garisT) d = Math.min(d, jarakRuas(g, x, z))
   return d
 }
+/** Kotak yang menahan bukit; cukup diperiksa sampai 6 m. */
+const KOTAK = [...T, ...TROTOAR, PELATARAN.timur, DEPAN].flatMap((b) => [b.x0, b.x1, b.z0, b.z1])
+/** Sama dengan jarakBangunan, tetapi berhenti di 6 m (di atasnya topeng tetap 1) dan begitu bukitnya pasti nol. */
+function jarakDekat(x: number, z: number): number {
+  let d = 36
+  for (let i = 0; i < KOTAK.length; i += 4) {
+    const a = KOTAK[i]! - x, b = x - KOTAK[i + 1]!, c = KOTAK[i + 2]! - z, e = z - KOTAK[i + 3]!, u = a > 0 ? a : b > 0 ? b : 0, w = c > 0 ? c : e > 0 ? e : 0, q = u * u + w * w
+    if (q < d) { if (q <= 1.44) return 0; d = q }
+  }
+  d = Math.min(Math.sqrt(d), Math.max(0, Math.hypot(x - PUTARAN.x, z - PUTARAN.z) - PUTARAN.r))
+  for (const g of garisT) d = Math.min(d, jarakRuas(g, x, z))
+  return d
+}
 /** Bukit landai: simplex 2 oktaf (28 dan 11 m) x topeng jarak bangunan (sampai 6 m) x tepi maket. */
 export function tinggiTanah(x: number, z: number): number {
   const tepi = Math.min(x - ALAS.x0, ALAS.x1 - x, z - ALAS.z0, ALAS.z1 - z)
-  const topeng = mulus(1.2, 6, jarakBangunan(x, z)) * mulus(0, 5, tepi)
+  if (tepi <= 0) return Y_TANAH
+  const topeng = mulus(1.2, 6, jarakDekat(x, z)) * mulus(0, 5, tepi)
   if (topeng <= 0) return Y_TANAH
   const h = 0.5 + 0.5 * (h1(x / 28, z / 28) * 0.72 + h2(x / 11, z / 11) * 0.28)
   return Y_TANAH + TINGGI_MAKS * topeng * mulus(0.12, 0.9, h)
 }
 
 /** Kisi tanah. Warnanya dari tekstur makro; warna verteks hanya sedikit menggelapkan lereng. `jenis` = MUKA.kebun di bahan-luar.ts. */
-export function buatTanah(langkah: number, jenis = 3): BufferGeometry {
+export const buatTanah = rakit('sekitar.tanah', (langkah: number, jenis: number = 3): BufferGeometry => {
   const bagi = (a: number, b: number) => { const n = Math.round((b - a) / langkah); return Array.from({ length: n + 1 }, (_, i) => a + ((b - a) * i) / n) }
   const xs = bagi(ALAS.x0, ALAS.x1), zs = bagi(ALAS.z0, ALAS.z1), nx = xs.length, nz = zs.length
   const pos = new Float32Array(nx * nz * 3), nor = new Float32Array(nx * nz * 3), col = new Float32Array(nx * nz * 3), idx: number[] = []
@@ -78,4 +94,4 @@ export function buatTanah(langkah: number, jenis = 3): BufferGeometry {
   g.setAttribute('position', new Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new Float32BufferAttribute(nor, 3)); g.setAttribute('color', new Float32BufferAttribute(col, 3)); g.setAttribute('aData', new Float32BufferAttribute(data, 4))
   g.setIndex(new Uint32BufferAttribute(idx, 1)); g.computeBoundingSphere()
   return g
-}
+}, [[2]])
