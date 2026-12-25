@@ -1,4 +1,5 @@
 /** Keadaan bersama antarmuka. WadahAdegan meneruskannya ke adegan 3D lewat PropsAdegan. */
+import type { Musim } from './adegan/tipe'
 import { create } from 'zustand'
 import { buatNaskah, type BagianMetode, type Lantai, type PosId, type PosTur } from './konten/naskah'
 import { samaKendali } from './konten/simulator'
@@ -18,6 +19,7 @@ export interface Keadaan {
   /** pos aktif; adegan mengarahkan kamera ke sini saat halaman = 'tur' */
   pos: PosId
   lantai: Lantai
+  musim: Musim
   /** indeks pilihan pengunjung, atau 'lewati' */
   tebakan: Partial<Record<PosTur, number | 'lewati'>>
   /** id OpsiSakelar yang dipilih di tiap pos */
@@ -55,8 +57,17 @@ export interface Keadaan {
 const gerakDikurangi = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
 const JAM_PEMBUKA = 6600 // 05.50, saat paling ramai
 
+const KUNCI_MUSIM = 'antrelogi-musim'
+function bacaMusim(): Musim {
+  try {
+    return localStorage.getItem(KUNCI_MUSIM) === 'gugur' ? 'gugur' : 'semi'
+  } catch {
+    return 'semi'
+  }
+}
+
 export const keadaanAwal: Keadaan = {
-  halaman: 'tur', bagian: null, pos: 'ringkasan', lantai: 'keduanya', tebakan: {}, sakelar: {},
+  halaman: 'tur', bagian: null, pos: 'ringkasan', lantai: 'keduanya', musim: bacaMusim(), tebakan: {}, sakelar: {},
   kendali: KENDALI_AWAL, riwayat: [], sisi: 'awal', hasilAwal: null, hasil: null, hasilUntuk: null, statusHasil: 'siap',
   rekaman: null, statusRekaman: 'siap', rekamanAwal: null, jam: JAM_PEMBUKA, jeda: gerakDikurangi, bukti: null, gerakDikurangi,
   mode3d: 'memuat', pintasan: true, pesan: null,
@@ -100,6 +111,14 @@ export const putarBukti = (pos: PosTur) => atur({ bukti: pos })
 /** Jamnya tetap, supaya kondisi yang berbeda dibandingkan pada saat yang sama. Koper diikuti lagi dari awal. */
 export const aturSakelar = (pos: PosTur, id: string) => atur((s) => ({ sakelar: { ...s.sakelar, [pos]: id }, ...(pos === 'koper' ? { bukti: pos } : {}) }))
 export const aturLantai = (lantai: Lantai) => atur({ lantai })
+export function aturMusim(musim: Musim) {
+  atur({ musim })
+  try {
+    localStorage.setItem(KUNCI_MUSIM, musim)
+  } catch {
+    /* penyimpanan diblokir: hanya berlaku selama halaman terbuka */
+  }
+}
 
 export function ubahKendali(ubah: Partial<Kendali>) {
   const { kendali, riwayat } = baca()

@@ -17,7 +17,7 @@ const alat = (): Alat => {
   const b = new MeshStandardMaterial()
   return { bahan: { ambil: () => b, buang() {} }, aset: { geometri: async () => null, buang() {} }, mutu: 'sedang', pilihPos() {} } as unknown as Alat
 }
-const bingkai = (t: number, rekaman: Bingkai['rekaman']): Bingkai => ({ t, laju: 15, rekaman, angkat: 0, yLantai2: 7, pos: 'keamanan', tampilan: 'keduanya', lihatL1: 1, lihatL2: 1, ppm: 57, lod: 0, kamera: new OrthographicCamera(), kurangiGerak: false })
+const bingkai = (t: number, rekaman: Bingkai['rekaman']): Bingkai => ({ t, laju: 15, rekaman, angkat: 0, atap: 0, musim: 0, angin: 0, yLantai2: 7, pos: 'keamanan', tampilan: 'keduanya', lihatL1: 1, lihatL2: 1, ppm: 57, lod: 0, kamera: new OrthographicCamera(), kurangiGerak: false })
 
 describe.each(KASUS)('baki: %s', (_, kendali, seed, coba) => {
   const r = buatRekaman(kendali, seed, coba), j = susunBaki(r), w = r.waktu

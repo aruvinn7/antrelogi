@@ -10,6 +10,8 @@ import { buatJalan } from './bagian/jalan'
 import { buatKendaraan } from './bagian/kendaraan'
 import { buatSekitar } from './bagian/sekitar'
 import { buatApron } from './bagian/apron'
+import { buatAtap } from './bagian/atap'
+import { buatMaket } from './bagian/maket'
 import type { PembuatBagian } from './tipe'
 
 /** Lantai tempat bagian dipasang. 'L2' = y dihitung dari muka lantai 2; 'T' dari tanah. */
@@ -19,6 +21,8 @@ export const DAFTAR: readonly { nama: string; lantai: 'L1' | 'L2' | 'T'; buat: P
   { nama: 'kendaraan', lantai: 'T', buat: buatKendaraan },
   { nama: 'apron', lantai: 'T', buat: buatApron },
   { nama: 'gedung', lantai: 'T', buat: buatGedung },
+  { nama: 'atap', lantai: 'T', buat: buatAtap },
+  { nama: 'maket', lantai: 'T', buat: buatMaket },
   { nama: 'lantai1', lantai: 'T', buat: buatLantai1 },
   { nama: 'lantai2', lantai: 'L2', buat: buatLantai2 },
   { nama: 'pembatas', lantai: 'T', buat: buatPembatas },

@@ -2,6 +2,7 @@ import type { BufferGeometry, Group, Material, OrthographicCamera, WebGLRenderer
 import type { Rekaman } from '../mesin/tipe'
 
 export type Tampilan = 'keduanya' | 'lantai1' | 'lantai2'
+export type Musim = 'semi' | 'gugur'
 export type Pos = 'ringkasan' | 'datang' | 'checkin' | 'jadwal' | 'keamanan' | 'koper' | 'gate'
 export type Mutu = 'rendah' | 'sedang' | 'tinggi'
 
@@ -16,6 +17,12 @@ export interface Bingkai {
   pos: Pos
   tampilan: Tampilan
   lihatL1: number; lihatL2: number   // 0..1, untuk memudarkan lantai
+  /** 0 = atap terbuka, 1 = atap terpasang (tampilan 'keduanya'); berjalan linear selama LAMA_ATAP, haluskan sendiri */
+  atap: number
+  /** 0 = musim semi, 1 = musim gugur; berjalan linear selama LAMA_MUSIM */
+  musim: number
+  /** detik nyata untuk gerak suasana (daun, awan, burung); berhenti saat jam dijeda atau gerak dikurangi */
+  angin: number
   ppm: number               // piksel per meter, dari zoom TUJUAN
   lod: 0 | 1 | 2            // sudah memakai histeresis; dihitung Panggung
   kamera: OrthographicCamera
@@ -47,6 +54,7 @@ export interface PropsAdegan {
   tampilan: Tampilan
   pos: Pos
   jam: { t: number; laju: number }   // objek tetap, diubah di tempat; bukan state React
+  musim?: Musim             // bawaan 'semi'
   kurangiGerak: boolean
   onSiap(): void
   onGagal(alasan: 'webgl' | 'muat' | 'hilang'): void

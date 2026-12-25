@@ -1,5 +1,6 @@
 import type { MouseEvent, ReactNode } from 'react'
-import { aturLantai, gunakanKeadaan } from '../keadaan'
+import type { Musim } from '../adegan/tipe'
+import { aturLantai, aturMusim, gunakanKeadaan } from '../keadaan'
 import { cariIstilah } from '../konten/glosarium'
 import { polos, type AngkaBesar, type Lantai } from '../konten/naskah'
 import { bukaDialog } from './dialogKeadaan'
@@ -91,10 +92,26 @@ const PILIHAN_LANTAI: { id: Lantai; label: string }[] = [
   { id: 'l2', label: 'Lantai 2' },
   { id: 'l1', label: 'Lantai 1' },
 ]
+const PILIHAN_MUSIM: { id: Musim; label: string; d: string }[] = [
+  { id: 'semi', label: 'Semi', d: 'M10 8.2c-2.6-3.9-.6-6 0-6.4.6.4 2.6 2.5 0 6.4M8.3 9.4C3.8 10.7 2.4 8.2 2.2 7.5c.6-.4 3.3-1.5 6.1 1.9M8.9 11.5c-.1 4.7-2.9 5.1-3.7 5-.2-.7-.4-3.5 3.7-5M11.1 11.5c4.1 1.5 3.9 4.3 3.7 5-.8.1-3.6-.3-3.7-5M11.7 9.4c2.8-3.4 5.5-2.3 6.1-1.9-.2.7-1.6 3.2-6.1 1.9M10 11.6a1.6 1.6 0 1 0 0-3.2 1.6 1.6 0 0 0 0 3.2' },
+  { id: 'gugur', label: 'Gugur', d: 'M10 18v-5M10 1.8l1.7 3.3 2.4-1-.6 4 3.9-.4-1.8 3.1 1.6 1.3-4.6 1.5.2 1.4L10 13.6l-2.8 1.4.2-1.4-4.6-1.5 1.6-1.3-1.8-3.1 3.9.4-.6-4 2.4 1z' },
+]
+/** Pilihan di pojok kanan atas adegan: musim, lalu lantai. */
 export function PemilihLantai() {
   const lantai = gunakanKeadaan((s) => s.lantai)
+  const musim = gunakanKeadaan((s) => s.musim)
   return (
     <div className="pemilih-lantai">
+      <div className="segmen pemilih-musim" role="group" aria-label="Musim">
+        {PILIHAN_MUSIM.map((m) => (
+          <button key={m.id} type="button" aria-label={`Musim ${m.label.toLowerCase()}`} title={`Musim ${m.label.toLowerCase()}`} aria-pressed={m.id === musim} onClick={() => aturMusim(m.id)}>
+            <svg viewBox="0 0 20 20" width="19" height="19" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" strokeLinecap="round">
+              <path d={m.d} />
+            </svg>
+            <span>{m.label}</span>
+          </button>
+        ))}
+      </div>
       <Segmen label="Lantai yang ditampilkan" pilihan={PILIHAN_LANTAI} nilai={lantai} ubah={aturLantai} />
     </div>
   )

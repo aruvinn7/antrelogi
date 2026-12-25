@@ -8,7 +8,7 @@ import type { Alat, Bingkai } from '../../src/adegan/tipe'
 const bahan = new Map<string, Material>()
 const alat = { bahan: { ambil: (n: string) => { let m = bahan.get(n); if (!m) bahan.set(n, (m = new MeshStandardMaterial())); return m }, buang() {} }, aset: { geometri: async () => null, buang() {} } } as unknown as Alat
 const kamera = new OrthographicCamera()
-const bingkai = (u: Partial<Bingkai>): Bingkai => ({ t: 0, laju: 1, rekaman: null, angkat: 0, yLantai2: 7, pos: 'ringkasan', tampilan: 'keduanya', lihatL1: 1, lihatL2: 1, ppm: 20, lod: 1, kamera, kurangiGerak: false, ...u })
+const bingkai = (u: Partial<Bingkai>): Bingkai => ({ t: 0, laju: 1, rekaman: null, angkat: 0, atap: 0, musim: 0, angin: 0, yLantai2: 7, pos: 'ringkasan', tampilan: 'keduanya', lihatL1: 1, lihatL2: 1, ppm: 20, lod: 1, kamera, kurangiGerak: false, ...u })
 const arahkan = (x: number, z: number) => { kamera.position.set(x, 60, z); kamera.lookAt(0, 0, 0); kamera.updateMatrixWorld() }
 
 describe('gedung', () => {

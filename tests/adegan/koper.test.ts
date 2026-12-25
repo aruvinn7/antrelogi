@@ -153,7 +153,7 @@ describe('bagian koper', () => {
     const b = buatKoper({ bahan: { ambil: () => m, buang() {} }, aset: { geometri: async () => null, buang() {} } } as unknown as Alat)
     const r = buatRekaman(KENDALI_AWAL, 16)
     b.rekaman!(r)
-    const bingkai: Bingkai = { t: 6000, laju: 30, rekaman: r, angkat: 0, yLantai2: 7, pos: 'koper', tampilan: 'keduanya', lihatL1: 1, lihatL2: 1, ppm: 42, lod: 1, kamera: new OrthographicCamera(), kurangiGerak: false }
+    const bingkai: Bingkai = { t: 6000, laju: 30, rekaman: r, angkat: 0, atap: 0, musim: 0, angin: 0, yLantai2: 7, pos: 'koper', tampilan: 'keduanya', lihatL1: 1, lihatL2: 1, ppm: 42, lod: 1, kamera: new OrthographicCamera(), kurangiGerak: false }
     b.perbarui!(bingkai)
     expect((b.akar.getObjectByName('koper-bawah') as InstancedMesh).count).toBeGreaterThan(5)
     expect((b.akar.getObjectByName('kereta') as InstancedMesh).count).toBeGreaterThanOrEqual(5)

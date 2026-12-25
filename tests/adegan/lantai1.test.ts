@@ -8,7 +8,7 @@ import type { Alat, Bingkai } from '../../src/adegan/tipe'
 
 const bahan = new Map<string, Material>()
 const alat = (mutu: Alat['mutu']) => ({ mutu, bahan: { ambil: (n: string) => { let m = bahan.get(n); if (!m) bahan.set(n, (m = new MeshStandardMaterial())); return m }, buang() {} }, aset: { geometri: async () => null, buang() {} } }) as unknown as Alat
-const bingkai = (t: number): Bingkai => ({ t, laju: 1, rekaman: null, angkat: 0, yLantai2: 7, pos: 'koper', tampilan: 'lantai1', lihatL1: 1, lihatL2: 0, ppm: 20, lod: 1, kamera: new OrthographicCamera(), kurangiGerak: false })
+const bingkai = (t: number): Bingkai => ({ t, laju: 1, rekaman: null, angkat: 0, atap: 0, musim: 0, angin: 0, yLantai2: 7, pos: 'koper', tampilan: 'lantai1', lihatL1: 1, lihatL2: 0, ppm: 20, lod: 1, kamera: new OrthographicCamera(), kurangiGerak: false })
 const hitung = (mutu: Alat['mutu']) => {
   const mula = performance.now(), b = buatLantai1(alat(mutu)), lama = performance.now() - mula
   let gambar = 0, segitiga = 0

@@ -2,7 +2,7 @@
  * Tangkapan layar adegan.
  *   node scripts/potret.mjs --pos checkin --t 05.30 --keluaran C:/tmp/a.png
  *   node scripts/potret.mjs                      semua pos, 1920x1080 dan 390x844, ke folder sementara
- * Pilihan: --tampilan --lebar --tinggi --dpr --port --url (server yang sudah jalan) --gpu amd|rtx
+ * Pilihan: --tampilan --musim semi|gugur --lebar --tinggi --dpr --port --url (server yang sudah jalan) --gpu amd|rtx
  *          --bagian orang,lantai2  --rangka  --mutu  --antrean satu  --jadwal gelombang  --jalur 1..4  --baki 1..4  --folder
  */
 import { mkdirSync } from 'node:fs'
@@ -25,7 +25,7 @@ try {
     const h = await edge.newPage({ viewport: { width: lebar, height: tinggi }, deviceScaleFactor: Number(a.dpr ?? 1) })
     h.on('pageerror', (e) => { console.error('GALAT', e.message); process.exitCode = 1 })
     h.on('console', (m) => { if (['error', 'warning'].includes(m.type())) { console.error(m.type(), m.text().slice(0, 600)); if (m.type() === 'error') process.exitCode = 1 } })
-    const galat = await bukaAdegan(h, server.url, { pos, tampilan: a.tampilan, t: a.t, bagian: a.bagian, rangka: a.rangka, mutu: a.mutu, antrean: a.antrean, jadwal: a.jadwal, jalur: a.jalur, baki: a.baki, seed: a.seed })
+    const galat = await bukaAdegan(h, server.url, { pos, tampilan: a.tampilan, musim: a.musim, t: a.t, bagian: a.bagian, rangka: a.rangka, mutu: a.mutu, antrean: a.antrean, jadwal: a.jadwal, jalur: a.jalur, baki: a.baki, seed: a.seed })
     if (galat.length) { console.error('Bagian yang gagal dimuat:', galat.join('; ')); process.exitCode = 1 }
     catat('siap')
     await h.waitForLoadState('networkidle')

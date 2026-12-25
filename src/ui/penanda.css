@@ -67,6 +67,8 @@
 @container (max-height: 11rem) { .denah .keadaan { display: none; } }
 /* HP: satu baris tipis di tepi bawah supaya titik nomor 5 tidak tertutup; bidang sentuh tombolnya tetap 44 px */
 @media (max-width: 63.99rem) and (orientation: portrait) {
+  .kamera { bottom: 0.25rem; }
+  .kamera button { height: 2.25rem; }
   .panduan { bottom: 0.25rem; height: 2rem; padding: 0 0.25rem 0 0.75rem; gap: 0.5rem; border-radius: 1rem; }
   .panduan dl { display: flex; gap: 0.625rem; font-size: 0.8125rem; white-space: nowrap; }
   .panduan dl > div { gap: 0.25rem; }

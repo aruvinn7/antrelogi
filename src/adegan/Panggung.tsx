@@ -48,6 +48,10 @@ export interface PropsPanggung extends PropsAdegan {
 export interface AlatUji { renderer: WebGLRenderer; adegan: Scene; kamera: KameraAdegan; gelung: Gelung; /** gambar satu frame sekarang juga dan tunggu GPU selesai; ms */ gambar(): number; bingkai: Bingkai; tangga(): number; bagian: ReadonlyMap<string, Bagian> }
 
 const LAMA_LARUT = 0.3, TUNDA_LARUT = 0.2, TUNGGU_ASET = 12000
+/** Atap turun ke gedung, dan musim berganti, dalam sekian detik. */
+const LAMA_ATAP = 1.1, LAMA_MUSIM = 1.6
+/** Meja tempat maket berdiri: sedikit lebih gelap daripada kartu putih, hangat saat musim gugur. */
+const LATAR = { semi: new Color('#E6F0F7'), gugur: new Color('#F3ECE2') }
 const LANTAI_TAMPIL: Record<Tampilan, readonly [number, number]> = { keduanya: [1, 1], lantai1: [1, 0], lantai2: [1, 1] }
 
 interface Hidup { minta(): void; buang(): void }
@@ -71,7 +75,7 @@ function pasang(wadah: HTMLElement, hamparan: HTMLElement, props: { current: Pro
   const tangga = () => TANGGA[pengawas.tangga]!
   const rasio = () => Math.min(devicePixelRatio, rasioMaks, tangga().rasio)
 
-  const adegan = new Scene(); adegan.background = new Color('#FFFFFF')
+  const adegan = new Scene(); const latar = LATAR[props.current.musim ?? 'semi'].clone(); adegan.background = latar
   const kamera3 = new OrthographicCamera(), kamera = new KameraAdegan()
   const L1 = new Group(), L2 = new Group(), tanah = new Group()
   L1.name = 'L1'; L2.name = 'L2'; tanah.name = 'T'
@@ -97,7 +101,7 @@ function pasang(wadah: HTMLElement, hamparan: HTMLElement, props: { current: Pro
   alat.tunggu(bahan.siap)
 
   const awal = LANTAI_TAMPIL[p0.tampilan]
-  const b: Bingkai = { t: p0.jam.t, laju: 0, rekaman: null, angkat: 0, yLantai2: Y_LANTAI2, pos: p0.pos, tampilan: p0.tampilan, lihatL1: awal[0], lihatL2: awal[1], ppm: 1, lod: 2, kamera: kamera3, kurangiGerak: p0.kurangiGerak }
+  const b: Bingkai = { t: p0.jam.t, laju: 0, rekaman: null, angkat: 0, yLantai2: Y_LANTAI2, pos: p0.pos, tampilan: p0.tampilan, lihatL1: awal[0], lihatL2: awal[1], atap: p0.tampilan === 'keduanya' ? 1 : 0, musim: p0.musim === 'gugur' ? 1 : 0, angin: 0, ppm: 1, lod: 2, kamera: kamera3, kurangiGerak: p0.kurangiGerak }
   let tundaLarut = 0
   let siap = false, ikut = true, masukanTerakhir = performance.now()
 
@@ -158,6 +162,10 @@ function pasang(wadah: HTMLElement, hamparan: HTMLElement, props: { current: Pro
       }
       ubah = true
     }
+    const atap = b.tampilan === 'keduanya' ? 1 : 0, musim = p.musim === 'gugur' ? 1 : 0
+    if (b.atap !== atap) { const d = p.kurangiGerak ? 1 : dt / LAMA_ATAP; b.atap += Math.max(-d, Math.min(d, atap - b.atap)); ubah = true }
+    if (b.musim !== musim) { const d = p.kurangiGerak ? 1 : dt / LAMA_MUSIM; b.musim += Math.max(-d, Math.min(d, musim - b.musim)); latar.lerpColors(LATAR.semi, LATAR.gugur, b.musim); ubah = true }
+    if (p.jam.laju > 0 && !p.kurangiGerak) b.angin += dt
     if (kamera.langkah(dt)) ubah = true
     // Transisi di dalam bagian (larut, ganti LOD) butuh beberapa frame lagi sesudah perubahan terakhir
     if (ubah) gelung?.minta()
