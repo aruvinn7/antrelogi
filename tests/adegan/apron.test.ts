@@ -6,7 +6,6 @@ import { denah, type Titik } from '../../src/adegan/denah'
 import { JARAK_TUNGGU, jadwalKoper } from '../../src/adegan/gerak-koper'
 import { JADWAL_GATE, LAMA_BERANGKAT, LAMA_DATANG, LAMA_PULANG_TRAKTOR, BATANG, letakPendorong, letakPesawat, SIAP_LAGI, type LetakPesawat, type LetakTraktor } from '../../src/adegan/prosedural/gerak-apron'
 import { orangLuar, letakOrang } from '../../src/adegan/bagian/maket-orang'
-import { KELILING } from '../../src/adegan/bagian/kendaraan'
 import { KANTONG_ANGIN } from '../../src/adegan/bagian/maket-benda'
 import { LAMPU_SOROT } from '../../src/adegan/prosedural/rencana-jalan'
 import { BAWAAN } from '../../src/mesin/data'
@@ -43,7 +42,7 @@ const TETAP: (readonly T2[])[] = [
   // kepala garbarata, menara, dan yang berdiri di apron lebih tinggi daripada mesin
   ...denah.pesawat.z.map((z) => kotak(51.85, 56.1, z + SETENGAH_BADAN, z + 8.6)), ...[denah.benda('menara')].map((b) => kotak(b.x0, b.x1, b.z0, b.z1)), ...LAMPU_SOROT.map((l) => kotak(l.x - 1.2, l.x + 1.2, l.z - 1.2, l.z + 1.2)),
   kotak(KANTONG_ANGIN.x - 0.5, KANTONG_ANGIN.x + 3.2, KANTONG_ANGIN.z - 1.5, KANTONG_ANGIN.z + 1.5), kotak(59.4, 61.6, 24.4, 32.7),
-  kotak(Math.min(...KELILING.titikSudut.map((p) => p[0])) - 1.2, Math.max(...KELILING.titikSudut.map((p) => p[0])) + 1.2, 33.5, 55), ...[0, 1].flatMap((g) => garisGarbarata(g).slice(1).map((b, i) => { const a = garisGarbarata(g)[i]!; const dx = b.x - a.x, dz = b.z - a.z, l = Math.hypot(dx, dz), nx = (-dz / l) * 1.5, nz = (dx / l) * 1.5; return [[a.x + nx, a.z + nz], [b.x + nx, b.z + nz], [b.x - nx, b.z - nz], [a.x - nx, a.z - nz]] as const })),
+  kotak(43, 60, 33.5, 55) /* gudang kargo dan tempat truk */, ...[0, 1].flatMap((g) => garisGarbarata(g).slice(1).map((b, i) => { const a = garisGarbarata(g)[i]!; const dx = b.x - a.x, dz = b.z - a.z, l = Math.hypot(dx, dz), nx = (-dz / l) * 1.5, nz = (dx / l) * 1.5; return [[a.x + nx, a.z + nz], [b.x + nx, b.z + nz], [b.x - nx, b.z - nz], [a.x - nx, a.z - nz]] as const })),
 ]
 it('pesawat berangkat dan datang tanpa menembus garbarata, pesawat lain, menara, lampu, atau benda di apron', () => {
   for (const t of SIBUK) {

@@ -8,10 +8,12 @@ import { LAMPU_SOROT } from '../prosedural/rencana-jalan'
 import type { Rekaman } from '../../mesin/tipe'
 import { BENDA, MUKA, pinjamBahanLuar, rincikan, RINCI_PESAWAT } from '../prosedural/bahan-luar'
 import { bahanLarut, pasangLarut, tulisMatriks } from '../prosedural/bahan'
+import { letakKargo, letakKargoAwal, N_PETI } from '../prosedural/gerak-kargo'
 import { mulus } from '../prosedural/kebisingan'
 import { Penyusun } from '../prosedural/penyusun'
 import { rakit } from '../rakit'
 import type { PembuatBagian } from '../tipe'
+import { buatForkliftKargo, buatGarpuKargo, buatPetiKargo, buatTrukKargo, susunGudang, susunMarkaKargo } from './kargo'
 
 const A = denah.benda('apron'), PZ = denah.pesawat.z, HIDUNG = denah.pesawat.hidung, AMBANG = denah.pesawat.ambang, PANJANG = denah.pesawat.panjang
 export const Y_APRON = A.y0 + A.h
@@ -221,6 +223,7 @@ export const buatMuka = rakit('apron.muka', (): BufferGeometry => {
     for (const [q, r, s, t] of [[x0, x1, a, a + 0.12], [x0, x1, b, b + 0.12], [x0, x0 + 0.12, a, b], [x1 - 0.12, x1, a, b + 0.12]] as const) if (x1 > x0) p.rata('#DB4A36', q, r, s, t, m)
     for (const s of [-1, 1]) { p.rata('#FFCB52', HIDUNG + 14, HIDUNG + 15.1, z + s * 9.4 - 0.55, z + s * 9.4 + 0.55, m); p.rata('#73899A', HIDUNG + 14.2, HIDUNG + 14.9, z + s * 9.4 - 0.35, z + s * 9.4 + 0.35, m + 0.004) }
   }
+  susunMarkaKargo(p, m)
   return p.jadi('muka-apron')
 })
 /** Truk bahan bakar, tangga, peti muatan, dan lampu sorot. */
@@ -268,6 +271,7 @@ export const buatPerabot = rakit('apron.perabot', (): BufferGeometry => {
     p.tabung('#EEF2F4', x, z, y, y + 0.5, 0.5, 0.4, 14); p.tabung('#F7F9FA', x, z, y + 0.5, 15, 0.22, 0.12, 12); p.tabung('#FFFFFF', x, z, 14.9, 15.15, 0.9, 0.9, 18)
     for (let i = 0; i < 6; i++) { const m = new Matrix4().makeRotationY((i * Math.PI) / 3).setPosition(x, 14.8, z); p.bulat('#FFFFFF', 0.6, 1.2, -0.2, 0.15, -0.22, 0.22, 0.05, 1, { m }); p.kotak('#FFF6DC', 0.68, 1.12, -0.23, -0.19, -0.17, 0.17, { m, bawah: true, menyala: 0.6 }) }
   }
+  susunGudang(p, y)
   return p.jadi('perabot-apron')
 })
 const PANJANG_BAN = 9, NAIK_BAN = 1.75, SUDUT_BAN = Math.atan2(NAIK_BAN, PANJANG_BAN), Z_BAN = SETENGAH_BADAN - 0.45, Y_BAN = 0.85
@@ -363,6 +367,9 @@ export const buatApron: PembuatBagian = (alat) => {
   const pesawat = buat('pesawat', 2, pesawatCadangan(), badan), traktor = buat('traktor', MAKS_KERETA, kotakCadangan('traktor', '#6EC6F0'), larut), kereta = buat('kereta', MAKS_KERETA * GERBONG, kotakCadangan('kereta', '#FFCB52'), larut), benda = [pesawat, traktor, kereta], pemuat = buat('pemuat', 2, buatPemuat(), larut)
   const pintu = buat('pintu-perut', 2, buatPintuPerut(), larut), naik = buat('koper-naik', 2 * KOPER_NAIK, buatKoperNaik(), larut), pendorong = buat('pendorong', 2, buatPendorong(), larut); for (const x of [pintu, naik, pendorong]) akar.remove(x.b)
   for (let i = 0; i < 2 * KOPER_NAIK; i++) naik.m.setColorAt(i, new Color(['#2F8FCB', '#2B5D8A', '#FFFFFF', '#6EC6F0', '#73899A'][(i * 3) % 5]!))
+  // Muatan kargo berjalan menurut detik suasana: berhenti saat dijeda dan saat gerak dikurangi. Truk memudar di tepi maket seperti pesawat.
+  const lewat = potongTepi(bahanLarut(alat, 'pesawat'), false), K = letakKargoAwal(), truk = buat('truk-kargo', 1, buatTrukKargo(), lewat), forklift = buat('forklift-kargo', 1, buatForkliftKargo(), larut), garpu = buat('garpu-kargo', 1, buatGarpuKargo(), larut), peti = buat('peti-kargo', N_PETI + 1, buatPetiKargo(), lewat), kargo = [truk, forklift, garpu, peti]
+  akar.remove(garpu.b)
   let perjalanan: Perjalanan[] = []
   let lod: 0 | 1 | 2 = 2, mutu = alat.mutu, dibuang = false
   // Pesawat besar di layar, jadi pada tampilan luas pun memakai LOD1
@@ -400,10 +407,14 @@ export const buatApron: PembuatBagian = (alat) => {
         for (let i = 0; i <= GERBONG; i++) { const x = i ? kereta : traktor, l = titikKereta(p, d, i, T); if (l >= 1) taruh(x, n, 0, 0, 0, 1); else taruh(x, n, T.x, T.z, T.arah, l) }
         n++
       }
+      letakKargo(b.angin, K)
+      taruh(truk, 0, K.truk.x, K.truk.z, K.truk.arah, 0); truk.m.visible = truk.b.visible = K.truk.ada; taruh(forklift, 0, K.forklift.x, K.forklift.z, K.forklift.arah, 0); tulisMatriks(garpu.m, 0, K.forklift.x, Y_APRON + K.garpu, K.forklift.z, K.forklift.arah)
+      n = 0; for (const p of K.peti) if (p.ada) { tulisMatriks(peti.m, n, p.x, Y_APRON + p.y, p.z, p.arah); tulisMatriks(peti.b, n++, p.x, Y_APRON + p.y, p.z, p.arah) }
+      peti.m.count = peti.b.count = n
       // yang tidak dipakai tidak ikut digambar
       for (const x of [traktor, kereta]) { x.m.count = x.b.count = n * (x === kereta ? GERBONG : 1); x.m.visible = x.b.visible = n > 0 }
-      for (const x of [...benda, pemuat, pintu, naik, pendorong]) { x.m.instanceMatrix.needsUpdate = true; x.b.instanceMatrix.needsUpdate = true; x.la.needsUpdate = true }
+      for (const x of [...benda, pemuat, pintu, naik, pendorong, ...kargo]) { x.m.instanceMatrix.needsUpdate = true; x.b.instanceMatrix.needsUpdate = true; x.la.needsUpdate = true }
     },
-    buang() { dibuang = true; for (const q of milik) q.dispose(); larut.dispose(); badan.dispose(); luar.lepas(); gelap.dispose(); for (const x of [...benda, pemuat, pintu, naik, pendorong]) { x.m.dispose(); x.b.dispose() } for (const m of kepala) m.dispose(); akar.clear() },
+    buang() { dibuang = true; for (const q of milik) q.dispose(); larut.dispose(); lewat.dispose(); badan.dispose(); luar.lepas(); gelap.dispose(); for (const x of [...benda, pemuat, pintu, naik, pendorong, ...kargo]) { x.m.dispose(); x.b.dispose() } for (const m of kepala) m.dispose(); akar.clear() },
   }
 }

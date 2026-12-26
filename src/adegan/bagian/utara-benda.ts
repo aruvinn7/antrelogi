@@ -39,15 +39,19 @@ const HURUF: Record<string, { w: number; g: readonly (readonly (readonly [number
   a: { w: 0.7, g: [busur(0.34, 0.33, 0.27, 0, 360, 14), [[0.6, 0.64], [0.6, 0]]] },
   o: { w: 0.72, g: [busur(0.35, 0.33, 0.27, 0, 360, 14)] },
   l: { w: 0.24, g: [[[0.1, 0], [0.1, 1]]] },
+  r: { w: 0.46, g: [[[0.1, 0], [0.1, 0.64]], busur(0.36, 0.36, 0.26, 180, 75, 5)] },
+  g: { w: 0.7, g: [busur(0.34, 0.33, 0.27, 0, 360, 14), [[0.6, 0.64], [0.6, -0.04], ...busur(0.34, -0.04, 0.26, 0, -150, 7)]] },
   f: { w: 0.42, g: [[[0.16, 0], [0.16, 0.78], ...busur(0.32, 0.8, 0.16, 180, 70, 4)], [[0, 0.6], [0.38, 0.6]]] },
 }
 export const lebarTulisan = (s: string, h: number) => [...s].reduce((n, c) => n + HURUF[c]!.w * h, 0)
-function tulis(p: Penyusun, s: string, x: number, y: number, z: number, h: number, warna: string, tebal = 0.17) {
+export function tulis(p: Penyusun, s: string, x: number, y: number, z: number, h: number, warna: string, tebal = 0.17) {
   const t = (h * tebal) / 2
   for (const c of s) {
     for (const g of HURUF[c]!.g) for (let i = 1; i < g.length; i++) {
       const [ax, ay] = g[i - 1]!, [bx, by] = g[i]!, l = Math.hypot(bx - ax, by - ay) || 1, ux = ((bx - ax) / l) * t * 0.8, uy = ((by - ay) / l) * t * 0.8, nx = -uy / 0.8, ny = ux / 0.8
-      const A = [x + ax * h - ux, y + ay * h - uy], C = [x + bx * h + ux, y + by * h + uy]
+      // hanya ujung goresan yang dipanjangkan penuh; di dalam lengkung cukup menutup sambungannya, supaya tepinya tidak bergerigi
+      const e = i > 1 ? 0.3 : 1, f = i < g.length - 1 ? 0.3 : 1
+      const A = [x + ax * h - ux * e, y + ay * h - uy * e], C = [x + bx * h + ux * f, y + by * h + uy * f]
       p.segi4(warna, [A[0]! - nx, A[1]! - ny, z], [C[0]! - nx, C[1]! - ny, z], [C[0]! + nx, C[1]! + ny, z], [A[0]! + nx, A[1]! + ny, z])
     }
     x += HURUF[c]!.w * h

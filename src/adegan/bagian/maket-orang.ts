@@ -139,7 +139,7 @@ export function susun(mulaTaman = 0.21): OrangLuar[] {
   // Apron: rompi kuning. Pemuat koper di kaki ban, pengisi bahan bakar, pemandu di ujung sayap, dan yang memeriksa
   const R = '#FFCB52', T: Tubuh = 'orang-topi', perut = HIDUNG + 8.6
   diri('muat-1', T, R, perut + 1.75, PZ1 + 11.2, 2.6, KLIP.baki); diri('muat-2', T, R, perut + 1.75, PZ2 + 11.2, 2.6, KLIP.baki)
-  diri('bahan-bakar', T, R, A + 19.4, 28.9, Math.PI, KLIP.ketik); diri('pemandu', T, R, HIDUNG + 11.4, PZ1 + 19.6, HADAP_U, SANTAI)
+  diri('bahan-bakar', T, R, A + 19.4, 28.9, Math.PI, KLIP.ketik); diri('kargo', T, R, 59.3, 45.2, Math.PI, KLIP.ketik); diri('pemandu', T, R, HIDUNG + 11.4, PZ1 + 19.6, HADAP_U, SANTAI)
   orang('periksa-peti', T, R, null, 40, keliling([[A + 9.55, 31.1], [A + 15.7, 31.1], [A + 15.7, 25.2], [A + 9.55, 25.2]], 30, 0.2)); h.at(-1)!.lama = 30
   orang('periksa-pesawat', T, R, null, 40, keliling([[HIDUNG + 2, -9.6], [HIDUNG + 9, -9.6], [HIDUNG + 9, -4.2], [HIDUNG + 2, -4.2]], 30, 0.6)); h.at(-1)!.lama = 30
   return h

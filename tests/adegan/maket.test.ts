@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { letakLalu, letakLayanan } from '../../src/adegan/bagian/kendaraan'
+import { letakLalu } from '../../src/adegan/bagian/kendaraan'
 import { PETAK_PARKIR } from '../../src/adegan/bagian/jalan'
 import { buatLalu, jarakLalu, LAMA_SEBERANG, LINTAS, SIKLUS, ZEBRA } from '../../src/adegan/bagian/maket-lintas'
 import { BANGKU, dudukan, LEBAR_BANGKU, letakOrang, orangLuar, ULANG_ORANG, type Keadaan } from '../../src/adegan/bagian/maket-orang'
@@ -33,7 +33,6 @@ describe('orang di luar gedung', () => {
         const duduk = [KLIP.duduk, KLIP.dudukPonsel, KLIP.dudukTurun].includes(k.klip as never)
         if (!duduk) BANGKU.forEach((b, q) => { const z0 = b.balik ? b.z - 0.56 : b.z, z1 = b.balik ? b.z : b.z + 0.56; if (Math.hypot(Math.max(b.x - k.x, 0, k.x - b.x - LEBAR_BANGKU), Math.max(z0 - k.z, 0, k.z - z1)) < 0.15) lapor(`bangku ${q}`) })
         for (const l of lalu) { letakLalu(l, t, L); if (L.larut < 1 && keMobil(k.x, k.z, l.jenis) < 0.5) lapor('lalu lintas') }
-        for (const j of [0, 1]) { letakLayanan(j, t, L); if (keMobil(k.x, k.z, 0) < 0.8) lapor('layanan') }
         PETAK_PARKIR.forEach((p, q) => { if ([3, 7, 11].includes(q)) return; L.x = p.x; L.z = p.z; L.arah = p.arah; if (keMobil(k.x, k.z, 0) < 0.12) lapor(`parkir ${q}`) })
       })
     }

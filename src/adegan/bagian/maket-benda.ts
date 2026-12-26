@@ -73,7 +73,7 @@ function perabot(p: Penyusun) {
 
 /** Tiang bendera di pulau bundaran (dari pusatnya) dan kantong angin di tepi apron. */
 export const TIANG_BENDERA = [[-1.5, 0.5, 7.6, '#2F8FCB', '#FFFFFF'], [0, -0.35, 8.6, '#FFFFFF', '#6EC6F0'], [1.5, 0.5, 7.6, '#6EC6F0', '#FFFFFF']] as const
-export const KANTONG_ANGIN = { x: 57.6, z: 57.6, tinggi: 6.2 } as const
+export const KANTONG_ANGIN = { x: 51, z: 57.8, tinggi: 6.2 } as const
 export const KAWANAN = [9, 6] as const
 
 function bendera(w: string, garis: string): BufferGeometry {

@@ -1,7 +1,7 @@
 import { AdditiveBlending, Color, DynamicDrawUsage, Group, InstancedMesh, PlaneGeometry, ShaderMaterial, type BufferGeometry, type InstancedBufferAttribute } from 'three'
 import { acak } from '../../mesin/acak'
 import { buatBahanBayangan } from '../bayangan'
-import { buatJalan as buatGaris, denah, type Jalan, type Titik } from '../denah'
+import { type Jalan, type Titik } from '../denah'
 import { kendaraanCadangan, muatKendaraan, NAMA_KENDARAAN } from '../prosedural/armada'
 import { Penyusun } from '../prosedural/penyusun'
 import { rincikan, RINCI_KENDARAAN } from '../prosedural/bahan-luar'
@@ -20,8 +20,8 @@ export const CAT = [...Array<string>(15).fill('#FFFFFF'), ...Array<string>(5).fi
 const TAKSI = new Color('#FFCB52'), BUS = new Color('#FFFFFF'), MAKS = 64
 const titik: Titik = { x: 0, z: 0, arah: 0 }
 /** Titik di garis; arah diambil dari dua titik sejauh jarak sumbu roda supaya belokan mulus. */
-function ikuti(j: Jalan, d: number, sumbu: number, putar: boolean, keluar: Letak): void {
-  const di = (q: number) => j.titik(putar ? (q + j.panjang) % j.panjang : q, titik)
+function ikuti(j: Jalan, d: number, sumbu: number, keluar: Letak): void {
+  const di = (q: number) => j.titik(q, titik)
   di(d + sumbu); const x = titik.x, z = titik.z; di(d - sumbu)
   keluar.x = (x + titik.x) / 2; keluar.z = (z + titik.z) / 2; keluar.arah = Math.atan2(-(z - titik.z), x - titik.x)
 }
@@ -29,19 +29,8 @@ function ikuti(j: Jalan, d: number, sumbu: number, putar: boolean, keluar: Letak
 export function letakLalu(l: Lalu, waktu: number, keluar: Letak): void {
   const bus = l.jenis === 4, d = jarakLalu(l, waktu), tepi = Math.min(d, LINTAS.panjang - d) - (bus ? 5 : 2.5)
   keluar.larut = d < 0 || tepi < 0 ? 1 : Math.max(0, 1 - tepi / 4)
-  if (keluar.larut < 1) ikuti(LINTAS, d, bus ? 2.8 : 1.4, false, keluar)
+  if (keluar.larut < 1) ikuti(LINTAS, d, bus ? 2.8 : 1.4, keluar)
 }
-/** Kendaraan layanan berkeliling di apron selatan, di luar jalur pesawat dan kereta koper. */
-export const KELILING: Jalan = (() => {
-  const A = denah.benda('apron'), x0 = A.x0 + 1.45, x1 = A.x0 + 16, z0 = 34.5, z1 = 54, r = 5, p: [number, number][] = []
-  for (const [cx, cz, m] of [[x1 - r, z0 + r, -1], [x1 - r, z1 - r, 0], [x0 + r, z1 - r, 1], [x0 + r, z0 + r, 2]] as const) for (let i = 0; i <= 8; i++) { const a = ((m + i / 8) * Math.PI) / 2; p.push([cx + r * Math.cos(a), cz + r * Math.sin(a)]) }
-  return buatGaris('keliling-apron', 'T', 3, 0, [...p, p[0]!])
-})()
-const LAYANAN = [{ jenis: 1, warna: 0, mula: 0 }, { jenis: 2, warna: 20, mula: 0.55 }] as const
-export function letakLayanan(i: number, waktu: number, keluar: Letak): void {
-  ikuti(KELILING, (LAYANAN[i]!.mula * KELILING.panjang + waktu * 3.5) % KELILING.panjang, 1.4, true, keluar); keluar.larut = 0
-}
-
 /** Sorot lampu depan di aspal dan pendar merah di belakang, hanya saat fajar. Satu persegi per kendaraan; depan = +x. */
 const bahanSorot = () => new ShaderMaterial({
   name: 'sorot', transparent: true, depthWrite: false, blending: AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, uniforms: { uFajar },
@@ -92,7 +81,6 @@ export const buatKendaraan: PembuatBagian = (alat) => {
       for (const h of TUNGGU_HALTE) { L.x = h.x; L.z = h.z; L.arah = 0; L.larut = 0; taruh(h.jenis, 0, Y_JALAN) }
       // b.angin berhenti saat dijeda dan saat gerak dikurangi, jadi lalu lintas ikut diam
       for (let i = 0; i < lalu.length; i++) { if (mutu === 'rendah' && i % 2) continue; const l = lalu[i]!; letakLalu(l, kini, L); if (L.larut < 1) taruh(l.jenis, l.warna, Y_JALAN, true) }
-      for (let i = 0; i < LAYANAN.length; i++) { letakLayanan(i, kini, L); taruh(LAYANAN[i]!.jenis, LAYANAN[i]!.warna, Y_JALAN, true) }
       for (const k of jadwal) if (letakKendaraan(k, b.t, L)) taruh(k.jenis, k.warna, Y_LAYANG, true)
       for (let j = 0; j < badan.length; j++) { const m = badan[j]!; bayang[j]!.count = m.count; m.instanceMatrix.needsUpdate = true; m.instanceColor!.needsUpdate = true; larut[j]!.needsUpdate = true }
       sorot.visible = sorot.count > 0; sorot.instanceMatrix.needsUpdate = true
