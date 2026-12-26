@@ -2,7 +2,7 @@ import { CanvasTexture, ClampToEdgeWrapping, DataTexture, LinearFilter, NoColorS
 import { denah, TAPAK } from './denah'
 import { ALAS } from './prosedural/terrain'
 import { LAMPU_JALAN, LAMPU_SOROT } from './prosedural/rencana-jalan'
-import { BALAI, HOTEL, KAFE, LAMPU_UTARA, PERON } from './prosedural/rencana-utara'
+import { HOTEL, KAFE, KIOS, LAMPU_UTARA, TERAS } from './prosedural/rencana-utara'
 
 /**
  * Suasana fajar: di luar gedung cahaya menjadi biru dan redup, di dalam tetap terang, dan lampu menerangi tanah di sekitarnya.
@@ -64,7 +64,7 @@ export function siapkanPetaLampu(): void {
   const HANGAT = '255,206,140', DINGIN = '214,232,255'
   for (const b of BOHLAM) kolam(b.x, b.z, b.dingin ? 30 : b.r > 1.2 ? 12.5 : 8, b.dingin ? DINGIN : HANGAT, b.dingin ? 0.72 : b.r > 1.2 ? 0.84 : 0.72)
   tumpah(-TAPAK.x, TAPAK.x, -TAPAK.z, TAPAK.z + 1.5, 3.2, '255,226,184', 0.7)
-  for (const q of [HOTEL, BALAI, PERON, KAFE] as readonly { x0: number; x1: number; z0: number; z1: number }[]) tumpah(q.x0, q.x1, q.z0, q.z1, 2, '255,214,160', 0.5)
+  for (const q of [HOTEL, KAFE, TERAS, KIOS] as readonly { x0: number; x1: number; z0: number; z1: number }[]) tumpah(q.x0, q.x1, q.z0, q.z1, 2, '255,214,160', 0.5)
   const t = new CanvasTexture(k); t.colorSpace = NoColorSpace; t.flipY = false; t.generateMipmaps = false; t.minFilter = t.magFilter = LinearFilter; t.wrapS = t.wrapT = ClampToEdgeWrapping
   uPetaLampu.value = t
 }

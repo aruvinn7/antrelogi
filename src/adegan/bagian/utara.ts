@@ -1,4 +1,4 @@
-import { BufferAttribute, BufferGeometry, Color, DataTexture, FloatType, Group, Matrix4, Mesh, NearestFilter, RGBAFormat, ShaderMaterial, Vector3, type Material, type MeshStandardMaterial } from 'three'
+import { BufferAttribute, BufferGeometry, Color, DataTexture, FloatType, Group, Matrix4, Mesh, NearestFilter, RGBAFormat, ShaderMaterial, type Material, type MeshStandardMaterial } from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { pasangSuasana, uniformSuasana } from '../suasana'
 import type { AsetLod3 } from '../aset'
@@ -6,7 +6,7 @@ import { tandai } from '../bahan'
 import { buatBahanBayangan } from '../bayangan'
 import { KLIP } from '../posisi'
 import { pinjamBahanLuar } from '../prosedural/bahan-luar'
-import { KOLAM, letakKereta, tepiKolam } from '../prosedural/rencana-utara'
+import { KOLAM, tepiKolam } from '../prosedural/rencana-utara'
 import { rakit } from '../rakit'
 import type { Alat, Bingkai, PembuatBagian } from '../tipe'
 import type { Keadaan } from './maket-orang'
@@ -17,7 +17,7 @@ import { bahanBayangUtara, buatBayangUtara } from './utara-bayang'
 import { bahanUtara, buatBendaUtara, buatMukaUtara, type UniformUtara } from './utara-benda'
 import { letakOrangUtara, orangUtara } from './utara-orang'
 
-/** Kawasan utara: stasiun kereta bandara, hotel kecil, taman kolam, kafe, dan orangnya. Semua geraknya fungsi murni b.angin. Letaknya di rencana-utara.ts. */
+/** Kawasan utara: kafe besar, hotel kecil, taman kolam, kios es krim, dan orangnya. Semua geraknya fungsi murni b.angin. Letaknya di rencana-utara.ts. */
 
 /** Muka air: cincin bertingkat, aTepi 0 di tengah dan 1 di bibir. */
 export const buatAir = rakit('utara.air', (): BufferGeometry => {
@@ -113,9 +113,9 @@ function buatOrangUtara(alat: Alat, akar: Group) {
 export const buatUtara: PembuatBagian = (alat) => {
   const akar = new Group(); akar.name = 'utara'
   const luar = pinjamBahanLuar(alat), rendah = alat.mutu === 'rendah', bahan: Material[] = [], geometri: BufferGeometry[] = []
-  const u: UniformUtara = { uAngin: { value: 0 }, uKereta: { value: new Vector3() } }, uMusim = { value: 0 }, uRinci = { value: 0 }
+  const u: UniformUtara = { uAngin: { value: 0 } }, uMusim = { value: 0 }, uRinci = { value: 0 }
   const pasang = (g: BufferGeometry, m: Material, urut = 0) => { const x = new Mesh(g, m); x.name = g.name; x.matrixAutoUpdate = false; x.renderOrder = urut; akar.add(x); geometri.push(g); return x }
-  const mBenda = bahanUtara(luar.benda, u), mAir = bahanAir(u.uAngin, uMusim, uRinci), { bentuk, piksel } = buatBayangUtara(), teduh = bahanBayangUtara(piksel, u.uKereta, uMusim); bahan.push(mBenda, mAir, teduh.bahan)
+  const mBenda = bahanUtara(luar.benda, u), mAir = bahanAir(u.uAngin, uMusim, uRinci), { bentuk, piksel } = buatBayangUtara(), teduh = bahanBayangUtara(piksel, uMusim); bahan.push(mBenda, mAir, teduh.bahan)
   pasang(buatBendaUtara(!rendah), mBenda); pasang(buatMukaUtara(), luar.muka, 4); pasang(buatAir(), mAir, 4)
   pasang(bentuk, teduh.bahan, -1) // benda tembus pandang digambar sesudah semua yang buram; yang ini paling dulu
   const orang = rendah ? null : buatOrangUtara(alat, akar)
@@ -124,8 +124,7 @@ export const buatUtara: PembuatBagian = (alat) => {
     akar,
     mutu(m) { mutu = m },
     perbarui(b) {
-      const k = letakKereta(b.angin)
-      u.uAngin.value = b.angin; u.uKereta.value.set(k.mundur, k.pintu, k.bergerak ? 1 : 0); uMusim.value = b.musim * b.musim * (3 - 2 * b.musim); uRinci.value = Math.min(1, Math.max(0, (b.ppm - 12) / 14))
+      u.uAngin.value = b.angin; uMusim.value = b.musim * b.musim * (3 - 2 * b.musim); uRinci.value = Math.min(1, Math.max(0, (b.ppm - 12) / 14))
       orang?.perbarui(b, mutu !== 'rendah')
     },
     buang() { orang?.buang(); for (const g of geometri) g.dispose(); piksel.dispose(); teduh.tekstur.dispose(); for (const m of bahan) m.dispose(); luar.lepas(); akar.clear() },

@@ -7,7 +7,7 @@ import { letakOrangUtara, orangUtara } from '../../src/adegan/bagian/utara-orang
 import type { Keadaan } from '../../src/adegan/bagian/maket-orang'
 import { DURASI } from '../../src/adegan/bagian/orangPose'
 import { denah } from '../../src/adegan/denah'
-import { diKolam, JADWAL, JARAK_KERETA, jarakUtara, KERETA, letakKereta, PERON, PINTU_KERETA, POHON_UTARA, REL, SETAPAK, TAPAK_UTARA, X_LENYAP } from '../../src/adegan/prosedural/rencana-utara'
+import { diKolam, jarakUtara, KAFE, MEJA_ATAP, MEJA_KIOS, MEJA_TERAS, POHON_UTARA, SETAPAK, TAPAK_UTARA, TERAS, TERAS_ATAP, type Meja } from '../../src/adegan/prosedural/rencana-utara'
 import { sidik } from '../../src/adegan/prosedural/penyusun'
 import { JENIS, POHON, semak, tanamanUtara } from '../../src/adegan/prosedural/taman'
 import { ALAS, jarakBangunan, PELATARAN, tinggiTanah, Y_TANAH } from '../../src/adegan/prosedural/terrain'
@@ -37,33 +37,23 @@ describe('rencana utara', () => {
     for (const p of tanamanUtara().bunga) expect(diKolam(p.x, p.z)).toBe(false)
   })
 })
-describe('kereta', () => {
-  it('berhenti dengan pintu terbuka pada saat nol, menerus, dan seluruhnya di terowongan saat pergi', () => {
-    expect(letakKereta(0)).toEqual({ mundur: 0, pintu: 1, bergerak: false })
-    let lalu = letakKereta(0), pernah = false
-    for (let t = 0; t <= JADWAL.ulang * 2; t += 0.05) {
-      const k = letakKereta(t); expect(Math.abs(k.mundur - lalu.mundur)).toBeLessThan(0.55); expect(Math.abs(k.pintu - lalu.pintu)).toBeLessThan(0.06)
-      if (k.mundur > 0) expect(k.pintu).toBe(0)
-      if (k.mundur === JARAK_KERETA) pernah = true
-      lalu = k
-    }
-    expect(pernah).toBe(true); expect(KERETA.x1 - JARAK_KERETA).toBeLessThan(X_LENYAP); expect(letakKereta(-5).mundur).toBe(letakKereta(JADWAL.ulang - 5).mundur)
-    for (const x of PINTU_KERETA) { expect(x).toBeGreaterThan(PERON.x0 + 1); expect(x).toBeLessThan(PERON.x1 - 1) }
-    expect(REL.z + KERETA.lebar / 2).toBeLessThan(REL.z + REL.setengah); expect(REL.z - KERETA.lebar / 2).toBeGreaterThan(PERON.z1)
-  })
+it('meja kafe di dalam terasnya, payungnya tidak bertumpuk, dan ada lorong di antaranya', () => {
+  for (const [isi, b] of [[MEJA_TERAS, TERAS], [MEJA_ATAP, TERAS_ATAP]] as const) for (const m of isi) { expect(m.x - 1.09, `${m.x}`).toBeGreaterThan(b.x0); expect(m.x + 1.09, `${m.x}`).toBeLessThan(b.x1); expect(m.z - 0.5).toBeGreaterThan(b.z0); expect(m.z + 0.5).toBeLessThan(b.z1) }
+  for (const isi of [MEJA_TERAS, MEJA_ATAP, MEJA_KIOS] as (readonly Meja[])[]) isi.forEach((a, i) => isi.slice(i + 1).forEach((b) => expect(Math.hypot(a.x - b.x, a.z - b.z), `${a.x} ${b.x}`).toBeGreaterThan(a.payung && b.payung ? 2.5 : 2.2)))
+  expect(TERAS.z0).toBe(KAFE.z1)
 })
 describe('orang utara', () => {
   const semua = orangUtara(), K: Keadaan[] = semua.map(() => ({ x: 0, z: 0, arah: 0, klip: 0, fase: 0, langkah: 0 }))
-  it('tidak saling menembus, tidak di kolam atau pohon, dan hanya masuk kereta saat pintunya terbuka', () => {
+  it('tidak saling menembus, tidak di kolam atau pohon, dan yang berjalan tidak menabrak bangku atau meja', () => {
     const buruk = new Map<string, string>()
     for (let t = 0; t < 330; t += 0.2) {
-      const ada = semua.map((o, i) => letakOrangUtara(o, i, t, K[i]!, DURASI)), k = letakKereta(t)
+      const ada = semua.map((o, i) => letakOrangUtara(o, i, t, K[i]!, DURASI))
       for (let i = 0; i < semua.length; i++) {
         if (!ada[i]) continue; const a = K[i]!, n = semua[i]!.nama
-        for (let j = i + 1; j < semua.length; j++) if (ada[j] && Math.hypot(a.x - K[j]!.x, a.z - K[j]!.z) < 0.5) buruk.set(`${n} ${semua[j]!.nama}`, t.toFixed(1))
+        for (let j = i + 1; j < semua.length; j++) if (ada[j] && Math.abs(semua[i]!.y - semua[j]!.y) < 2 && Math.hypot(a.x - K[j]!.x, a.z - K[j]!.z) < 0.5) buruk.set(`${n} ${semua[j]!.nama}`, t.toFixed(1))
         if (diKolam(a.x, a.z)) buruk.set(`${n} kolam`, t.toFixed(1)); for (const p of denah.pohon) if (Math.hypot(p.x - a.x, p.z - a.z) < 0.6) buruk.set(`${n} pohon`, t.toFixed(1))
         if (!semua[i]!.tetap) for (const [q, b] of BANGKU_UTARA.entries()) if (Math.abs(a.x - b.x) < 1 && Math.abs(a.z - b.z) < 0.4) buruk.set(`${n} bangku ${q}`, t.toFixed(1))
-        if (semua[i]!.sekali && a.z > PERON.z1 - 0.2 && (k.mundur > 0 || k.pintu < 0.9)) buruk.set(`${n} pintu`, t.toFixed(1))
+        if (!semua[i]!.tetap) for (const m of [...MEJA_TERAS, ...MEJA_KIOS]) if (Math.abs(a.x - m.x) < 1.35 && Math.abs(a.z - m.z) < 0.7) buruk.set(`${n} meja ${m.x}`, t.toFixed(1))
       }
     }
     expect([...buruk]).toEqual([])

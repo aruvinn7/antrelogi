@@ -3,7 +3,7 @@ import { denah, Y_LANTAI2 } from '../denah'
 import { rakit } from '../rakit'
 import { mulus, simplex } from './kebisingan'
 import { sebar } from './sebaran'
-import { diKolam, HOTEL, KAFE, KOLAM, PERON, PLAZA, POHON_UTARA, TEROWONGAN, tepiKolam } from './rencana-utara'
+import { diKolam, HOTEL, KAFE, KIOS, KOLAM, PLAZA, POHON_UTARA, TERAS, tepiKolam, Y_ATAP } from './rencana-utara'
 import { ALAS, DEPAN, jarakBangunan, jarakKotak, PELATARAN, PUTARAN, SEED, TROTOAR } from './terrain'
 
 /** Rencana taman: letak dan sifat semua tanaman luar. Dipakai adegan (sekitar.ts) dan pelukis tanah (lukis-luar.ts), jadi tanpa three dan DOM. */
@@ -69,7 +69,7 @@ export function bedengan(): { semak: Rumpun[]; bunga: Rumpun[] } {
   for (const z of BAK_DEK) for (let i = 0; i < 4; i++) s.push({ x: dek.x1 - 0.575 + (i % 2 ? 0.08 : -0.08), y: Y_LANTAI2 + 0.66, z: z - 0.54 + i * 0.36, r: 0.36, tegak: 0.4 + (i % 3) * 0.06, palet: 0.3 + i * 0.16, mekar: i === 2 ? 0.5 : 0 })
   return { semak: s, bunga: b }
 }
-/** Tanaman yang ditata di utara: rumpun air dan semak di tepi kolam, bunga di muka hotel, kafe, dan pelataran stasiun. */
+/** Tanaman yang ditata di utara: rumpun air dan semak di tepi kolam, bunga di muka hotel, teras kafe, dan pelataran. */
 export function tanamanUtara(): { semak: Rumpun[]; bunga: Rumpun[] } {
   const r = acak(SEED + 60), s: Rumpun[] = [], b: Rumpun[] = [], tepi = tepiKolam(80, 0.55)
   tepi.forEach(([x, z], i) => {
@@ -81,13 +81,13 @@ export function tanamanUtara(): { semak: Rumpun[]; bunga: Rumpun[] } {
   /** Satu baris semak dan bunga berseling. */
   const baris = (x0: number, x1: number, z: number, tiap = 0.62) => { for (let x = x0, i = 0; x <= x1; x += tiap, i++) if (i % 4 === 3) b.push({ x, y: 0.05, z, r: 0.44, tegak: 0.5, palet: 0.5, mekar: 1 }); else s.push({ x, y: 0.02, z, r: 0.46 + r() * 0.1, tegak: 0.5 + r() * 0.12, palet: 0.25 + r() * 0.6, mekar: i % 5 === 0 ? 0.6 : 0 }) }
   baris(HOTEL.x0 + 0.5, -30.2, HOTEL.z1 + 0.6); baris(-27.2, HOTEL.x1 - 0.4, HOTEL.z1 + 0.6)
-  baris(KAFE.x0 + 0.2, KAFE.x1 - 0.2, KAFE.z0 - 0.45)
-  baris(PERON.x0 + 0.6, PERON.x0 + 11, PERON.z0 - 0.7, 0.9)
+  baris(KIOS.x0 + 0.2, KIOS.x1 - 0.2, KIOS.z0 - 0.45)
+  baris(TERAS.x0 + 0.4, 2.4, TERAS.z1 + 0.45); baris(5.6, TERAS.x1 - 0.3, TERAS.z1 + 0.45)
   baris(PLAZA.x0 + 2, PLAZA.x1 - 0.8, PLAZA.z0 + 0.6)
-  // atap hijau hotel, kafe, dan terowongan, serta bak bundar di pelataran
+  // atap hijau hotel dan kios, bak di teras atap kafe, serta bak bundar di pelataran
   const atas = (x0: number, x1: number, z0: number, z1: number, y: number, n: number) => { for (let i = 0; i < n; i++) { const q = { x: x0 + r() * (x1 - x0), z: z0 + r() * (z1 - z0), y }; if (i % 3) s.push({ ...q, r: 0.4 + r() * 0.3, tegak: 0.4 + r() * 0.3, palet: 0.2 + r() * 0.7, mekar: i % 4 === 0 ? 0.7 : 0 }); else b.push({ ...q, r: 0.5, tegak: 0.5, palet: 0.5, mekar: 1 }) } }
-  atas(HOTEL.x0 + 1, HOTEL.x0 + 4.3, HOTEL.z0 + 1.2, HOTEL.z1 - 1, HOTEL.h - 0.45, 12); atas(KAFE.x0 - 0.1, KAFE.x1 - 1, KAFE.z1 - 0.3, KAFE.z1 + 0.9, KAFE.h, 11); atas(KAFE.x0 - 0.1, KAFE.x1 - 1.4, KAFE.z0 + 0.1, KAFE.z0 + 1.5, KAFE.h, 9)
-  atas(TEROWONGAN.x0 + 0.8, TEROWONGAN.x1 - 0.6, TEROWONGAN.z0 + 0.7, TEROWONGAN.z1 - 0.7, TEROWONGAN.h - 0.2, 12)
+  atas(HOTEL.x0 + 1, HOTEL.x0 + 4.3, HOTEL.z0 + 1.2, HOTEL.z1 - 1, HOTEL.h - 0.45, 12); atas(KIOS.x0 - 0.1, KIOS.x1 - 1, KIOS.z1 - 0.3, KIOS.z1 + 0.9, KIOS.h, 11); atas(KIOS.x0 - 0.1, KIOS.x1 - 1.4, KIOS.z0 + 0.1, KIOS.z0 + 1.5, KIOS.h, 9)
+  for (let i = 0; i < 13; i++) s.push({ x: KAFE.x0 + 0.95 + i * 0.68, y: Y_ATAP + 0.42, z: KAFE.z0 + 0.75, r: 0.44, tegak: 0.5 + (i % 3) * 0.08, palet: 0.3 + (i % 4) * 0.17, mekar: i % 3 === 0 ? 0.7 : 0 })
   for (let i = 0; i < 7; i++) { const a = i * 0.8976; s.push({ x: 29.6 + 1.05 * Math.cos(a), y: 0.5, z: -48.4 + 1.05 * Math.sin(a), r: 0.55, tegak: 0.55 + r() * 0.15, palet: 0.35 + (i % 3) * 0.2, mekar: i % 2 ? 0.8 : 0 }) }
   return { semak: s, bunga: b.filter((q) => (q.y ?? 0) > 1 || !diKolam(q.x, q.z)) }
 }

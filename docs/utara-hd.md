@@ -1,4 +1,6 @@
 # Sisi utara dan mutu gambar (putaran 5)
+
+> 26 Des 2026: stasiun, rel, terowongan, dan kereta di dokumen ini sudah diganti kafe tepi kolam atas permintaan pemilik. Letaknya kini di `rencana-utara.ts`.
 Aturan bersama di docs/hidup.md tetap berlaku (gaya putih dan biru muda, gerak = fungsi murni waktu, hemat GPU). Beban sekarang di Radeon 1920x1080: ringkasan 9,8-10,1 ms, checkin 12,9 ms, 112-125 panggilan. Sasaran akhir: ringkasan <= 11 ms, checkin <= 12,5 ms (jadi HD harus menghemat di tempat lain).
 
 ## UTARA (src/adegan/bagian/utara.ts dan utara-*.ts, prosedural/rencana-utara.ts, taman.ts, sebaran pohon dan jalan setapak di utara)
