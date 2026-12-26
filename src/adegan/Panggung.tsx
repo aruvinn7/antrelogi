@@ -17,6 +17,7 @@ import { layarKecil, PengawasMutu, persentil, pilihTangga, puncakTangga, rasioHp
 import { jadwalSiap, mintaJadwal } from './mulai-posisi'
 import { mulaiRakit } from './mulai-rakit'
 import { pasangSentuh } from './sentuh'
+import { uFajar } from './suasana'
 import type { Rekaman } from '../mesin/tipe'
 import type { Aset, Bagian, Bingkai, Mutu, PropsAdegan, Tampilan } from './tipe'
 
@@ -51,9 +52,10 @@ export interface AlatUji { renderer: WebGLRenderer; adegan: Scene; kamera: Kamer
 
 const LAMA_LARUT = 0.3, TUNDA_LARUT = 0.2, TUNGGU_ASET = 12000
 /** Atap turun ke gedung, dan musim berganti, dalam sekian detik. */
-const LAMA_ATAP = 1.1, LAMA_MUSIM = 1.6
+const LAMA_ATAP = 1.1, LAMA_MUSIM = 1.6, LAMA_FAJAR = 1.8
 /** Meja tempat maket berdiri: sedikit lebih gelap daripada kartu putih, hangat saat musim gugur. */
-const LATAR = { semi: new Color('#E6F0F7'), gugur: new Color('#F3ECE2') }
+const LATAR = { semi: new Color('#E6F0F7'), gugur: new Color('#F3ECE2'), fajar: new Color('#2B4263') }
+const warnaLatar = (keluar: Color, musim: number, fajar: number) => { const k = fajar * fajar * (3 - 2 * fajar); uFajar.value = k; return keluar.lerpColors(LATAR.semi, LATAR.gugur, musim).lerp(LATAR.fajar, k) }
 const LANTAI_TAMPIL: Record<Tampilan, readonly [number, number]> = { keduanya: [1, 1], lantai1: [1, 0], lantai2: [1, 1] }
 
 interface Hidup { minta(): void; buang(): void }
@@ -80,7 +82,7 @@ function pasang(wadah: HTMLElement, hamparan: HTMLElement, props: { current: Pro
   /** Di laptop boleh melebihi rasio layar: gambar dikecilkan peramban. Kanvas dibatasi 9 juta piksel. Mutu tetap (halaman uji) mengikuti layar. */
   const rasio = () => Math.min(hp || tetap ? devicePixelRatio : 2, rasioMaks(), tangga().rasio, Math.sqrt(9e6 / Math.max(1, luas())))
 
-  const adegan = new Scene(); const latar = LATAR[props.current.musim ?? 'semi'].clone(); adegan.background = latar
+  const adegan = new Scene(); const latar = warnaLatar(new Color(), props.current.musim === 'gugur' ? 1 : 0, props.current.cahaya === 'fajar' ? 1 : 0); adegan.background = latar
   const kamera3 = new OrthographicCamera(), kamera = new KameraAdegan()
   const L1 = new Group(), L2 = new Group(), tanah = new Group()
   L1.name = 'L1'; L2.name = 'L2'; tanah.name = 'T'
@@ -106,7 +108,7 @@ function pasang(wadah: HTMLElement, hamparan: HTMLElement, props: { current: Pro
   alat.tunggu(bahan.siap)
 
   const awal = LANTAI_TAMPIL[p0.tampilan]
-  const b: Bingkai = { t: p0.jam.t, laju: 0, rekaman: null, angkat: 0, yLantai2: Y_LANTAI2, pos: p0.pos, tampilan: p0.tampilan, lihatL1: awal[0], lihatL2: awal[1], atap: p0.tampilan === 'keduanya' ? 1 : 0, musim: p0.musim === 'gugur' ? 1 : 0, angin: 0, ppm: 1, lod: 2, kamera: kamera3, kurangiGerak: p0.kurangiGerak }
+  const b: Bingkai = { t: p0.jam.t, laju: 0, rekaman: null, angkat: 0, yLantai2: Y_LANTAI2, pos: p0.pos, tampilan: p0.tampilan, lihatL1: awal[0], lihatL2: awal[1], atap: p0.tampilan === 'keduanya' ? 1 : 0, musim: p0.musim === 'gugur' ? 1 : 0, fajar: p0.cahaya === 'fajar' ? 1 : 0, angin: 0, ppm: 1, lod: 2, kamera: kamera3, kurangiGerak: p0.kurangiGerak }
   let tundaLarut = 0
   cahaya.musim(b.musim)
   let siap = false, ikut = true, masukanTerakhir = performance.now()
@@ -171,7 +173,9 @@ function pasang(wadah: HTMLElement, hamparan: HTMLElement, props: { current: Pro
     }
     const atap = b.tampilan === 'keduanya' ? 1 : 0, musim = p.musim === 'gugur' ? 1 : 0
     if (b.atap !== atap) { const d = p.kurangiGerak ? 1 : dt / LAMA_ATAP; b.atap += Math.max(-d, Math.min(d, atap - b.atap)); ubah = true }
-    if (b.musim !== musim) { const d = p.kurangiGerak ? 1 : dt / LAMA_MUSIM; b.musim += Math.max(-d, Math.min(d, musim - b.musim)); latar.lerpColors(LATAR.semi, LATAR.gugur, b.musim); cahaya.musim(b.musim); ubah = true }
+    if (b.musim !== musim) { const d = p.kurangiGerak ? 1 : dt / LAMA_MUSIM; b.musim += Math.max(-d, Math.min(d, musim - b.musim)); warnaLatar(latar, b.musim, b.fajar); cahaya.musim(b.musim); ubah = true }
+    const fajar = p.cahaya === 'fajar' ? 1 : 0
+    if (b.fajar !== fajar) { const d = p.kurangiGerak ? 1 : dt / LAMA_FAJAR; b.fajar += Math.max(-d, Math.min(d, fajar - b.fajar)); warnaLatar(latar, b.musim, b.fajar); ubah = true }
     if (p.jam.laju > 0 && !p.kurangiGerak) b.angin += dt
     if (kamera.langkah(dt)) ubah = true
     // Transisi di dalam bagian (larut, ganti LOD) butuh beberapa frame lagi sesudah perubahan terakhir

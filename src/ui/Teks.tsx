@@ -1,6 +1,6 @@
 import type { MouseEvent, ReactNode } from 'react'
 import type { Musim } from '../adegan/tipe'
-import { aturLantai, aturMusim, gunakanKeadaan, naskah } from '../keadaan'
+import { aturLantai, aturCahaya, aturMusim, gunakanKeadaan, naskah } from '../keadaan'
 import { cariIstilah } from '../konten/glosarium'
 import { polos, URUTAN, type AngkaBesar, type Lantai, type PosId, type PosTur } from '../konten/naskah'
 import { bukaDialog } from './dialogKeadaan'
@@ -135,8 +135,17 @@ const PILIHAN_MUSIM: { id: Musim; label: string; d: string }[] = [
 export function PemilihLantai() {
   const lantai = gunakanKeadaan((s) => s.lantai)
   const musim = gunakanKeadaan((s) => s.musim)
+  const fajar = gunakanKeadaan((s) => s.cahaya === 'fajar')
   return (
     <div className="pemilih-lantai">
+      <div className="segmen pemilih-cahaya">
+        <button type="button" aria-label="Suasana fajar" title={fajar ? 'Kembali terang' : 'Suasana fajar, lampu menyala'} aria-pressed={fajar} onClick={() => aturCahaya(fajar ? 'terang' : 'fajar')}>
+          <svg viewBox="0 0 20 20" width="19" height="19" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" strokeLinecap="round">
+            <path d="M2 14.5h16M5 14.5a5 5 0 0 1 10 0M10 3v3M3.8 6.8l1.7 1.7M16.2 6.8l-1.7 1.7M6 17.5h8" />
+          </svg>
+          <span>Fajar</span>
+        </button>
+      </div>
       <div className="segmen pemilih-musim" role="group" aria-label="Musim">
         {PILIHAN_MUSIM.map((m) => (
           <button key={m.id} type="button" aria-label={`Musim ${m.label.toLowerCase()}`} title={`Musim ${m.label.toLowerCase()}`} aria-pressed={m.id === musim} onClick={() => aturMusim(m.id)}>

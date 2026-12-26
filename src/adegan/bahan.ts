@@ -7,6 +7,7 @@ import { jeda } from './cicil'
 import { TAPAK, Y_LANTAI2 } from './denah'
 import { BATAS, buatPeta, type PetaCahaya } from './peta'
 import { layarKecil } from './mutu'
+import { SUASANA, siapkanPetaLampu, uniformSuasana } from './suasana'
 import { LAPIS, muatTeksturBahan, SISI_TERASO, teksturAlur, uTajam } from './tekstur'
 import type { Bahan, Mutu, NamaBahan } from './tipe'
 
@@ -87,7 +88,7 @@ function cari(d: ReturnType<typeof linier>, r: number, g: number, b: number, lai
 export const kelasBenda = (r: number, g: number, b: number): Kelas => cari(DAFTAR_BENDA, r, g, b, KELAS.plastik)
 
 /** Memasang `aBahan` menurut warna verteks. `orang`: baju dan celana kain; `koper`: bagian berwarna instance menjadi cangkang. Yang menyala tetap polos. */
-export function tandai<G extends BufferGeometry | null>(g: G, untuk: 'benda' | 'orang' | 'koper' | 'ransel' = 'benda'): G {
+export function tandai<G extends BufferGeometry | null>(g: G, untuk: 'benda' | 'orang' | 'koper' | 'ransel' = 'benda', nama = ''): G {
   const c = g?.getAttribute('color')
   if (!g || !c || g.getAttribute('aBahan')) return g
   const d = g.getAttribute('aData'), k = new Uint8Array(c.count)
@@ -97,7 +98,22 @@ export function tandai<G extends BufferGeometry | null>(g: G, untuk: 'benda' | '
     k[i] = untuk === 'orang' ? cari(DAFTAR_ORANG, x, y, z, KELAS.kain) : topeng && untuk !== 'benda' ? (untuk === 'koper' ? KELAS.koper : KELAS.kain) : topeng ? KELAS.plastik : kelasBenda(x, y, z)
   }
   g.setAttribute('aBahan', new BufferAttribute(k, 1))
+  if (untuk === 'orang' && d) tandaiTubuh(g, nama)
   return g
+}
+
+/** Isi aData.y untuk bagian tubuh yang warnanya berbeda tiap orang (dibaca orang.ts). Di atas 0,5 tetap berarti baju. */
+export const TUBUH_BEDA = { kulit: 0.1, rambut: 0.2, hijab: 0.3, celana: 0.4, topi: 0.46 } as const
+const WARNA_TUBUH = (['#D9A982', '#C99A7B', '#2B3940', '#2B5D8A', '#6EC6F0'] as const).map((h) => new Color(h))
+/** Petugas berseragam: hanya kulit dan rambutnya yang berbeda. */
+function tandaiTubuh(g: BufferGeometry, nama: string): void {
+  const c = g.getAttribute('color'), d = g.getAttribute('aData'), p = g.getAttribute('position'), seragam = nama === 'petugas'
+  for (let i = 0; i < c.count; i++) {
+    if (d.getY(i) > 0.05) continue
+    const n = WARNA_TUBUH.findIndex((w) => Math.abs(c.getX(i) - w.r) + Math.abs(c.getY(i) - w.g) + Math.abs(c.getZ(i) - w.b) < 0.03), y = p.getY(i)
+    const k = n === 0 || n === 1 ? TUBUH_BEDA.kulit : n === 2 && y > 1.15 ? (nama === 'orang-hijab' ? TUBUH_BEDA.hijab : TUBUH_BEDA.rambut) : seragam ? 0 : n === 3 ? TUBUH_BEDA.celana : n === 4 && y > 1.4 ? TUBUH_BEDA.topi : 0
+    if (k) d.setY(i, k)
+  }
 }
 
 const VERTEKS_ATAS = /* glsl */ `
@@ -155,6 +171,8 @@ vDunia = ( modelMatrix * dunia ).xyz;
 const FRAGMEN_ATAS = /* glsl */ `
 varying vec3 vDunia;
 varying vec4 vData;
+/** bagian yang bersinar sendiri saat fajar; potongan tambahan boleh menaikkannya */
+float gNyala = 0.;
 uniform sampler2D uDerau;
 uniform float uRinci;
 uniform float uTajam;
@@ -311,6 +329,7 @@ const FRAGMEN_RELIEF = /* glsl */ `
 `
 const FRAGMEN_MENYALA = /* glsl */ `
 #include <emissivemap_fragment>
+gNyala = max( gNyala, vData.z );
 totalEmissiveRadiance += diffuseColor.rgb * vData.z;
 diffuseColor.rgb *= 1. - vData.z;
 `
@@ -394,16 +413,17 @@ function pasangSisipan(m: BahanSisip, jenis: Jenis, uniform: Record<string, IUni
   const rinci = !['lantai', 'tanah', 'daun', 'kaca'].includes(jenis)
   m.customProgramCacheKey = () => `giliran-${jenis}`
   m.onBeforeCompile = (sh: WebGLProgramParametersWithUniforms) => {
-    Object.assign(sh.uniforms, uniform)
+    Object.assign(sh.uniforms, uniform, uniformSuasana)
     const def = `#define J_${jenis.toUpperCase()}\n${rinci ? '#define RINCI\n' : ''}`
     sh.vertexShader = def + VERTEKS_ATAS + sh.vertexShader.replace('#include <color_vertex>', VERTEKS_WARNA).replace('#include <project_vertex>', VERTEKS_DUNIA)
-    sh.fragmentShader = def + FRAGMEN_ATAS + tanpaDifusLingkungan(sh.fragmentShader, POTONGAN_KILAP)
+    sh.fragmentShader = def + SUASANA + FRAGMEN_ATAS + tanpaDifusLingkungan(sh.fragmentShader, POTONGAN_KILAP)
       .replace('#include <color_fragment>', FRAGMEN_WARNA)
       .replace('#include <roughnessmap_fragment>', FRAGMEN_KASAR)
       .replace('#include <metalnessmap_fragment>', FRAGMEN_LOGAM)
       .replace('#include <normal_fragment_maps>', FRAGMEN_RELIEF)
       .replace('#include <emissivemap_fragment>', FRAGMEN_MENYALA)
       .replace('#include <aomap_fragment>', FRAGMEN_AO)
+      .replace('#include <colorspace_fragment>', `gl_FragColor.rgb = suasana( gl_FragColor.rgb, vDunia, ${jenis === 'kaca' ? '.55' : 'gNyala'} );\n#include <colorspace_fragment>`)
   }
   m.onBeforeRender = sebelumGambar
   m.clone = function (this: BahanSisip) {
@@ -482,6 +502,7 @@ export function aturRinci(b: Bahan, mutu: Mutu): void { const u = SAKLAR.get(b);
 
 /** `siap` = tekstur dan peta cahaya sudah terisi. Bahannya sendiri langsung boleh dipasang dan dikompilasi. */
 export function buatBahan(renderer: WebGLRenderer, mutu: Mutu): Bahan & { siap: Promise<void> } {
+  siapkanPetaLampu()
   const kecil = mutu === 'rendah' || layarKecil(), anis = Math.min(kecil ? 2 : 4, renderer.capabilities.getMaxAnisotropy())
   const tekstur = muatTeksturBahan(kecil ? { derau: 256, relief: 128, teraso: 256 } : { derau: 512, relief: 256, teraso: 512 }, anis), { derau, relief, teraso } = tekstur, alur = teksturAlur(anis)
   const putih = new DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1)

@@ -148,3 +148,6 @@ export const PENEDUH: readonly Peneduh[] = [
   ...MEJA_KAFE.map(([x, z]) => ({ x0: x - 1.2, x1: x + 1.2, z0: z - 1.2, z1: z + 1.2, y0: 2.35, y1: 2.65 })), { x0: 27.9, x1: 31.3, z0: -50.1, z1: -46.7, y0: 0, y1: 0.5 }, { x0: 29.1, x1: 30.1, z0: -48.9, z1: -47.9, y0: 4.2, y1: 5.3 }, // payung, bak bundar, jam
   { x0: JEMBATAN.x - 0.85, x1: JEMBATAN.x + 0.85, z0: -39.4, z1: -32.6, y0: 0.6, y1: 1.1 }, { x0: -17, x1: -7.4, z0: -49.85, z1: -49.55, y0: 5.75, y1: 8.35 },
 ]
+
+/** Lampu taman di sepanjang jalan setapak. */
+export const LAMPU_UTARA: readonly (readonly [number, number])[] = [[-9.4, -43.2], [1.6, -43.6], [12.4, -42.8], [-16.3, -33.2], [12.6, -28.9], [-1, -28.4], [31.9, -40.6], [28.1, -29.4], [32.2, -24], [-27, -23], [-30, -36.6], [25.4, -52.6], [34, -44.2], [-35.8, -50.8]]

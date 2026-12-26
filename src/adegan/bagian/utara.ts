@@ -1,5 +1,6 @@
 import { BufferAttribute, BufferGeometry, Color, DataTexture, FloatType, Group, Matrix4, Mesh, NearestFilter, RGBAFormat, ShaderMaterial, Vector3, type Material, type MeshStandardMaterial } from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { pasangSuasana, uniformSuasana } from '../suasana'
 import type { AsetLod3 } from '../aset'
 import { tandai } from '../bahan'
 import { buatBahanBayangan } from '../bayangan'
@@ -28,9 +29,9 @@ export const buatAir = rakit('utara.air', (): BufferGeometry => {
 })
 function bahanAir(uAngin: { value: number }, uMusim: { value: number }, uRinci: { value: number }): ShaderMaterial {
   return new ShaderMaterial({
-    name: 'utara-air', uniforms: { uAngin, uMusim, uRinci },
+    name: 'utara-air', uniforms: { uAngin, uMusim, uRinci, ...uniformSuasana },
     vertexShader: 'attribute float aTepi; varying float vT; varying vec2 vP; void main() { vT = aTepi; vP = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1. ); }',
-    fragmentShader: /* glsl */ `
+    fragmentShader: pasangSuasana(/* glsl */ `
 uniform float uAngin; uniform float uMusim; uniform float uRinci; varying float vT; varying vec2 vP;
 void main() {
   float t = uAngin; vec2 p = vP;
@@ -43,7 +44,7 @@ void main() {
   w = mix( w, vec3( 1. ), .75 * smoothstep( .8, .97, h ) + .4 * smoothstep( .955, .99, vT + .012 * b ) );
   gl_FragColor = vec4( w, 1. );
   #include <colorspace_fragment>
-}`,
+}`, 'vec3( vP.x, 0., vP.y )'),
   })
 }
 
@@ -78,7 +79,7 @@ function buatOrangUtara(alat: Alat, akar: Group) {
       tambah(h, i)
     }
     daftar.forEach((o, i) => {
-      awal.push(jumlah); const g = ambil.get(o.tubuh); if (g) tambah(tandai(g.clone(), 'orang'), i)
+      awal.push(jumlah); const g = ambil.get(o.tubuh); if (g) tambah(tandai(g.clone(), 'orang', o.tubuh), i)
       if (o.bawa === 'ransel') tas('ransel', i, 17, [-0.215, 0.98, 0]); else if (o.bawa === 'koper') { tas('koper-kabin', i, 11, [0, 0, 0]); tas('koper-gagang', i, 16, [0, 0, 0], Math.PI) }
     }); awal.push(jumlah)
     const g = potong.length ? mergeGeometries(potong) : null; for (const x of potong) x.dispose()

@@ -3,6 +3,7 @@ import type { Rekaman } from '../mesin/tipe'
 
 export type Tampilan = 'keduanya' | 'lantai1' | 'lantai2'
 export type Musim = 'semi' | 'gugur'
+export type Cahaya = 'terang' | 'fajar'
 export type Pos = 'ringkasan' | 'datang' | 'checkin' | 'jadwal' | 'keamanan' | 'koper' | 'gate'
 export type Mutu = 'rendah' | 'sedang' | 'tinggi'
 
@@ -21,6 +22,8 @@ export interface Bingkai {
   atap: number
   /** 0 = musim semi, 1 = musim gugur; berjalan linear selama LAMA_MUSIM */
   musim: number
+  /** 0 = terang, 1 = fajar (langit biru gelap, lampu menyala); berjalan linear selama LAMA_FAJAR */
+  fajar: number
   /** detik nyata untuk gerak suasana (daun, awan, burung); berhenti saat jam dijeda atau gerak dikurangi */
   angin: number
   ppm: number               // piksel per meter, dari zoom TUJUAN
@@ -55,6 +58,7 @@ export interface PropsAdegan {
   pos: Pos
   jam: { t: number; laju: number }   // objek tetap, diubah di tempat; bukan state React
   musim?: Musim             // bawaan 'semi'
+  cahaya?: Cahaya           // bawaan 'terang'
   kurangiGerak: boolean
   onSiap(): void
   onGagal(alasan: 'webgl' | 'muat' | 'hilang'): void

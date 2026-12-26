@@ -1,5 +1,5 @@
 /** Keadaan bersama antarmuka. WadahAdegan meneruskannya ke adegan 3D lewat PropsAdegan. */
-import type { Musim } from './adegan/tipe'
+import type { Cahaya, Musim } from './adegan/tipe'
 import { create } from 'zustand'
 import { buatNaskah, type BagianMetode, type OpsiSakelar, type Lantai, type PosId, type PosTur } from './konten/naskah'
 import { kendaliAwal, samaKendali } from './konten/simulator'
@@ -29,6 +29,8 @@ export interface Keadaan {
   posTur: PosId
   lantai: Lantai
   musim: Musim
+  /** terang (bawaan) atau fajar dengan lampu menyala; tidak diingat, supaya kunjungan berikutnya selalu mulai terang */
+  cahaya: Cahaya
   /** jawaban pengunjung atas pertanyaan bentuk antrean; null = belum menjawab */
   tebakan: number | 'lewati' | null
   /** id OpsiSakelar yang dipilih di tiap pos */
@@ -92,7 +94,7 @@ function bacaMusim(): Musim {
 }
 
 export const keadaanAwal: Keadaan = {
-  halaman: 'tur', bagian: null, terminal: 'tur', pos: 'ringkasan', posTur: 'ringkasan', lantai: 'keduanya', musim: bacaMusim(), tebakan: null, sakelar: {},
+  halaman: 'tur', bagian: null, terminal: 'tur', pos: 'ringkasan', posTur: 'ringkasan', lantai: 'keduanya', musim: bacaMusim(), cahaya: 'terang', tebakan: null, sakelar: {},
   kendali: KENDALI_AWAL, riwayat: [], tantangan: null, selesai: bacaSelesai(), sisi: 'awal', hasilAwal: null, hasil: null, hasilUntuk: null, statusHasil: 'siap',
   rekaman: null, statusRekaman: 'siap', rekamanAwal: null, jam: JAM_PEMBUKA, jeda: gerakDikurangi, jamLalu: null, bukti: null, gerakDikurangi,
   mode3d: 'memuat', pintasan: true, pesan: null,
@@ -169,6 +171,7 @@ export function aturSakelar(pos: PosTur, id: string) {
   atur((s) => ({ sakelar: { ...s.sakelar, [pos]: id }, ...(saat === undefined ? {} : { jam: saat, bukti: null, jamLalu: null }), ...(pos === 'koper' ? { bukti: pos } : {}) }))
 }
 export const aturLantai = (lantai: Lantai) => atur({ lantai })
+export const aturCahaya = (cahaya: Cahaya) => atur({ cahaya })
 export function aturMusim(musim: Musim) {
   atur({ musim })
   try {

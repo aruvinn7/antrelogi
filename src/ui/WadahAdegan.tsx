@@ -197,5 +197,6 @@ function Adegan({ Panggung }: { Panggung: ComponentType<PropsAdegan> }) {
   const pos = gunakanKeadaan((s) => s.pos)
   const kurangiGerak = gunakanKeadaan((s) => s.gerakDikurangi)
   const musim = gunakanKeadaan((s) => s.musim)
-  return <Panggung rekaman={rekaman} musim={musim} tampilan={TAMPILAN[lantai]} pos={pos} jam={jamAdegan} kurangiGerak={kurangiGerak} onSiap={siap} onGagal={adeganGagal} onPilihPos={pilihPos} />
+  const cahaya = gunakanKeadaan((s) => s.cahaya)
+  return <Panggung rekaman={rekaman} musim={musim} cahaya={cahaya} tampilan={TAMPILAN[lantai]} pos={pos} jam={jamAdegan} kurangiGerak={kurangiGerak} onSiap={siap} onGagal={adeganGagal} onPilihPos={pilihPos} />
 }

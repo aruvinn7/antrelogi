@@ -7,7 +7,7 @@ import type { Alat, Bingkai } from '../../src/adegan/tipe'
 
 const bahan = new Map<string, Material>()
 const alat = { bahan: { ambil: (n: string) => { let m = bahan.get(n); if (!m) bahan.set(n, (m = new MeshStandardMaterial())); return m }, buang() {} }, aset: { geometri: async () => null, buang() {} } } as unknown as Alat
-const bingkai = (atap: number): Bingkai => ({ t: 0, laju: 1, rekaman: null, angkat: 0, atap, musim: 0, angin: 0, yLantai2: 7, pos: 'ringkasan', tampilan: 'keduanya', lihatL1: 1, lihatL2: 1, ppm: 20, lod: 1, kamera: new OrthographicCamera(), kurangiGerak: false })
+const bingkai = (atap: number): Bingkai => ({ t: 0, laju: 1, rekaman: null, angkat: 0, atap, musim: 0, fajar: 0, angin: 0, yLantai2: 7, pos: 'ringkasan', tampilan: 'keduanya', lihatL1: 1, lihatL2: 1, ppm: 20, lod: 1, kamera: new OrthographicCamera(), kurangiGerak: false })
 const terlihat = (g: Group) => { const n: string[] = []; g.traverseVisible((o) => { if ((o as Mesh).isMesh) n.push(o.name) }); return n }
 const kena = (g: BufferGeometry, dari: Vector3, arah: Vector3) => new Raycaster(dari, arah.normalize()).intersectObject(new Mesh(g, new MeshStandardMaterial({ side: 2 })))[0]
 

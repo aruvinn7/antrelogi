@@ -2,8 +2,7 @@ import { BufferAttribute, Matrix4, Shape, Vector3, type BufferGeometry, type IUn
 import { BENDA, MUKA } from '../prosedural/bahan-luar'
 import { Penyusun, type Opsi } from '../prosedural/penyusun'
 import {
-  BALAI, HOTEL, JEMBATAN, KAFE, KERETA, KOLAM, LATAR, MEJA_KAFE, PERLINTASAN_X, PERON, PLAZA, REL, SETAPAK, TEROWONGAN, tepiKolam, X_LENYAP, Y_PERON,
-} from '../prosedural/rencana-utara'
+  BALAI, HOTEL, JEMBATAN, KAFE, KERETA, KOLAM, LATAR, MEJA_KAFE, PERLINTASAN_X, PERON, PLAZA, REL, SETAPAK, TEROWONGAN, tepiKolam, X_LENYAP, Y_PERON, LAMPU_UTARA } from '../prosedural/rencana-utara'
 import { Y_TANAH } from '../prosedural/terrain'
 import { rakit } from '../rakit'
 
@@ -256,7 +255,7 @@ function taman(p: Penyusun, rinci: boolean) {
   p.tabung(BAJA, X, Z, 0.7, 4.3, 0.09, 0.07, 8); for (const s of [0, 1, 2, 3]) { const m = new Matrix4().makeRotationY((s * Math.PI) / 2).setPosition(X, 4.75, Z); p.kotak(PUTIH, -0.5, 0.5, -0.5, 0.5, 0.3, 0.5, { m, bawah: true }); p.kotak(TUA, -0.035, 0.035, -0.02, 0.34, 0.5, 0.52, { m, bawah: true }); p.kotak(TUA, 0, 0.24, -0.035, 0.035, 0.5, 0.52, { m, bawah: true }) } p.kotak(LAUT, X - 0.56, X + 0.56, 5.25, 5.36, Z - 0.56, Z + 0.56, { bawah: true })
   for (let i = 0; i < 4; i++) { const z = c.z0 + 2.4 + i * 1.1; p.batang('#8FA1AD', v3(c.x1 - 1.2, 0.03, z), v3(c.x1 - 1.2, 0.8, z), 0.03, 0.03, 5); p.batang('#8FA1AD', v3(c.x1 - 0.4, 0.03, z), v3(c.x1 - 0.4, 0.8, z), 0.03, 0.03, 5); p.batang('#8FA1AD', v3(c.x1 - 1.2, 0.8, z), v3(c.x1 - 0.4, 0.8, z), 0.03, 0.03, 5) }
 }
-export const LAMPU_UTARA: readonly (readonly [number, number])[] = [[-9.4, -43.2], [1.6, -43.6], [12.4, -42.8], [-16.3, -33.2], [12.6, -28.9], [-1, -28.4], [31.9, -40.6], [28.1, -29.4], [32.2, -24], [-27, -23], [-30, -36.6], [25.4, -52.6], [34, -44.2], [-35.8, -50.8]]
+export { LAMPU_UTARA } from '../prosedural/rencana-utara'
 
 /* ------------------------------------------------------------------ kereta, dalam letak berhentinya */
 const DIAM = 0, GERAK_KERETA = 1, ITIK = 2, LAMPU = 3

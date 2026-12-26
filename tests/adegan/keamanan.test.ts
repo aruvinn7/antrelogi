@@ -17,7 +17,7 @@ const alat = (): Alat => {
   const b = new MeshStandardMaterial()
   return { bahan: { ambil: () => b, buang() {} }, aset: { geometri: async () => null, buang() {} }, mutu: 'sedang', pilihPos() {} } as unknown as Alat
 }
-const bingkai = (t: number, rekaman: Bingkai['rekaman']): Bingkai => ({ t, laju: 15, rekaman, angkat: 0, atap: 0, musim: 0, angin: 0, yLantai2: 7, pos: 'keamanan', tampilan: 'keduanya', lihatL1: 1, lihatL2: 1, ppm: 57, lod: 0, kamera: new OrthographicCamera(), kurangiGerak: false })
+const bingkai = (t: number, rekaman: Bingkai['rekaman']): Bingkai => ({ t, laju: 15, rekaman, angkat: 0, atap: 0, musim: 0, fajar: 0, angin: 0, yLantai2: 7, pos: 'keamanan', tampilan: 'keduanya', lihatL1: 1, lihatL2: 1, ppm: 57, lod: 0, kamera: new OrthographicCamera(), kurangiGerak: false })
 
 describe.each(KASUS)('baki: %s', (_, kendali, seed, coba) => {
   const r = buatRekaman(kendali, seed, coba), j = susunBaki(r), w = r.waktu
@@ -84,7 +84,7 @@ describe('bagian keamanan', () => {
       const j = susunBaki(r), p = baru(), buka = [2, 3, 1, 0].slice(0, kendali.jalur)
       for (let i = 0; i < r.jumlah; i++) if (posisiBaki(j, i, 7000, p)) expect(buka).toContain(p.jalur)
     }
-    expect(b.akar.children.filter((x) => 'isMesh' in x).length).toBeLessThanOrEqual(14)
+    expect(b.akar.children.filter((x) => 'isMesh' in x && !x.name.startsWith('pantulan')).length).toBeLessThanOrEqual(14)
     b.buang()
   })
 })

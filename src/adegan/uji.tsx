@@ -1,6 +1,6 @@
 /**
  * Halaman uji adegan tanpa antarmuka. Parameter URL (semua opsional):
- *   pos, tampilan (keduanya|lantai1|lantai2), musim (semi|gugur), t (detik, atau jam "05.30"), laju (0 = diam), mutu (rendah|sedang|tinggi; "auto" = kalibrasi)
+ *   pos, tampilan (keduanya|lantai1|lantai2), musim (semi|gugur), cahaya (terang|fajar), t (detik, atau jam "05.30"), laju (0 = diam), mutu (rendah|sedang|tinggi; "auto" = kalibrasi)
  *   bagian=orang,lantai2  hanya memasang bagian ini      rangka=1  kotak abu dari denah
  *   antrean=banyak|satu, jadwal=rata|gelombang, jalur=1..4, baki=1..4   kendali rekaman; seed=16
  *   gerak=1  transisi kamera menyala (bawaan: langsung)   klip=1  mulai dari momen pos, waktu nyata
@@ -12,7 +12,7 @@ import Panggung, { type AlatUji } from './Panggung'
 import type { DAFTAR } from './daftar'
 import { denah } from './denah'
 import { klipPos } from './klip'
-import type { Bagian, Musim, Mutu, PembuatBagian, Pos, Tampilan } from './tipe'
+import type { Bagian, Cahaya, Musim, Mutu, PembuatBagian, Pos, Tampilan } from './tipe'
 import { buatRekaman } from '../mesin/rekaman'
 import { KENDALI_AWAL } from '../mesin/tipe'
 
@@ -21,7 +21,7 @@ const angka = (nama: string, bawaan: number) => (u.has(nama) ? Number(u.get(nama
 const jamKe = (s: string) => { const m = /^(\d\d?)[.:](\d\d)$/.exec(s); return m ? (Number(m[1]) - 4) * 3600 + Number(m[2]) * 60 : Number(s) }
 
 /** Salinan kolom lantai dari daftar.ts: tiap berkas diimpor terpisah supaya satu bagian yang rusak tidak mematikan yang lain. */
-const LANTAI: Record<string, 'L1' | 'L2' | 'T'> = { sekitar: 'T', jalan: 'T', kendaraan: 'T', apron: 'T', gedung: 'T', atap: 'T', maket: 'T', utara: 'T', lantai1: 'T', lantai2: 'L2', pembatas: 'T', keamanan: 'L2', koper: 'T', orang: 'T', label: 'T' }
+const LANTAI: Record<string, 'L1' | 'L2' | 'T'> = { sekitar: 'T', jalan: 'T', kendaraan: 'T', apron: 'T', gedung: 'T', atap: 'T', maket: 'T', utara: 'T', hidup: 'T', fajar: 'T', lantai1: 'T', lantai2: 'L2', pembatas: 'T', keamanan: 'L2', koper: 'T', orang: 'T', label: 'T' }
 const berkas = import.meta.glob<Record<string, PembuatBagian>>('./bagian/*.ts')
 const pilihan = u.get('bagian')?.split(',')
 const galat: string[] = []
@@ -50,9 +50,9 @@ const tampilan = (u.get('tampilan') ?? ({ ringkasan: 'keduanya', koper: 'lantai1
 const klip = u.get('klip') === '1' ? klipPos(pos, rekaman) : null
 const jam = { t: klip ? klip.mulai : jamKe(u.get('t') ?? '5400'), laju: angka('laju', klip ? 1 : 0) }
 
-declare global { interface Window { uji: { siap: boolean; gagal: string | null; galat: string[]; alat: AlatUji | null; jam: { t: number; laju: number }; atur(p: { pos?: Pos; tampilan?: Tampilan; musim?: Musim }): void; lepas(): void } } }
+declare global { interface Window { uji: { siap: boolean; gagal: string | null; galat: string[]; alat: AlatUji | null; jam: { t: number; laju: number }; atur(p: { pos?: Pos; tampilan?: Tampilan; musim?: Musim; cahaya?: Cahaya }): void; lepas(): void } } }
 const akar = createRoot(document.getElementById('akar')!)
-const keadaan = { pos, tampilan, musim: (u.get('musim') ?? 'semi') as Musim }
+const keadaan = { pos, tampilan, musim: (u.get('musim') ?? 'semi') as Musim, cahaya: (u.get('cahaya') ?? 'terang') as Cahaya }
 const tampil = () => akar.render(
   <Panggung rekaman={rekaman} {...keadaan} jam={jam} kurangiGerak={u.get('gerak') !== '1'} daftar={daftar as unknown as typeof DAFTAR}
     {...(mutu === 'auto' ? {} : { mutuTetap: mutu as Mutu })}

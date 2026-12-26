@@ -1,3 +1,4 @@
+import { cerminkan } from '../pantulan'
 import {
   CanvasTexture, ExtrudeGeometry, Group, InstancedMesh, LinearMipmapLinearFilter, Matrix4, Mesh, MeshBasicMaterial, Path, Quaternion,
   Shape, ShapeGeometry, SRGBColorSpace, TorusGeometry, CylinderGeometry, Vector3, BufferGeometry, BufferAttribute, type Material,
@@ -294,7 +295,7 @@ export const buatLantai2: PembuatBagian = (alat) => {
   akar.name = 'lantai2'
   const pasang = (nama: string, g: BufferGeometry, m: Material, urut = 0) => { const o = new Mesh(g, m); o.name = nama; o.renderOrder = urut; return pudar.tambah(o) }
   // Lantai digambar terakhir, supaya piksel yang tertutup orang dan perabot tidak dihitung
-  pasang('lantai2-alas', geo.alas, bahan.ambil('lantai'), 2); pasang('lantai2-isi', geo.cat, dinding)
+  pasang('lantai2-alas', geo.alas, bahan.ambil('lantai'), 2); const perabot = pasang('lantai2-isi', geo.cat, dinding)
   pasang('lantai2-ban', geo.karet, bahan.ambil('karet')); pasang('lantai2-kaca', geo.kaca, bahan.ambil('kaca'), 3)
   const { mesh: rambu, segar, buang: buangRambu } = i.rambu.jadi(() => hamparan.dispatchEvent(new Event('gambar')))
   pudar.tambah(rambu)
@@ -307,6 +308,8 @@ export const buatLantai2: PembuatBagian = (alat) => {
     model('semak', buatSemak(), luar.daun, i.semak),
   ]
 
+  const cermin = cerminkan(akar, [perabot, ...akar.children.filter((x): x is Mesh => x instanceof Mesh && (x.name === 'loket' || x.name === 'kursi-tunggu'))])
+  let mutu = alat.mutu
   const posisi = rambu.geometry.getAttribute('position') as BufferAttribute, warna = rambu.geometry.getAttribute('color') as BufferAttribute, asal = posisi.array.slice()
   let nyala = -1
   const aturLampu = (bit: number) => {
@@ -329,9 +332,10 @@ export const buatLantai2: PembuatBagian = (alat) => {
     perbarui(b: Bingkai) {
       pudar.atur(b.lihatL2)
       for (let k = 0; k < banyak.length; k++) banyak[k]!.atur(b.lod)
+      cermin.atur(b, mutu)
       if (b.rekaman) aturLampu(loketMenyala(b.rekaman, b.t))
     },
-    mutu(m) { aturRinci(bahan, m) },
-    buang() { for (const m of banyak) m.buang(); pudar.buang(); buangRambu(); luar.lepas() },
+    mutu(m) { mutu = m; aturRinci(bahan, m) },
+    buang() { for (const m of banyak) m.buang(); cermin.buang(); pudar.buang(); buangRambu(); luar.lepas() },
   }
 }

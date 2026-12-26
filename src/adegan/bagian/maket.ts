@@ -14,6 +14,7 @@ import { pinjamBahanLuar } from '../prosedural/bahan-luar'
 import { mulus } from '../prosedural/kebisingan'
 import { ALAS } from '../prosedural/terrain'
 import { rakit } from '../rakit'
+import { uFajar } from '../suasana'
 import type { Bingkai, PembuatBagian } from '../tipe'
 import { letakPesawat, type LetakPesawat } from '../prosedural/gerak-apron'
 import { bahanMaket, buatBendaMaket, DUDUKAN, type UniformMaket } from './maket-benda'
@@ -65,15 +66,16 @@ function bolaLonjong(): BufferGeometry {
 const N_AWAN = AWAN.length
 function bahanAwan(uAwan: { value: number[] }, uTampak: { value: number[] }) {
   return new ShaderMaterial({
-    name: 'awan', transparent: true, depthWrite: true, uniforms: { uAwan, uTampak, uS: { value: ARAH_SURYA.clone().normalize() } },
+    name: 'awan', transparent: true, depthWrite: true, uniforms: { uAwan, uTampak, uS: { value: ARAH_SURYA.clone().normalize() }, uFajar },
     vertexShader: /* glsl */ `
 attribute float aAwan; uniform vec4 uAwan[ ${N_AWAN} ]; uniform float uTampak[ ${N_AWAN} ]; varying vec3 vN; varying vec3 vV; varying float vA; varying float vT;
 void main() { int i = int( aAwan + .5 ); vec4 a = uAwan[ i ]; vA = uTampak[ i ]; vT = position.y; vN = normal; vV = transpose( mat3( viewMatrix ) ) * vec3( 0., 0., 1. );
   gl_Position = vA < .004 ? vec4( 2., 2., 2., 1. ) : projectionMatrix * viewMatrix * vec4( a.xyz + position * a.w, 1. ); }`,
     fragmentShader: /* glsl */ `
-uniform vec3 uS; varying vec3 vN; varying vec3 vV; varying float vA; varying float vT;
+uniform vec3 uS; uniform float uFajar; varying vec3 vN; varying vec3 vV; varying float vA; varying float vT;
 void main() { vec3 n = normalize( vN ); float terang = clamp( .62 + .3 * n.y + .22 * dot( n, uS ), 0., 1. );
   vec3 w = mix( vec3( .56, .71, .84 ), vec3( 1. ), smoothstep( .28, .86, terang ) * ( .86 + .14 * smoothstep( -.12, .3, vT ) ) );
+  w *= mix( vec3( 1. ), mix( vec3( .15, .21, .38 ), vec3( .62, .40, .42 ), smoothstep( .55, .95, terang ) ), uFajar );
   gl_FragColor = vec4( w, vA * smoothstep( .02, .5, dot( n, vV ) ) );
   #include <colorspace_fragment>
 }`,
@@ -82,19 +84,19 @@ void main() { vec3 n = normalize( vN ); float terang = clamp( .62 + .3 * n.y + .
 /** Bayangan awan dan pesawat kecil di tanah: bulatan lembut yang berhenti di tepi maket. Digeser sedikit ke kamera supaya bukit rendah tidak memotongnya. */
 function bahanTeduh() {
   return new ShaderMaterial({
-    name: 'teduh-awan', transparent: true, depthWrite: false, side: DoubleSide,
+    name: 'teduh-awan', uniforms: { uFajar }, transparent: true, depthWrite: false, side: DoubleSide,
     vertexShader: /* glsl */ `
 attribute vec4 aLetak; attribute vec4 aRupa; varying vec2 vU; varying vec2 vD; varying vec2 vR;
 void main() { vU = position.xy * 2.; vR = aRupa.zw; float c = cos( aRupa.y ), s = sin( aRupa.y ); vec2 q = vU * aLetak.zw; vD = aLetak.xy + vec2( c * q.x + s * q.y, -s * q.x + c * q.y );
   gl_Position = projectionMatrix * viewMatrix * vec4( vD.x, .12, vD.y, 1. ); gl_Position.z -= .0072 * gl_Position.w; }`,
     fragmentShader: /* glsl */ `
-varying vec2 vU; varying vec2 vD; varying vec2 vR;
+uniform float uFajar; varying vec2 vU; varying vec2 vD; varying vec2 vR;
 void main() {
   float a; vec2 u = abs( vU );
   if ( vR.y < .5 ) { float d = min( length( vU * vec2( 1.05, 1.35 ) ), min( length( ( vU - vec2( .38, .12 ) ) * vec2( 1.7, 1.6 ) ), length( ( vU + vec2( .4, .1 ) ) * vec2( 1.8, 1.7 ) ) ) ); a = 1. - smoothstep( .3, 1., d ); }
   else { float sayap = max( u.y - .88, abs( vU.x - .03 ) - .13 ), badan = max( abs( vU.x + .1 ) - .6, u.y - .1 ), ekor = max( u.y - .3, abs( vU.x + .65 ) - .08 ); a = 1. - smoothstep( -.03, .09, min( sayap, min( badan, ekor ) ) ); }
   vec2 e = smoothstep( vec2( 0. ), vec2( .5 ), min( vD - vec2( ${ALAS.x0.toFixed(1)}, ${ALAS.z0.toFixed(1)} ), vec2( ${ALAS.x1.toFixed(1)}, ${ALAS.z1.toFixed(1)} ) - vD ) );
-  gl_FragColor = vec4( .16, .3, .4, a * e.x * e.y * vR.x );
+  gl_FragColor = vec4( .16, .3, .4, a * e.x * e.y * vR.x * ( 1. - uFajar ) );
 }`,
   })
 }
@@ -102,14 +104,14 @@ void main() {
 function bayanganMeja(): Mesh {
   const L = 34, x = (ALAS.x0 + ALAS.x1) / 2, z = (ALAS.z0 + ALAS.z1) / 2, hx = (ALAS.x1 - ALAS.x0) / 2 + DUDUKAN.lebar, hz = (ALAS.z1 - ALAS.z0) / 2 + DUDUKAN.lebar, g = new PlaneGeometry(2 * (hx + L), 2 * (hz + L)).rotateX(-Math.PI / 2)
   const m = new Mesh(g, new ShaderMaterial({
-    name: 'bayangan-meja', transparent: true, depthWrite: false,
+    name: 'bayangan-meja', uniforms: { uFajar }, transparent: true, depthWrite: false,
     vertexShader: 'varying vec2 vP; void main() { vP = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1. ); }',
     fragmentShader: /* glsl */ `
-varying vec2 vP;
+uniform float uFajar; varying vec2 vP;
 float kotak( vec2 p ) { vec2 q = abs( p ) - vec2( ${(hx - DUDUKAN.bulat).toFixed(2)}, ${(hz - DUDUKAN.bulat).toFixed(2)} ); return length( max( q, 0. ) ) + min( max( q.x, q.y ), 0. ) - ${DUDUKAN.bulat.toFixed(2)}; }
 void main() { float d = max( kotak( vP ), 0. ), e = max( kotak( vP + vec2( -3.8, 4.1 ) ), 0. );
   float a = .2 * exp( - d / 1. ) + .08 * exp( - e * e / 50. ) + .085 * exp( - e / 7.5 );
-  gl_FragColor = vec4( .2, .33, .43, a * ( 1. - smoothstep( ${(L * 0.55).toFixed(1)}, ${L.toFixed(1)}, d ) ) ); }`,
+  gl_FragColor = vec4( mix( vec3( .2, .33, .43 ), vec3( .008, .016, .04 ), uFajar ), a * ( 1. + 1.6 * uFajar ) * ( 1. - smoothstep( ${(L * 0.55).toFixed(1)}, ${L.toFixed(1)}, d ) ) ); }`,
   }))
   m.position.set(x, DUDUKAN.bawah, z); m.updateMatrix(); m.matrixAutoUpdate = false; m.name = 'bayangan-meja'; m.renderOrder = -2
   return m
@@ -164,7 +166,7 @@ export const buatMaket: PembuatBagian = (alat) => {
       tambah(h, i)
     }
     daftar.forEach((o, i) => {
-      awal.push(jumlah); const g = ambil.get(o.tubuh); if (g) tambah(tandai(g.clone(), 'orang'), i)
+      awal.push(jumlah); const g = ambil.get(o.tubuh); if (g) tambah(tandai(g.clone(), 'orang', o.tubuh), i)
       if (o.bawa === 'ransel') tas('ransel', i, 17, [-0.215, 0.98, 0]); else if (o.bawa === 'koper') { tas('koper-kabin', i, 11, [0, 0, 0]); tas('koper-gagang', i, 16, [0, 0, 0], Math.PI) }
     }); awal.push(jumlah)
     const g = potong.length ? mergeGeometries(potong) : null; for (const x of potong) x.dispose()

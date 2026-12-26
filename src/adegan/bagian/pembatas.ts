@@ -1,3 +1,4 @@
+import { cerminkan } from '../pantulan'
 import { Group, InstancedMesh, Matrix4, Mesh, Quaternion, Vector3, type BufferGeometry, type Material } from 'three'
 import type { Rekaman } from '../../mesin/tipe'
 import { buatBahanBayangan } from '../bayangan'
@@ -162,7 +163,7 @@ function tulis(tiang: InstancedMesh, pita: InstancedMesh, a: Susunan, b: Susunan
 const tiangPengganti = () => new Bentuk().batang(W.baja, [0, 0, 0], [0, 0.04, 0], 0.16, 12).batang(W.baja, [0, 0.04, 0], [0, 0.86, 0], 0.024, 8).batang(W.biru, [0, 0.85, 0], [0, 0.95, 0], 0.034, 10).jadi()
 const pitaPengganti = () => new Bentuk().kotak(W.biru, 0, 1, 0.87, 0.92, -0.004, 0.004, { r: 0 }).jadi()
 
-export const buatPembatas: PembuatBagian = ({ bahan, aset, hamparan }) => {
+export const buatPembatas: PembuatBagian = ({ bahan, aset, hamparan, mutu: awalMutu }) => {
   const akar = new Group(), pudar = new PudarInstans(akar), dinding = bahan.ambil('dinding'), gelap = buatBahanBayangan({ tinggi: 0.95 })
   akar.name = 'pembatas'
   const gt = tiangPengganti(), gp = pitaPengganti(), semua: { mesh: InstancedMesh; jenis: 0 | 1; bayang: boolean }[] = []
@@ -186,11 +187,14 @@ export const buatPembatas: PembuatBagian = ({ bahan, aset, hamparan }) => {
   const pakai = () => { for (const m of semua) { const g = model[m.jenis]![m.bayang ? 2 : Math.max(0, lod)]; if (g) m.mesh.geometry = g } }
   for (const l of [0, 1, 2] as const) (['tiang-antre', 'pita-antre'] as const).forEach((n, j) => void aset.geometri(n, n, l).then((g) => { model[j]![l] = tandai(g); pakai() }))
 
+  const cermin = cerminkan(akar, [depan.tiang, aman.tiang], 0.24)
+  let mutu = awalMutu
   let dari = AWAL.checkin, ke = AWAL.checkin, mulai = -1, pertama = true
   const terap = (m: typeof depan, a: Susunan, b: Susunan, k: number) => { tulis(m.tiang, m.pita, a, b, k); m.bt.count = m.tiang.count; m.bp.count = m.pita.count }
   terap(depan, dari, ke, 1); terap(aman, AWAL.keamanan, AWAL.keamanan, 1)
   return {
     akar,
+    mutu(m) { mutu = m },
     rekaman(r: Rekaman) {
       const garis = garisAntre(r), s = susunanUntuk(garis)
       alas.geometry.dispose(); alas.geometry = pitaAntre(garis)
@@ -201,11 +205,12 @@ export const buatPembatas: PembuatBagian = ({ bahan, aset, hamparan }) => {
       akar.position.y = b.yLantai2
       pudar.atur(b.lihatL2)
       if (b.lod !== lod) { lod = b.lod; pakai() }
+      cermin.atur(b, mutu)
       if (mulai < 0) return
       const k = b.kurangiGerak ? 1 : Math.min(1, (performance.now() - mulai) / LAMA)
       terap(depan, dari, ke, easeInOutCubic(k))
       if (k === 1) { mulai = -1; dari = ke } else hamparan.dispatchEvent(new Event('gambar'))
     },
-    buang() { for (const m of semua) m.mesh.dispose(); pudar.buang(); gt.dispose(); gp.dispose(); gelap.dispose() },
+    buang() { cermin.buang(); for (const m of semua) m.mesh.dispose(); pudar.buang(); gt.dispose(); gp.dispose(); gelap.dispose() },
   }
 }

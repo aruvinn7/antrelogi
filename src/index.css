@@ -233,8 +233,11 @@
   .pemilih-lantai { display: flex; gap: 0.5rem; }
   .pemilih-lantai .segmen { box-shadow: var(--bayang); background: #fff; }
   .pemilih-musim button { display: inline-flex; align-items: center; justify-content: center; gap: 0.375rem; min-width: 2.75rem; }
+  @media (max-width: 24.3rem) { .pemilih-cahaya { position: absolute; right: 0; top: 3.5rem; } }
+  .pemilih-cahaya button { display: inline-flex; align-items: center; justify-content: center; gap: 0.375rem; min-width: 2.75rem; }
+  .pemilih-cahaya svg { flex: none; margin-top: -0.2em; }
   .pemilih-musim svg { flex: none; margin-top: -0.2em; }
-  @media (max-width: 63.99rem) { .pemilih-lantai { left: 0.75rem; right: 0.75rem; justify-content: space-between; flex-direction: row-reverse; } .pemilih-musim button { padding-inline: 0; } .pemilih-musim span { display: none; } .pemilih-lantai .segmen button { padding-inline: 0.625rem; } }
+  @media (max-width: 63.99rem) { .pemilih-lantai { left: 0.75rem; right: 0.75rem; justify-content: space-between; flex-direction: row-reverse; } .pemilih-musim button { padding-inline: 0; } .pemilih-musim span, .pemilih-cahaya span { display: none; } .pemilih-cahaya button { padding-inline: 0; } .pemilih-lantai .segmen button { padding-inline: 0.625rem; } } @media (max-width: 30rem) { .pemilih-lantai .segmen:not(.pemilih-musim, .pemilih-cahaya) button { padding-inline: 0.3125rem; white-space: nowrap; } }
   /* Ukurannya sama sebelum dan sesudah 3D siap, supaya kanvas tidak diukur ulang tepat saat tampil */
   .wadah-adegan { flex: 1; min-height: 0; position: relative; overflow: hidden; @variant kiri { position: absolute; inset: 0; } }
   .ruang-denah { position: absolute; inset: calc(var(--atas) + 3.25rem) 0 0; display: grid; grid-template: 100% / 100%; place-items: center; overflow: hidden; container-type: size;

@@ -2,6 +2,7 @@ import { BufferAttribute, BufferGeometry, CylinderGeometry, DoubleSide, Group, M
 import { KELAS } from '../bahan'
 import { denah, TAPAK } from '../denah'
 import { rakit } from '../rakit'
+import { uFajar } from '../suasana'
 import type { Bingkai, PembuatBagian } from '../tipe'
 import { Bentuk, garisAtap, linear, tinggiBarat, tinggiTimur, W, Z_TIMUR, type Hex } from './gedung'
 
@@ -188,21 +189,29 @@ const NAIK = 7
 export const gerakAtap = (atap: number) => ({ naik: NAIK * halus(0, 1, 1 - atap), lihat: 1 - halus(0.2, 0.92, 1 - atap) })
 
 const bahanKaca = () => new ShaderMaterial({
-  name: 'kaca-atap', transparent: true, depthWrite: false, side: DoubleSide, uniforms: { uLihat: { value: 1 } },
-  vertexShader: `attribute vec4 aWarna; varying vec4 vWarna; varying vec3 vDunia; varying float vHadap;
+  name: 'kaca-atap', transparent: true, depthWrite: false, side: DoubleSide, uniforms: { uLihat: { value: 1 }, uFajar, uAngin: { value: 0 } },
+  vertexShader: `attribute vec4 aWarna; varying vec4 vWarna; varying vec3 vDunia; varying float vHadap; varying vec3 vN;
 void main() {
+  vN = normal;
   vec4 d = modelMatrix * vec4( position, 1. );
   vWarna = aWarna; vDunia = d.xyz;
   vHadap = abs( dot( normal, vec3( viewMatrix[ 0 ][ 2 ], viewMatrix[ 1 ][ 2 ], viewMatrix[ 2 ][ 2 ] ) ) );
   gl_Position = projectionMatrix * viewMatrix * d;
 }`,
-  // Pantulan awan: pita lebar miring yang bergeser saat kamera berputar
-  fragmentShader: `uniform float uLihat; varying vec4 vWarna; varying vec3 vDunia; varying float vHadap;
+  // Kaca memantulkan langit: biru di atas, cakrawala pucat di bawah, awan yang lewat, dan kilau miring yang bergeser saat kamera berputar
+  fragmentShader: `uniform float uLihat; uniform float uFajar; uniform float uAngin; varying vec4 vWarna; varying vec3 vDunia; varying float vHadap; varying vec3 vN;
+float gumpal( vec2 p ) { return .5 + .25 * sin( p.x + 1.7 * sin( p.y * .6 ) ) + .25 * sin( p.y * 1.3 - p.x * .45 + 1.3 * sin( p.x * .7 ) ); }
 void main() {
-  float g = fract( dot( vDunia, vec3( .047, .03, .036 ) ) + vHadap * .8 );
+  float g = fract( dot( vDunia, vec3( .047, .03, .036 ) ) + vHadap * .8 ), dinding = 1. - smoothstep( .3, .6, abs( vN.y ) );
   float kilau = smoothstep( .42, .5, g ) * ( 1. - smoothstep( .66, .7, g ) ) + .6 * smoothstep( .75, .77, g ) * ( 1. - smoothstep( .81, .84, g ) );
-  float tepi = 1. - vHadap;
-  gl_FragColor = vec4( mix( vWarna.rgb, vec3( 1. ), .7 * kilau ), ( vWarna.a + .3 * tepi * tepi * tepi + .13 * kilau ) * uLihat );
+  float tepi = 1. - vHadap, naik = smoothstep( 7.8, 12.2, vDunia.y ), s = vDunia.x + vDunia.z;
+  float awan = dinding < .01 ? 0. : smoothstep( .5, .8, gumpal( vec2( s * .17 - uAngin * .05, vDunia.y * .5 - s * .06 ) ) );
+  vec3 langit = mix( mix( vec3( .60, .83, .95 ), vec3( .20, .56, .84 ), naik ), vec3( 1. ), .85 * awan );
+  vec3 w = mix( mix( vWarna.rgb, vec3( 1. ), .7 * kilau ), mix( langit, vec3( 1. ), .5 * kilau ), dinding );
+  float a = vWarna.a + .3 * tepi * tepi * tepi + .13 * kilau + dinding * ( .05 + .3 * naik + .12 * awan );
+  // fajar: isi gedung yang terang menembus kaca, pantulan langitnya tinggal sedikit
+  w *= mix( vec3( 1. ), vec3( .30, .42, .66 ), uFajar ); a *= 1. - .55 * uFajar;
+  gl_FragColor = vec4( w, a * uLihat );
   #include <colorspace_fragment>
 }`,
 })
@@ -225,7 +234,7 @@ export const buatAtap: PembuatBagian = ({ bahan }) => {
       // Beberapa gambar pertama memakai semuanya supaya GPU sudah siap saat atap pertama kali terangkat
       const siapkan = hangat < 3 && ++hangat < 3
       isi.position.y = b.yLantai2 + naik
-      samar.opacity = lihat; kaca.material.uniforms.uLihat!.value = lihat
+      samar.opacity = lihat; kaca.material.uniforms.uLihat!.value = lihat; kaca.material.uniforms.uAngin!.value = b.angin
       panel.visible = ada && penuh; kaca.visible = ada || siapkan
       lapis.visible = panelSamar.visible = (ada && !penuh) || siapkan
     },

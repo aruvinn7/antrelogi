@@ -1,3 +1,4 @@
+import { cerminkan } from '../pantulan'
 import { BufferAttribute, BufferGeometry, CanvasTexture, Color, DynamicDrawUsage, Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, PlaneGeometry, SRGBColorSpace, Vector3 } from 'three'
 import type { Material } from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
@@ -317,6 +318,7 @@ export const buatKeamanan: PembuatBagian = (alat) => {
     return m
   }
 
+  let mutu = alat.mutu
   const potong = 1.8, nRol = Math.round((X.rol.x1 - X.rol.x0) / potong), nAmbil = Math.round((X.ambil.x1 - X.ambil.x0) / potong)
   const mRol = tambah('rol', geometriRol(potong, X.rol.h), 4 * (nRol + nAmbil), 'rol-konveyor')
   for (const rol of ROL) {
@@ -348,6 +350,7 @@ export const buatKeamanan: PembuatBagian = (alat) => {
   }
   mGerbang.count = mKepala.count = mMeja.count = 4
 
+  const cermin = cerminkan(akar, [mXray, mGerbang, mMeja])
   /** Benda yang mengikuti kendali. */
   const atur = (r: Rekaman | null, xrayKedua: boolean) => {
     const bukaJalur = r?.kendali.jalur ?? 0, tempat = r?.kendali.baki ?? 0
@@ -385,10 +388,12 @@ export const buatKeamanan: PembuatBagian = (alat) => {
   return {
     akar,
     rekaman: pasang,
+    mutu(m) { mutu = m },
     perbarui(b: Bingkai) {
       pudar.atur(b.lihatL2)
       if (b.lihatL2 <= 0.005) return
       for (let i = 0; i < model.length; i++) model[i]!.pilih(b.lod)
+      cermin.atur(b, mutu)
       if (b.rekaman && jadwal?.r !== b.rekaman) pasang(b.rekaman)
       let n = 0
       if (jadwal) {
@@ -405,7 +410,7 @@ export const buatKeamanan: PembuatBagian = (alat) => {
       mIsi.instanceColor!.needsUpdate = true
     },
     buang() {
-      pudar.buang()
+      cermin.buang(); pudar.buang()
       for (const m of model) m.buang()
       bahanRambu.map?.dispose()
       for (const b of buang) b.dispose()

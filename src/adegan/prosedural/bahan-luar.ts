@@ -7,6 +7,7 @@ import { ALAS } from './terrain'
 import { ARAH_SURYA } from '../cahaya'
 import { MAKRO, UBIN_RINCI, ukuranLuar } from './lukis-luar'
 import { BARIS, KOLOM, SEL } from './lukis-daun'
+import { pasangSuasana, SUASANA, uniformSuasana } from '../suasana'
 import { uBias } from '../tekstur'
 import { muatTeksturLuar } from './tekstur-luar'
 import { LAJUR_MAKRO } from './rencana-jalan'
@@ -109,6 +110,12 @@ if ( jenis > .5 ) {
     float miring = ud.x * .8 + ud.y, awan = texture2D( uRinci, vec2( miring, ud.y - ud.x * .3 ) * .009, 4.5 ).g - .5, k = fract( miring / 9.3 );
     float kilau = smoothstep( .1, .13, k ) * smoothstep( .3, .27, k ) + .6 * smoothstep( .34, .35, k ) * smoothstep( .4, .39, k );
     w = mix( w, vec3( .86, .95, 1. ), clamp( .16 + 1.5 * awan + .2 * kilau, 0., .62 ) );
+    // fajar: sebagian jendela sudah menyala, masing-masing dengan terangnya sendiri
+    if ( uFajar > .002 && nA.y < .6 ) {
+      vec2 kamar = floor( ud / vec2( 1.6, 1.65 ) ); float hidup = fract( sin( dot( kamar, vec2( 12.9898, 78.233 ) ) ) * 43758.5453 );
+      float nyala = smoothstep( .34, .4, hidup ) * uFajar;
+      w = mix( w, vec3( 1., .74, .40 ) * ( .7 + .4 * hidup ) * ( .82 + .18 * smoothstep( .1, .9, fract( ud.y / 1.65 ) ) ), nyala ); gNyala = nyala;
+    }
   } else {
     // semak pangkas: isi gelap di balik kartu daun
     w = mix( w * vec3( .5, .62, .4 ), vec3( .3, .2, .07 ), uMusim * .6 ) * ( 1. + 1.4 * ( texture2D( uDaun, ud * .55 ).r - .5 ) );
@@ -136,7 +143,7 @@ const PUTAR = Math.atan2(ARAH_SURYA.z, ARAH_SURYA.x) - Math.atan2(0.62, 0.3), PU
 const DAUN_V = /* glsl */ `
 attribute vec4 aData;
 uniform float uMusim; uniform float uAngin;
-varying vec4 vUv; varying vec3 vA; varying vec3 vB; varying vec3 vK;
+varying vec4 vUv; varying vec3 vA; varying vec3 vB; varying vec3 vK; varying vec3 vDunia;
 ${GUGUR}
 float acak( vec2 p ) { return fract( sin( dot( p, vec2( 12.9898, 78.233 ) ) ) * 43758.5453 ); }
 void main() {
@@ -182,10 +189,10 @@ void main() {
     vec3 k = rumput > .5 ? ( h2 < .4 ? ${lin('#FFFFFF')} : h2 < .62 ? ${lin('#FFD968')} : h2 < .84 ? ${lin('#F3A9C4')} : ${lin('#9CC8F0')} ) : ${lin('#F2B4C8')};
     vK = mix( k, ${lin('#A47C48')}, m * rumput ) * ( cahaya * .75 + .3 );
   }
-  gl_Position = projectionMatrix * viewMatrix * p;
+  vDunia = p.xyz; gl_Position = projectionMatrix * viewMatrix * p;
 }
 `
-const DAUN_F = /* glsl */ `
+const DAUN_F = pasangSuasana(/* glsl */ `varying vec3 vDunia;
 uniform sampler2D uGugus; uniform sampler2D uDaun; uniform float uSerat; uniform float uBias;
 varying vec4 vUv; varying vec3 vA; varying vec3 vB; varying vec3 vK;
 void main() {
@@ -202,12 +209,12 @@ void main() {
   }
   #include <colorspace_fragment>
 }
-`
+`)
 /** Daun dan kelopak yang jatuh: letaknya fungsi murni dari uAngin, berulang tanpa loncatan karena mengecil di kedua ujung. aAsal = titik lepas dan musimnya, aAcak = empat angka acak. */
 const JATUH_V = /* glsl */ `
 attribute vec4 aAsal; attribute vec4 aAcak;
 uniform float uMusim; uniform float uAngin; uniform float uHelai;
-varying vec2 vU; varying vec3 vC;
+varying vec2 vU; varying vec3 vC; varying vec3 vDunia;
 ${GUGUR}
 void main() {
   float lama = 7. + 6. * aAcak.x, t = fract( uAngin / lama + aAcak.y ), jatuh = min( 1., t / .82 ), y = mix( aAsal.y, .06, jatuh ), s = 1. - jatuh;
@@ -222,17 +229,17 @@ void main() {
   float perempat = floor( aAcak.z * 4. );
   vU = ( ( position.xy + .5 + vec2( mod( perempat, 2. ), floor( perempat * .5 ) ) ) * .5 + vec2( ${SEL.helai % KOLOM}., ${Math.floor(SEL.helai / KOLOM)}. ) ) / vec2( ${KOLOM}., ${BARIS}. );
   vC = mix( mix( ${lin('#F5BFD0')}, ${lin('#FFF6F8')}, aAcak.x ), gugur( .3 + .62 * fract( aAcak.x * 9.7 ) ) * 1.08, daun ) * ( .84 + .22 * abs( cos( k ) ) );
-  gl_Position = besar < .001 ? vec4( 2., 2., 2., 1. ) : projectionMatrix * viewMatrix * vec4( p, 1. );
+  vDunia = p; gl_Position = besar < .001 ? vec4( 2., 2., 2., 1. ) : projectionMatrix * viewMatrix * vec4( p, 1. );
 }
 `
-const JATUH_F = /* glsl */ `
+const JATUH_F = pasangSuasana(/* glsl */ `varying vec3 vDunia;
 uniform sampler2D uGugus; varying vec2 vU; varying vec3 vC;
 void main() {
   vec4 t = texture2D( uGugus, vU ); float a = clamp( ( t.a - .3 ) / max( fwidth( t.a ), .02 ) + .5, 0., 1. ); if ( a < .1 ) discard;
   gl_FragColor = vec4( vC * ( .5 + 1.1 * t.r ), a );
   #include <colorspace_fragment>
 }
-`
+`)
 
 export interface BahanLuar { muka: Material; benda: Material; daun: Material; /** daun dan kelopak yang jatuh */ jatuh: Material; /** musim, angin, dan kerapatan piksel; cukup dipanggil satu bagian tiap frame */ suasana(b: Pick<Bingkai, 'musim' | 'angin' | 'ppm'>): void; lepas(): void }
 interface Simpan extends BahanLuar { pemakai: number }
@@ -250,11 +257,12 @@ export function pinjamBahanLuar(alat: Alat): BahanLuar {
     const m = new MeshLambertMaterial({ vertexColors: true }); m.name = nama
     m.customProgramCacheKey = () => nama
     m.onBeforeCompile = (sh: WebGLProgramParametersWithUniforms) => {
-      Object.assign(sh.uniforms, u)
+      Object.assign(sh.uniforms, u, uniformSuasana)
       sh.vertexShader = UMUM_V + sh.vertexShader.replace('#include <color_vertex>', 'vColor = vec4( color.rgb, 1. );').replace('#include <project_vertex>', DUNIA_V)
-      sh.fragmentShader = `varying vec3 vDunia; varying vec4 vData; varying float vJenis;\n${kepala}${sh.fragmentShader}`
+      sh.fragmentShader = `varying vec3 vDunia; varying vec4 vData; varying float vJenis; float gNyala = 0.;\n${SUASANA}${kepala}${sh.fragmentShader}`
         .replace('#include <color_fragment>', warna).replace('#include <aomap_fragment>', ao)
-        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * vData.z; diffuseColor.rgb *= 1. - vData.z;')
+        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ngNyala = max( gNyala, vData.z ); totalEmissiveRadiance += diffuseColor.rgb * vData.z; diffuseColor.rgb *= 1. - vData.z;')
+        .replace('#include <colorspace_fragment>', 'gl_FragColor.rgb = suasana( gl_FragColor.rgb, vDunia, gNyala );\n#include <colorspace_fragment>')
     }
     return m
   }
@@ -264,7 +272,7 @@ reflectedLight.indirectDiffuse *= vData.x * mix( vec3( 1.05, 1.09, 1.12 ), vec3(
   /** Tepi daun dihaluskan MSAA lewat alphaToCoverage; alfa kanvas dibiarkan 1 supaya halaman di belakangnya tidak tembus. */
   const kartu = (nama: string, vertexShader: string, fragmentShader: string, vertexColors: boolean) => {
     const m = new ShaderMaterial({ vertexShader, fragmentShader, vertexColors, side: DoubleSide, alphaToCoverage: true, blending: CustomBlending, blendEquation: AddEquation, blendSrc: OneFactor, blendDst: ZeroFactor, blendSrcAlpha: ZeroFactor, blendDstAlpha: OneFactor })
-    m.name = nama; m.customProgramCacheKey = () => nama; m.onBeforeCompile = (sh) => { sh.uniforms = { ...u } } // bukan ke m.uniforms: salinan bahan (Pudar) akan ikut menggandakan teksturnya
+    m.name = nama; m.customProgramCacheKey = () => nama; m.onBeforeCompile = (sh) => { sh.uniforms = { ...u, ...uniformSuasana } } // bukan ke m.uniforms: salinan bahan (Pudar) akan ikut menggandakan teksturnya
     return m
   }
   const tajuk = kartu('luar-daun', DAUN_V, DAUN_F, true), jatuh = kartu('luar-jatuh', JATUH_V, JATUH_F, false)
@@ -308,6 +316,8 @@ if ( vData.y < .5 && abs( vData.w - .25 ) < .03 ) {
   float s = abs( vNLok.z ) > .5 ? vLok.x : vLok.z * 1.4, k = fract( ( s + vLok.y * .75 ) / 1.7 ), kilau = smoothstep( .1, .14, k ) * smoothstep( .36, .32, k ) + .7 * smoothstep( .43, .45, k ) * smoothstep( .52, .5, k );
   diffuseColor.rgb = mix( diffuseColor.rgb, vec3( .2, .42, .54 ), .1 + .5 * kilau + .25 * max( vNLok.y, 0. ) );
   roughnessFactor = .12;
+  // kabin yang lampunya menyala saat fajar
+  if ( uFajar > .002 ) { diffuseColor.rgb = mix( diffuseColor.rgb, vec3( .5, .42, .3 ), .35 * uFajar ); gNyala = .25 * uFajar; }
 } else if ( vData.y > .5 ) {
   vec3 nl = normalize( vNLok );
   roughnessFactor = .22;
@@ -337,5 +347,7 @@ if ( cerah ) {
     diffuseColor.rgb *= .96 + .06 * step( .5, fract( floor( sayap / 1.7 ) * .37 + floor( miring / 1.45 ) * .61 ) );
   }
   roughnessFactor = .24;
+} else if ( uFajar > .002 && badan && diffuseColor.b > diffuseColor.r ) {
+  diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 1., .8, .5 ), uFajar ); gNyala = uFajar;
 }
 `
