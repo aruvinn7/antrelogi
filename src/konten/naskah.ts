@@ -90,7 +90,7 @@ export function buatNaskah(t: Temuan) {
       { nilai: orang(T5.nilai.awal.rata), besar: T5.nilai.awal.rata, label: 'Kondisi awal' },
       { nilai: orang(T5.nilai.hanyaJadwal.rata), besar: T5.nilai.hanyaJadwal.rata, label: 'Jadwal petugas diatur', baik: true },
     ],
-    catatan: `Jam petugas check-in tetap sama, hanya dipindah ke saat ramai. Rata-rata ${orang(T5.jumlahVariasi)} pagi simulasi; tergantung paginya ${rentang(T5.nilai.awal.min, T5.nilai.awal.maks)}, lalu ${rentang(T5.nilai.hanyaJadwal.min, T5.nilai.hanyaJadwal.maks)}.`,
+    catatan: 'Total jam kerja petugas tetap sama, hanya dipindah ke saat ramai.',
     satuan: `Penumpang terlambat, dari ${orang(T5.nilai.total)} orang`,
     adegan: 'Terminal dua lantai yang dibelah dari depan. Di lantai 2, dari kiri ke kanan: pintu masuk, check-in, keamanan, ruang tunggu, lalu pesawat. Koper berjalan di lantai 1 di bawahnya.',
   }

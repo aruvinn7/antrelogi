@@ -47,10 +47,10 @@ async function jalankan(nama) {
     foto('ringkasan', '', async (p) => {
       await p.waitForTimeout(1500)
       // KP-01: semua terlihat tanpa menggulir
-      for (const teks of ['Kenapa antrean bandara bisa lama?', 'Jam petugas check-in tetap sama', 'Mulai tur', 'Langsung coba simulator', 'Data simulasi.']) {
+      for (const teks of ['Kenapa antrean bandara bisa lama?', 'Total jam kerja petugas tetap sama', 'Mulai tur', 'Langsung coba simulator', 'Data simulasi.']) {
         const kotak = await p.getByText(teks).first().boundingBox()
         const batas = await p.locator('.kartu-gulir').evaluate((e) => e.getBoundingClientRect().bottom)
-        if (!kotak || kotak.y < 0 || kotak.y + kotak.height > (/^(Jam|Kenapa)/.test(teks) ? batas : UKURAN[nama].height) + 1) masalah.push(`${nama}: "${teks}" perlu digulir`)
+        if (!kotak || kotak.y < 0 || kotak.y + kotak.height > (/^(Total|Kenapa)/.test(teks) ? batas : UKURAN[nama].height) + 1) masalah.push(`${nama}: "${teks}" perlu digulir`)
       }
     })
   const tugas =

@@ -189,7 +189,7 @@ describe('naskah', () => {
   })
   it('klaim utama hanya jadwal petugas: jam petugas sama, tanpa tempat baki', () => {
     expect(pembuka.angka.map((a) => a.besar)).toEqual([temuan.T5.nilai.awal.rata, temuan.T5.nilai.hanyaJadwal.rata])
-    expect(pembuka.catatan).toMatch(/Jam petugas check-in tetap sama/)
+    expect(pembuka.catatan).toMatch(/Total jam kerja petugas tetap sama/)
     expect(JSON.stringify(pembuka)).not.toMatch(/tempat baki/i)
   })
   it('tiap angka yang memakai tempat baki menyebut syarat petugasnya: kartu pos 6, grafiknya, dan simulator', () => {
