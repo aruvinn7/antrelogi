@@ -8,7 +8,7 @@ import { nilai } from './simulator/tantangan'
 
 const VARIASI_PENUH = JUMLAH_VARIASI
 const VARIASI_HEMAT = 16
-/** Bila kondisi awal butuh lebih lama dari ini, kedua sisi dihitung dengan variasi lebih sedikit. Milidetik. */
+/** Bila kondisi awal butuh lebih lama dari ini, rancangan baru ditampilkan dulu dari variasi lebih sedikit, lalu disempurnakan. Milidetik. */
 const BATAS_LAMBAT = 4000
 
 let ulangi: () => void = () => undefined
@@ -24,8 +24,8 @@ export function sambungkanMesin(buat: () => KlienMesin = () => buatKlienMesin())
   let berhenti = false
   const awal = new Map<number, Promise<Hasil>>()
   let hemat = false
-  /** Tantangan dinilai dari semua pagi, juga di perangkat lambat. */
-  const variasi = () => (hemat && !baca().tantangan ? VARIASI_HEMAT : VARIASI_PENUH)
+  /** Tantangan dinilai dari semua pagi, juga di perangkat lambat. Kondisi awal sudah pernah dihitung penuh. */
+  const variasi = () => (hemat && !baca().tantangan && !kendaliAwal(baca().kendali) ? VARIASI_HEMAT : VARIASI_PENUH)
   let diminta: { k: Kendali; variasi: number } | null = null
   let rekamanDiminta: Kendali | null = null
   let tunda: ReturnType<typeof setTimeout> | undefined
@@ -72,6 +72,18 @@ export function sambungkanMesin(buat: () => KlienMesin = () => buatKlienMesin())
     return janji
   }
 
+  /** Hasil cepat diganti hasil dari semua pagi, supaya angkanya sama dengan di tur. Bila gagal, hasil cepatnya tetap tampil. */
+  async function sempurnakan(ini: { k: Kendali }) {
+    try {
+      const hasilAwal = await ambilAwal(VARIASI_PENUH)
+      if (berhenti || diminta !== ini) return
+      const hasil = await penghitung.hasil(ini.k, VARIASI_PENUH)
+      if (!berhenti && diminta === ini) atur({ hasilAwal, hasil })
+    } catch {
+      /* rancangan sudah berubah, atau mesinnya gagal */
+    }
+  }
+
   async function hitung() {
     const k = baca().kendali
     if (diminta?.k === k && diminta.variasi === variasi()) return
@@ -94,6 +106,7 @@ export function sambungkanMesin(buat: () => KlienMesin = () => buatKlienMesin())
       atur({ hasilAwal, hasil, hasilUntuk: k, statusHasil: 'siap' })
       const t = TANTANGAN.find((x) => x.id === baca().tantangan)
       if (t && nilai(t, k, hasil, false) === null) catatSelesai(t.id)
+      if (ini.variasi < VARIASI_PENUH) await sempurnakan(ini)
     } catch (g) {
       if (abaikan(g) || diminta !== ini) return
       diminta = null

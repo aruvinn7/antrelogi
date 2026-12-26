@@ -7,7 +7,7 @@ import { lajuDatang, nilaiAsumsi, tabelAsumsi, tinjauan } from '../../src/konten
 import { ALUR, arahTetap, buatMetodologi, skenarioPeka } from '../../src/konten/metodologi'
 import { buatNaskah, istilahDalam, polos, URUTAN, type PosTur } from '../../src/konten/naskah'
 import { BATAS, daftarUbahan, halangan, kendaliAwal, kendaliTantangan, LOKET_JAM, loketTiapJam, PRESET, presetCocok, samaKendali, TANTANGAN, teksSimulator } from '../../src/konten/simulator'
-import { jawabanCheckin, syarat } from '../../src/konten/syarat'
+import { syarat } from '../../src/konten/syarat'
 import { temuan, temuanSah, type Temuan } from '../../src/konten/temuan'
 import { SAAT_DATANG } from '../../src/konten/momen'
 import { antreanCheckin, ARTI_STATUS, catatanBiaya, datangPerJam, KENAPA, kebutuhan, kurangLoket, sebab, STATUS, teksJamPetugas, tersendat, titikUtama, UKURAN } from '../../src/konten/papan'
@@ -41,12 +41,11 @@ describe('syarat arah hasil (PRD 4.3)', () => {
   it.each(URUTAN)('temuan yang melanggar syarat %s ditolak', (p) => expect(syarat[p](pelanggar[p])).toBe(false))
 })
 
-describe('tebakan', () => {
-  it('hanya bentuk antrean yang ditebak; jawabannya dihitung dari temuan', () => {
-    expect(URUTAN.filter((p) => pos[p].pilihan)).toEqual(['checkin'])
+describe('pertanyaan bentuk antrean', () => {
+  it('jadi judul pos check-in dan langsung dijawab', () => {
     expect(pos.checkin.judul).toBe('Satu antrean panjang atau banyak antrean pendek, mana lebih cepat?')
-    expect(pos.checkin.pilihan![jawabanCheckin(temuan)]).toBe('Hampir sama')
-    expect(jawabanCheckin(ubah((t) => (t.T1.nilai.tungguRataSatu.rata = 9)))).toBe(0)
+    expect(pos.checkin.masalah).toMatch(/^Hampir sama\./)
+    expect(syarat.checkin(temuan)).toBe(true)
   })
 })
 

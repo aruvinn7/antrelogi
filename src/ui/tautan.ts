@@ -112,8 +112,7 @@ function pulihkan() {
     })
     const pilihan = (isi.sakelar ?? {}) as Isi
     const sakelar = Object.fromEntries(URUTAN.flatMap((p) => (naskah.pos[p].coba.sakelar.some((o) => o.id === pilihan[p]) ? [[p, pilihan[p]]] : [])))
-    const tebakan = isi.tebakan === 'lewati' || isi.tebakan === 0 || isi.tebakan === 1 || isi.tebakan === 2 ? isi.tebakan : null
-    gunakanKeadaan.setState({ ...(kendali && { kendali, tantangan: bacaTantangan(isi.tantangan), riwayat: riwayat.slice(-50) }), sakelar, tebakan })
+    gunakanKeadaan.setState({ ...(kendali && { kendali, tantangan: bacaTantangan(isi.tantangan), riwayat: riwayat.slice(-50) }), sakelar })
   } catch {
     /* penyimpanan diblokir atau rusak: rancangan tetap ada di alamat simulator */
   }
@@ -121,7 +120,7 @@ function pulihkan() {
 function simpan(s: Keadaan) {
   try {
     const tulis = (k: Kendali) => tulisTautan('ringkasan', k)
-    sessionStorage.setItem(SIMPANAN, JSON.stringify({ kendali: tulis(s.kendali), riwayat: s.riwayat.map((r) => [tulis(r.kendali), r.tantangan]), tantangan: s.tantangan, sakelar: s.sakelar, tebakan: s.tebakan }))
+    sessionStorage.setItem(SIMPANAN, JSON.stringify({ kendali: tulis(s.kendali), riwayat: s.riwayat.map((r) => [tulis(r.kendali), r.tantangan]), tantangan: s.tantangan, sakelar: s.sakelar }))
   } catch {
     /* idem */
   }
@@ -134,7 +133,7 @@ export function mulaiTautan() {
   const berubah = () => terapkan()
   addEventListener('hashchange', berubah)
   const lepas = gunakanKeadaan.subscribe((s, lama) => {
-    if (s.kendali !== lama.kendali || s.riwayat !== lama.riwayat || s.tantangan !== lama.tantangan || s.sakelar !== lama.sakelar || s.tebakan !== lama.tebakan) simpan(s)
+    if (s.kendali !== lama.kendali || s.riwayat !== lama.riwayat || s.tantangan !== lama.tantangan || s.sakelar !== lama.sakelar) simpan(s)
     if (s.kendali !== lama.kendali) tulisAlamat(s)
   })
   return () => {

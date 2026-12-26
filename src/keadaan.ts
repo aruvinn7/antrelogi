@@ -34,7 +34,6 @@ export interface Keadaan {
   /** terang (bawaan) atau fajar dengan lampu menyala; tidak diingat, supaya kunjungan berikutnya selalu mulai terang */
   cahaya: Cahaya
   /** jawaban pengunjung atas pertanyaan bentuk antrean; null = belum menjawab */
-  tebakan: number | 'lewati' | null
   /** id OpsiSakelar yang dipilih di tiap pos */
   sakelar: Partial<Record<PosTur, string>>
 
@@ -99,7 +98,7 @@ function bacaMusim(): Musim {
 }
 
 export const keadaanAwal: Keadaan = {
-  halaman: 'tur', bagian: null, terminal: 'tur', pos: 'ringkasan', posTur: 'ringkasan', lantai: 'keduanya', musim: bacaMusim(), cahaya: 'terang', tebakan: null, sakelar: {},
+  halaman: 'tur', bagian: null, terminal: 'tur', pos: 'ringkasan', posTur: 'ringkasan', lantai: 'keduanya', musim: bacaMusim(), cahaya: 'terang', sakelar: {},
   kendali: KENDALI_AWAL, riwayat: [], tantangan: null, selesai: bacaSelesai(), sisi: 'awal', hasilAwal: null, hasil: null, hasilUntuk: null, statusHasil: 'siap',
   rekaman: null, statusRekaman: 'siap', rekamanAwal: null, jam: JAM_PEMBUKA, jeda: gerakDikurangi, jamLalu: null, bukti: null, gerakDikurangi,
   mode3d: 'memuat', galat3d: null, gagalKe: 0, pintasan: true, pesan: null,
@@ -167,7 +166,6 @@ export function bukaSimulator(pos: PosId = 'ringkasan', kendali?: Kendali) {
 }
 export const bukaMetodologi = (bagian: BagianMetode | null) => atur({ halaman: 'metodologi', bagian })
 
-export const tebak = (tebakan: number | 'lewati') => atur({ tebakan })
 /** Mengulang momen pos dari awal. */
 export const putarBukti = (pos: PosTur) => atur({ bukti: pos })
 /** Jamnya tetap, supaya kondisi yang berbeda dibandingkan pada saat yang sama. Koper diikuti lagi dari awal; pilihan saat memindahkan jamnya. */

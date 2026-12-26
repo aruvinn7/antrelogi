@@ -79,7 +79,7 @@ Tidak ada layar pembuka, musik, jendela sembulan, atau petunjuk cara menggeser y
 
 Enam pos lengkap → simulator → "Kenapa?" di tiap angka → metodologi → bagikan. Tautan "Kenapa?" membuka bagian metodologi yang tepat dan tombol kembali memulihkan keadaan sebelumnya.
 
-### 3.4 Tebak dulu
+### 3.4 Tebak dulu (dihapus 27 Des 2026 atas permintaan pemilik; pos check-in langsung menampilkan jawabannya)
 
 1. Kartu menampilkan satu pertanyaan dan tiga pilihan. Tautan `Lihat jawabannya` melewati tebakan.
 2. Setelah memilih, temuan **langsung terbaca**. Adegan 3D memutar buktinya selama 6–8 detik; pembaca tidak perlu menunggu.

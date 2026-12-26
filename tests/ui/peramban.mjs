@@ -55,13 +55,11 @@ async function jalankan(nama) {
     })
   const tugas =
     nama === 'kecil'
-      ? [layarPertama, ...['', '/jadwal', '/keamanan'].map((s) => () => foto(`simulator${s.replace('/', '-')}`, `#simulator${s}`, hasil)), () => foto('checkin', '#checkin', (p) => p.getByText('Lihat jawabannya').click())]
+      ? [layarPertama, ...['', '/jadwal', '/keamanan'].map((s) => () => foto(`simulator${s.replace('/', '-')}`, `#simulator${s}`, hasil)), () => foto('checkin', '#checkin')]
       : [
           layarPertama,
-          () => foto('checkin-tebak', '#checkin'),
           ...POS.map((s) => () =>
             foto(s, `#${s}`, async (p) => {
-              if (s === 'checkin') await p.locator('.tebakan label').first().click()
               await p.waitForTimeout(4000)
             }),
           ),
@@ -70,7 +68,7 @@ async function jalankan(nama) {
           () =>
             foto('simulator-perbaikan', '#simulator?penumpang=100&antrean=banyak&loket=6&jadwal=gelombang&jalur=2&baki=3', async (p) => {
               await hasil(p)
-              await p.waitForFunction(() => /44\D+10\s*$/.test(document.querySelector('.angka-besar')?.innerText ?? ''), null, { timeout: 10_000 }).catch(() => {}) // angkanya meluncur dulu
+              await p.waitForFunction(() => /44\D+10\s*$/.test(document.querySelector('.angka-besar')?.innerText ?? ''), null, { timeout: 30_000 }).catch(() => {}) // perangkat lambat menampilkan 16 pagi dulu, lalu 40
               const t = await p.locator('.angka-besar').innerText()
               cek(/44\D+10\s*$/.test(t), `${nama}: Setelah perbaikan bukan 44 dan 10: ${t}`)
             }),
@@ -79,7 +77,6 @@ async function jalankan(nama) {
           () => foto('metodologi-masukan', '#metodologi/masukan'),
           () =>
             foto('istilah-kecil', '#checkin', async (p) => {
-              await p.getByText('Lihat jawabannya').click()
               await p.locator('.istilah').first().click()
             }),
           () =>
@@ -195,6 +192,7 @@ async function alur() {
   for (const [pos, nama] of [['/koper', 'Koper'], ['/gate', 'Ruang tunggu']]) {
     await p.getByRole('navigation', { name: 'Pos simulator' }).getByRole('link', { name: nama }).click()
     await p.waitForFunction(() => Number(document.querySelector('.waktu output').textContent.slice(0, 2)) >= 9, null, { timeout: 30000 }).catch(() => masalah.push(`alur: ${pos} tidak dibuka pada momennya`))
+    await p.waitForTimeout(200)
     di(pos, 'petugas=676661')
     const saat = await menit()
     if (pos === '/koper') { await p.getByRole('button', { name: 'Dua kali lebih cepat' }).click(); await angka() }
@@ -238,12 +236,8 @@ async function keyboard() {
   if (a !== (await jam())) masalah.push('gerak dikurangi: jam berjalan sendiri')
   await p.keyboard.press('n')
   await p.keyboard.press('n')
-  await p.locator('.tebakan').waitFor()
-  await p.locator('.tebakan input').first().focus()
-  await p.keyboard.press('ArrowDown')
-  if (await p.locator('.balasan').count()) masalah.push('keyboard: panah langsung menjawab')
-  await p.keyboard.press('Enter')
-  await p.locator('.balasan').waitFor({ timeout: 3000 }).catch(() => masalah.push('keyboard: Enter tidak menjawab'))
+  await p.waitForTimeout(200)
+  if (!p.url().endsWith('#checkin')) masalah.push(`keyboard: N menuju ${p.url()}`)
   if ((await p.evaluate(() => document.activeElement?.tagName)) !== 'H1') masalah.push('keyboard: fokus tidak pindah ke judul')
   for (let i = 0; i < 4; i++) await p.keyboard.press('n')
   await p.waitForTimeout(200)

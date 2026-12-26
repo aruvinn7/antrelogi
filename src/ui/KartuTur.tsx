@@ -1,9 +1,8 @@
-import { useRef, useState, type KeyboardEvent } from 'react'
-import { aturSakelar, gunakanKeadaan, kendaliOpsi, naskah, opsiTur, putarBukti, tebak } from '../keadaan'
+import { aturSakelar, gunakanKeadaan, kendaliOpsi, naskah, opsiTur, putarBukti } from '../keadaan'
 import { orang } from '../konten/format'
 import { URUTAN, type Naskah, type PosTur } from '../konten/naskah'
 import { kendaliAwal } from '../konten/simulator'
-import { jawabanCheckin, judulPengganti, syarat } from '../konten/syarat'
+import { judulPengganti, syarat } from '../konten/syarat'
 import { temuan } from '../konten/temuan'
 import { DialogGrafik, siapkanGrafik } from './Dialog'
 import { bukaDialog } from './dialogKeadaan'
@@ -69,17 +68,15 @@ export function KartuPembuka() {
 
 export function KartuTur({ pos }: { pos: PosTur }) {
   const n = naskah.pos[pos]
-  const tebakan = gunakanKeadaan((s) => s.tebakan)
-  const bertanya = !!n.pilihan && tebakan === null
-  const ref = gunakanFokusJudul(`${pos}${bertanya}`)
+  const ref = gunakanFokusJudul(pos)
   return (
     <>
-      <Lembar kaki={<KakiTur pos={pos} bertanya={bertanya} />}>
+      <Lembar kaki={<KakiTur pos={pos} />}>
         <Kemajuan pos={pos} alamat={(p) => `#${p}`} label="Pos tur" />
         <h1 className="judul" ref={ref} tabIndex={-1}>
           {n.judul}
         </h1>
-        {bertanya ? <TebakDulu n={n} /> : <IsiPos pos={pos} n={n} tebakan={n.pilihan ? tebakan : null} />}
+        <IsiPos pos={pos} n={n} />
       </Lembar>
       <DialogGrafik />
       <DialogUbah pos={pos} />
@@ -87,57 +84,12 @@ export function KartuTur({ pos }: { pos: PosTur }) {
   )
 }
 
-function TebakDulu({ n }: { n: Naskah }) {
-  const [pilih, setPilih] = useState<number | null>(null)
-  // Panah hanya memindahkan pilihan; Spasi, Enter, atau ketukan yang menjawab.
-  const lewatPanah = useRef(false)
-  const tekan = (e: KeyboardEvent) => {
-    lewatPanah.current = e.key.startsWith('Arrow')
-    if ((e.key === 'Enter' || e.key === ' ') && pilih !== null) {
-      e.preventDefault()
-      tebak(pilih)
-    }
-  }
-  return (
-    <>
-      <fieldset
-        className="tebakan"
-        onKeyDown={tekan}
-        onPointerDown={() => {
-          lewatPanah.current = false
-        }}
-      >
-        <legend className="sr">{n.judul}</legend>
-        {n.pilihan!.map((p, i) => (
-          <label key={p}>
-            <input
-              type="radio"
-              name="tebakan"
-              checked={pilih === i}
-              onChange={() => {
-                setPilih(i)
-                if (!lewatPanah.current) tebak(i)
-              }}
-            />
-            <span>{p}</span>
-          </label>
-        ))}
-      </fieldset>
-      <button type="button" className="tautan" onClick={() => tebak('lewati')}>
-        Lihat jawabannya
-      </button>
-    </>
-  )
-}
-
 /** Masalah, Coba, Pelajaran. */
-export function IsiPos({ pos, n, tebakan }: { pos: PosTur; n: Naskah; tebakan: number | 'lewati' | null }) {
-  const benar = jawabanCheckin(temuan)
+export function IsiPos({ pos, n }: { pos: PosTur; n: Naskah }) {
   const opsi = gunakanKeadaan((s) => opsiTur(s, pos))!
   const { coba, pelajaran } = n
   return (
     <>
-      {typeof tebakan === 'number' ? <p className="balasan">{tebakan === benar ? 'Tebakanmu tepat.' : `Tebakanmu: ${n.pilihan![tebakan]}. Hasil simulasi: ${n.pilihan![benar]}.`}</p> : null}
       <p className="masalah">
         <Teks>{n.masalah}</Teks>
         {pos === 'koper' ? (
@@ -243,7 +195,7 @@ function RancanganTersimpan() {
   ) : null
 }
 
-function KakiTur({ pos, bertanya }: { pos: PosTur; bertanya: boolean }) {
+function KakiTur({ pos }: { pos: PosTur }) {
   const i = URUTAN.indexOf(pos)
   const lanjut = URUTAN[i + 1]
   const opsi = gunakanKeadaan((s) => opsiTur(s, pos))!
@@ -260,22 +212,20 @@ function KakiTur({ pos, bertanya }: { pos: PosTur; bertanya: boolean }) {
         <a className="tombol ikon" href={`#${URUTAN[i - 1] ?? 'ringkasan'}`} aria-label="Kembali">
           <Panah d="M16 10H4m5-5l-5 5 5 5" />
         </a>
-        {bertanya ? null : (
-          <p className="kaki-terlambat" aria-live="polite">
-            <span>Terlambat</span>
-            <span className="awal-kini">
-              {Math.round(opsi.terlambat) === Math.round(awal) ? null : (
-                <>
-                  <span className="sr">Awalnya </span>
-                  <s>{orang(awal)}</s>
-                  <Panah d="M3 10h13m-5-5l5 5-5 5" />
-                  <span className="sr">menjadi </span>
-                </>
-              )}
-              <b key={opsi.id}>{orang(opsi.terlambat)}</b>
-            </span>
-          </p>
-        )}
+        <p className="kaki-terlambat" aria-live="polite">
+          <span>Terlambat</span>
+          <span className="awal-kini">
+            {Math.round(opsi.terlambat) === Math.round(awal) ? null : (
+              <>
+                <span className="sr">Awalnya </span>
+                <s>{orang(awal)}</s>
+                <Panah d="M3 10h13m-5-5l5 5-5 5" />
+                <span className="sr">menjadi </span>
+              </>
+            )}
+            <b key={opsi.id}>{orang(opsi.terlambat)}</b>
+          </span>
+        </p>
         <a className="tombol utama besar" href={lanjut ? `#${lanjut}` : akhir} title={lanjut ? naskah.pos[lanjut].nama : undefined}>
           <span>{lanjut ? <>Lanjut<span className="sr">: {naskah.pos[lanjut].nama}</span></> : <>Simulator<span className="sr">, rancang terminalmu sendiri</span></>}</span>
           <Panah d="M4 10h12m-5-5l5 5-5 5" />

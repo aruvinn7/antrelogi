@@ -40,8 +40,6 @@ export interface Naskah {
   judul: string
   /** yang terlihat di terminal, satu atau dua kalimat pendek */
   masalah: string
-  /** hanya pertanyaan bentuk antrean yang ditebak dulu */
-  pilihan?: [string, string, string]
   coba: {
     ajakan: string
     /** satuan untuk semua angka di bawahnya */
@@ -127,8 +125,7 @@ export function buatNaskah(t: Temuan) {
       nama: 'Check-in',
       lantai: 'l2',
       judul: 'Satu antrean panjang atau banyak antrean pendek, mana lebih cepat?',
-      masalah: `Menunggu di terminal ini rata-rata ${angkaMenit(T1.nilai.tungguRataBanyak.rata)} menit di banyak antrean, ${angkaMenit(T1.nilai.tungguRataSatu.rata)} di satu antrean.`,
-      pilihan: ['Satu antrean panjang', 'Banyak antrean pendek', 'Hampir sama'],
+      masalah: `Hampir sama. Menunggu di terminal ini rata-rata ${angkaMenit(T1.nilai.tungguRataBanyak.rata)} menit di banyak antrean, ${angkaMenit(T1.nilai.tungguRataSatu.rata)} di satu antrean.`,
       coba: {
         ajakan: 'Ganti bentuknya',
         satuan: 'Yang [[didahului|didahului]] orang belakangan, dari 100 orang',

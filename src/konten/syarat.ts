@@ -24,6 +24,3 @@ export const judulPengganti: Record<PosTur, (t: Temuan) => string> = {
   koper: () => 'Koper tertahan di area koper',
   gate: () => 'Antreannya hanya berpindah tempat',
 }
-
-/** Indeks jawaban atas satu-satunya tebakan, dihitung dari temuan. */
-export const jawabanCheckin = ({ T1: { nilai: n } }: Temuan) => (hampirSamaMenit(n.tungguRataBanyak.rata, n.tungguRataSatu.rata) ? 2 : n.tungguRataSatu.rata < n.tungguRataBanyak.rata ? 0 : 1)
