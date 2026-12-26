@@ -20,11 +20,14 @@ test.each<[string, Kendali]>([
   const { datang, checkin, keamanan, koper, gate, sebabTerlambat } = h.pos
   expect(datang.semua).toHaveLength(12)
   expect(jumlah(datang.semua)).toBeCloseTo(h.penumpang, 6)
-  expect(jumlah(datang.berkoper)).toBeCloseTo(koper.jumlah, 6)
+  // Koper yang masuk: semua yang berkoper, dikurangi yang ditolak di loket (termasuk yang datang sesudah tutup)
+  expect(koper.jumlah).toBeLessThanOrEqual(jumlah(datang.berkoper) - h.ditolak + 1e-6)
+  expect(koper.jumlah).toBeGreaterThan(jumlah(datang.berkoper) - h.ditolak - 0.02 * h.penumpang)
   expect(gate.map((g) => g.terbang)).toEqual(BAWAAN.terbang)
   expect(jumlah(gate.map((g) => g.terlambat))).toBeCloseTo(h.terlambat, 6)
   expect(jumlah(gate.map((g) => g.penumpang))).toBeCloseTo(h.penumpang, 6)
-  expect(koper.menunggu).toBe(h.tungguCheckin)
+  expect(koper.menunggu + koper.dikerjakan).toBeCloseTo(koper.perjalanan, 9)
+  expect(koper.menunggu).toBeLessThanOrEqual(h.tungguCheckin + 1e-6)
   // Ban, mesin, dan muat saja sudah sekian menit
   expect(koper.dikerjakan).toBeGreaterThan((100 / (kendali.ban === 2 ? 1 : 0.5) + 24) / 60)
   expect(jumlah(checkin.loket) / 2).toBe(h.jamPetugas)
@@ -65,7 +68,7 @@ test('arah tiap tuas masuk akal', () => {
   expect(pos({ jalur: 3 }).keamanan.lewat).toBeGreaterThan(pos({}).keamanan.lewat)
   expect(pos({ loket: 8 }).checkin.terpakai).toBeLessThan(pos({}).checkin.terpakai)
   expect(pos({ ban: 2 }).koper.dikerjakan).toBeLessThan(pos({}).koper.dikerjakan)
-  expect(pos({ ban: 2 }).koper.menunggu).toBe(pos({}).koper.menunggu)
+  expect(pos({ ban: 2 }).koper.menunggu).toBeCloseTo(pos({}).koper.menunggu, 9)
   // Kondisi awal tertahan di check-in; 8 loket saat mudik memindahkannya ke keamanan
   const awal = pos({}).sebabTerlambat, mudik = pos({ penumpangPersen: 130, loket: 8 }).sebabTerlambat
   expect(awal.checkin).toBeGreaterThan(awal.keamanan)

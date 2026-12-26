@@ -35,7 +35,7 @@ test('hasil dan rekaman dari Worker sama dengan hitungan langsung; Worker dipaka
   const { klien, buat } = await siapkan()
   const [hasil, rekaman] = await Promise.all([klien.hasil(KENDALI_AWAL, 10), klien.rekaman(KENDALI_AWAL)])
   expect(hasil).toEqual(hitungHasil(KENDALI_AWAL, 10))
-  expect(rekaman).toEqual(buatRekaman(KENDALI_AWAL, 16))
+  expect(rekaman).toEqual(buatRekaman(KENDALI_AWAL))
   expect(await klien.rekaman(KENDALI_AWAL, 3, { xray: 2 })).toEqual(buatRekaman(KENDALI_AWAL, 3, { xray: 2 }))
   await klien.hasil(KENDALI_PERBAIKAN, 1)
   expect(buat).toHaveBeenCalledTimes(1)

@@ -1,7 +1,7 @@
 /** Halaman depan simulator: satu angka hasil, papan enam pos, lalu titik mulainya. */
 import { gunakanKeadaan, mulaiDari, naskah, urungkan } from '../../keadaan'
 import { URUTAN } from '../../konten/naskah'
-import { sebab, STATUS, teksJamPetugas, tersendat, UKURAN } from '../../konten/papan'
+import { ARTI_STATUS, sebab, STATUS, teksJamPetugas, tersendat, UKURAN } from '../../konten/papan'
 import { kendaliTantangan, PRESET, presetCocok, TANTANGAN, teksSimulator, type Tantangan } from '../../konten/simulator'
 import { KENDALI_AWAL, type Kendali } from '../../mesin/tipe'
 import { gunakanFokusJudul, Lembar } from '../Lembar'
@@ -40,6 +40,12 @@ export function IsiIkhtisar({ k, b }: { k: Kendali; b: Banding }) {
       </section>
       {b.gagal ? <Gagal adaHasil={!!awal} /> : null}
       <Papan b={b} redup={redup} />
+      <details className="arti-status">
+        <summary>Arti Lancar, Padat, dan Macet</summary>
+        <dl>
+          {URUTAN.map((p) => <div key={p}><dt>{naskah.pos[p].nama}</dt><dd>{ARTI_STATUS[p]}</dd></div>)}
+        </dl>
+      </details>
       <label className="preset">
         <span>Mulai dari</span>
         <select value={preset?.id ?? ''} onChange={(e) => mulaiDari(PRESET.find((p) => p.id === e.target.value)!.kendali)}>

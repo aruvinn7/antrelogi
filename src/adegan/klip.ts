@@ -16,9 +16,9 @@ export interface Klip {
 
 /** 05.50: antrean check-in dan keamanan sama-sama ramai. Sama untuk semua kondisi supaya bisa dibandingkan. */
 export const SAAT_RAMAI = 6600
-/** 09.14: koper tertinggal sudah menumpuk (contoh: 51 lawan 13), ban masih ramai, dan pada tiap kondisi ada koper yang sedang turun dan segera diangkut. */
-const SAAT_KOPER = 18855
-/** 09.43: orang terakhir yang terlambat baru sampai di gate, jadi jumlahnya lengkap (contoh: 32 lawan 4), dan penerbangan terakhir masih naik pesawat. */
+/** 09.06: ban ramai, dan pada tiap kondisi pagi contoh ada koper yang sedang turun dan segera diangkut (paling lama 220 detik). */
+const SAAT_KOPER = 18375
+/** 09.43: orang terakhir yang terlambat sudah ditolak di loket atau sampai di gate, jadi jumlahnya lengkap (contoh: 34 lawan 10), dan penerbangan terakhir masih naik pesawat. */
 const SAAT_GATE = 20580
 const MULAI: Record<Pos, number> = { ringkasan: SAAT_RAMAI, datang: 5400, checkin: SAAT_RAMAI, jadwal: SAAT_RAMAI, keamanan: 7200, koper: SAAT_KOPER, gate: SAAT_GATE }
 const simpanan = new WeakMap<Rekaman, Klip>()

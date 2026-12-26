@@ -1,5 +1,5 @@
 import { cacah, jumlahAntre } from '../adegan/baca'
-import { koperTertinggal, orangTerlambat } from '../adegan/tertinggal'
+import { koperTertinggal, orangDitolak, orangTerlambat } from '../adegan/tertinggal'
 import type { Rekaman } from '../mesin/tipe'
 
 /** Hitungan antrean dari rekaman, dipakai bersama titik di adegan 3D dan grafik supaya angkanya sama. */
@@ -24,6 +24,8 @@ export function seriAntrean(r: Rekaman): SeriAntrean {
   return { checkin, keamanan, puncak: Math.max(...checkin, ...keamanan) }
 }
 /** Orang yang sudah sampai di ruang tunggu setelah gate-nya ditutup. */
+/** Orang yang sudah ditolak di loket sampai detik t. */
+export const jumlahDitolak = (r: Rekaman, t: number) => cacah(orangDitolak(r), t)
 export const jumlahTerlambat = (r: Rekaman, t: number) => cacah(orangTerlambat(r), t)
 /** Koper yang sudah ditinggal keretanya. */
 export const jumlahKoperTertinggal = (r: Rekaman, t: number) => cacah(koperTertinggal(r), t)

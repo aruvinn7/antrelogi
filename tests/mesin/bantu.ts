@@ -3,7 +3,7 @@ import { nilaiPagi, type NilaiPagi } from '../../src/mesin/nilai'
 import { jalankan } from '../../src/mesin/simulasi'
 
 export const per30 = (perJam: readonly number[]) => perJam.flatMap((n) => [n, n])
-export const GELOMBANG = per30([6, 8, 4, 8, 8, 2])
+export const GELOMBANG = per30([5, 8, 5, 7, 8, 3])
 export const RATA = (n: number) => Array<number>(12).fill(n)
 export const SEED_UJI = Array.from({ length: 40 }, (_, i) => i + 1)
 

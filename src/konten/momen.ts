@@ -6,4 +6,4 @@ export const MOMEN = [
   { t: 16200, nama: 'Ramai lagi' },
 ] as const
 /** Pos kedatangan: saat paling ramai, dan saat laju datangnya sekitar rata-rata (diperiksa tests/konten). */
-export const SAAT_DATANG = { puncak: 5400, biasa: 1800 } as const
+export const SAAT_DATANG = { puncak: 5400, biasa: 2100 } as const

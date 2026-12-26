@@ -24,6 +24,7 @@ export const BAWAAN = {
   jalan: { masuk: 25, keEskalator: 40, turun: 45, naik: 60, keGerbang: 40 },
   eskalatorJeda: 0.6,                      // 6.000 orang/jam
   tutupGerbang: 10,
+  tutupCheckin: 30, tTolak: 20,             // menit sebelum berangkat (0 = tidak pernah tutup); detik di loket untuk memberi tahu yang ditolak
   // koper
   lajuBan: 0.5, banTurun: 40, banSortir: 60, // m/dtk, m, m (rata-rata sampai petak penerbangan)
   mesinKoper: 1, tMesin: 9, porsiPeriksa: 0.08, tPeriksa: 120, pemeriksa: 1,
@@ -64,7 +65,7 @@ export function jalankan(ubah = {}) {
   const buka = (i) => i < k.meja[Math.min(k.meja.length - 1, Math.floor(now / 1800))]
   const Q = []; let puncakCI = 0, puncakK = 0, nCI = 0
   // ---------- check-in
-  const layani = (m, p) => { nCI--; m.sibuk = true; p.mulaiCI = now; const s = (k.antre === 'satu' && ubah.gantiOrang === undefined ? k.gantiOrangSatu[m.i] : k.gantiOrang) + p.ci; m.kerja += s; H.push(now + s, selesaiCI, { m, p }) }
+  const layani = (m, p) => { nCI--; m.sibuk = true; p.mulaiCI = now; p.tolak = k.tutupCheckin > 0 && now > p.berangkat - k.tutupCheckin * 60; const s = (k.antre === 'satu' && ubah.gantiOrang === undefined ? k.gantiOrangSatu[m.i] : k.gantiOrang) + (p.tolak ? k.tTolak : p.ci); m.kerja += s; H.push(now + s, selesaiCI, { m, p }) }
   const cariMeja = (m) => {
     if (m.sibuk || !buka(m.i)) return
     if (k.antre === 'satu') { if (Q.length) layani(m, Q.shift()); return }
@@ -78,7 +79,7 @@ export function jalankan(ubah = {}) {
     let best = pool[0], bn = 1e9; for (const m of pool) { const n = m.q.length + (m.sibuk ? 1 : 0); if (n < bn) { bn = n; best = m } } return best
   }
   const masukCI = (p) => { p.antreCI ??= now; nCI++; if (k.antre === 'satu') { Q.push(p); for (const m of M) if (Q.length) cariMeja(m) } else { const m = pilih(p); m.q.push(p); cariMeja(m); if (k.antre === 'pindah') M.forEach(cariMeja) } puncakCI = Math.max(puncakCI, nCI) }
-  const selesaiCI = ({ m, p }) => { m.sibuk = false; p.selesaiCI = now; H.push(now + k.jalan.keEskalator, eskTurun, p); H.push(now + k.banTurun / k.lajuBan, tibaMesin, p); cariMeja(m) }
+  const selesaiCI = ({ m, p }) => { m.sibuk = false; p.selesaiCI = now; if (p.tolak) return cariMeja(m); H.push(now + k.jalan.keEskalator, eskTurun, p); H.push(now + k.banTurun / k.lajuBan, tibaMesin, p); cariMeja(m) }
   const gantiJadwal = () => { // meja tutup: antreannya pindah ke meja lain
     for (const m of M) if (!buka(m.i) && m.q.length) { const pindah = m.q.splice(0); nCI -= pindah.length; pindah.forEach(masukCI) }
     M.forEach(cariMeja)
@@ -112,7 +113,7 @@ export function jalankan(ubah = {}) {
   const periksa = server(k.pemeriksa, k.tPeriksa, keSortir), mesin = server(k.mesinKoper, k.tMesin, (p) => (p.periksa ? periksa.masuk(p) : keSortir(p)))
   const tibaMesin = (p) => mesin.masuk(p)
   // ---------- jalan
-  for (const p of P) { for (const key of ['antreCI', 'mulaiCI', 'selesaiCI', 'antreK', 'mulaiK', 'selesaiK', 'gerbang', 'tibaKereta', 'kereta', 'koperTelat']) p[key] = undefined; p.lewat = p.cepat = false; p.sisa = -1; H.push(p.tiba + k.jalan.masuk, p.koper ? masukCI : (q) => H.push(now + k.jalan.keEskalator, eskTurun, q), p) }
+  for (const p of P) { for (const key of ['antreCI', 'mulaiCI', 'selesaiCI', 'antreK', 'mulaiK', 'selesaiK', 'gerbang', 'tibaKereta', 'kereta', 'koperTelat']) p[key] = undefined; p.lewat = p.cepat = p.tolak = false; p.sisa = -1; H.push(p.tiba + k.jalan.masuk, p.koper ? masukCI : (q) => H.push(now + k.jalan.keEskalator, eskTurun, q), p) }
   while (H.a.length) { const e = H.pop(); luasCI += nCI * (e.t - now); now = e.t; e.fn(e.x); nEv++ }
   return ringkas(k, P, { puncakCI, puncakK, tungguEsk, M, nEv, luasCI, akhir: now, muatMaks: muat.maks, mesinMaks: mesin.maks, periksaMaks: periksa.maks })
 }
@@ -121,20 +122,23 @@ const q = (a, x) => a[Math.min(a.length - 1, Math.floor(a.length * x))]
 export const urut = (a) => Float64Array.from(a).sort()
 export const rata = (a) => { let s = 0; for (const x of a) s += x; return s / a.length }
 export function ringkas(k, P, x) {
-  const C = P.filter((p) => p.koper), wc = urut(C.map((p) => p.mulaiCI - p.antreCI)), wk = urut(P.map((p) => p.mulaiK - p.antreK))
+  const C = P.filter((p) => p.koper), wc = urut(C.map((p) => p.mulaiCI - p.antreCI)), wk = urut(P.filter((p) => !p.tolak).map((p) => p.mulaiK - p.antreK)), T = C.filter((p) => !p.tolak)
   // disalip: ada orang yang datang belakangan tetapi dilayani lebih dulu
   const S = [...C].sort((a, b) => a.antreCI - b.antreCI || a.id - b.id); let min = 1e18, salip = 0
   for (let i = S.length - 1; i >= 0; i--) { if (S[i].mulaiCI > min) salip++; min = Math.min(min, S[i].mulaiCI) }
   // terlambat: tiba di gerbang sesudah tutup, padahal tanpa antre ia sempat ("mepet" = tanpa antre pun terlambat)
   const j = k.jalan, bersih = (p) => p.tiba + j.masuk + (p.koper ? k.gantiOrang + p.ci : 0) + j.keEskalator + j.turun + 4 + k.tLepas * p.lepas + k.tBaki * p.nBaki * p.baki + k.tAmbil * p.ambil + 10 + j.naik + j.keGerbang
   const tutup = (p) => p.berangkat - k.tutupGerbang * 60
-  const telat = P.filter((p) => p.gerbang > tutup(p)), mepet = telat.filter((p) => bersih(p) > tutup(p)).length
-  const B = C.filter((p) => !p.koperTelat), jalanB = (k.banTurun + k.banSortir) / k.lajuBan
+  // ditolak di loket juga terlambat, kecuali yang masuk antrean sesudah check-in tutup
+  const batasCI = (p) => p.berangkat - k.tutupCheckin * 60
+  const telat = P.filter((p) => p.tolak || p.gerbang > tutup(p)), mepet = telat.filter((p) => (p.tolak ? p.antreCI > batasCI(p) : bersih(p) > tutup(p))).length
+  const ditolak = C.filter((p) => p.tolak && p.antreCI <= batasCI(p)).length
+  const B = T.filter((p) => !p.koperTelat), jalanB = (k.banTurun + k.banSortir) / k.lajuBan
   return {
     n: P.length, nKoper: C.length, ciRata: rata(wc) / 60, ciMed: q(wc, 0.5) / 60, ciP95: q(wc, 0.95) / 60, ciMaks: wc.at(-1) / 60, ciLama20: (100 * wc.filter((w) => w > 1200).length) / wc.length,
-    salip: (100 * salip) / C.length, kRata: rata(wk) / 60, kP95: q(wk, 0.95) / 60, kLama10: (100 * wk.filter((w) => w > 600).length) / wk.length, telat: telat.length - mepet, mepet, puncakCI: x.puncakCI, puncakK: x.puncakK, esk: x.tungguEsk,
+    salip: (100 * salip) / C.length, kRata: rata(wk) / 60, kP95: q(wk, 0.95) / 60, kLama10: (100 * wk.filter((w) => w > 600).length) / wk.length, telat: telat.length - mepet, mepet, ditolak, jamTunggu: (rata(wc) * wc.length + rata(wk) * wk.length) / 3600, bagPerjalanan: rata(T.map((p) => p.tibaKereta - p.antreCI)) / 60, diterima: T.length, puncakCI: x.puncakCI, puncakK: x.puncakK, esk: x.tungguEsk,
     jamMeja: k.meja.reduce((a, b) => a + b, 0) / 2, sibukMeja: (100 * x.M.reduce((a, m) => a + m.kerja, 0)) / (1800 * k.meja.reduce((a, b) => a + b, 0)),
-    bagTotal: rata(B.map((p) => p.kereta - p.selesaiCI)) / 60, bagKeKereta: rata(C.map((p) => p.tibaKereta - p.selesaiCI)) / 60, bagP95: q(urut(C.map((p) => p.tibaKereta - p.selesaiCI)), 0.95) / 60, bagJalan: jalanB / 60, bagTelat: C.length - B.length,
+    bagTotal: rata(B.map((p) => p.kereta - p.selesaiCI)) / 60, bagKeKereta: rata(T.map((p) => p.tibaKereta - p.selesaiCI)) / 60, bagP95: q(urut(T.map((p) => p.tibaKereta - p.selesaiCI)), 0.95) / 60, bagJalan: jalanB / 60, bagTelat: T.length - B.length,
     muatMaks: x.muatMaks, mesinMaks: x.mesinMaks, periksaMaks: x.periksaMaks, nEv: x.nEv, luasCI: x.luasCI, akhir: x.akhir,
   }
 }

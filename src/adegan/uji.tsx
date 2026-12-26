@@ -44,7 +44,7 @@ if (u.get('rangka') === '1') for (const lantai of ['L1', 'L2', 'T'] as const) da
 })
 
 const kendali = { ...KENDALI_AWAL, antrean: (u.get('antrean') ?? KENDALI_AWAL.antrean) as 'banyak' | 'satu', jadwal: (u.get('jadwal') ?? KENDALI_AWAL.jadwal) as 'rata' | 'gelombang', jalur: angka('jalur', KENDALI_AWAL.jalur), baki: angka('baki', KENDALI_AWAL.baki) }
-const rekaman = buatRekaman(kendali, angka('seed', 16))
+const rekaman = buatRekaman(kendali, angka('seed', 31))
 const pos = (u.get('pos') ?? 'ringkasan') as Pos, mutu = u.get('mutu') ?? 'tinggi'
 const tampilan = (u.get('tampilan') ?? ({ ringkasan: 'keduanya', koper: 'lantai1' } as Partial<Record<Pos, Tampilan>>)[pos] ?? 'lantai2') as Tampilan
 const klip = u.get('klip') === '1' ? klipPos(pos, rekaman) : null

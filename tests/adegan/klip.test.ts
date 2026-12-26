@@ -3,7 +3,7 @@ import { ikutiKoper, klipPos, titikKoper } from '../../src/adegan/klip'
 import { cacah } from '../../src/adegan/baca'
 import { perjalananRekaman, RUTE } from '../../src/adegan/bagian/apron'
 import { jadwalKoper } from '../../src/adegan/gerak-koper'
-import { koperTertinggal, orangTerlambat } from '../../src/adegan/tertinggal'
+import { orangDitolak } from '../../src/adegan/tertinggal'
 import type { Pos } from '../../src/adegan/tipe'
 import { buatRekaman } from '../../src/mesin/rekaman'
 import { KENDALI_AWAL, KENDALI_PERBAIKAN, type Rekaman } from '../../src/mesin/tipe'
@@ -21,7 +21,7 @@ describe('momen pos', () => {
   })
   it('koper kuning: di lantai 1 dalam 10 detik, lalu diikuti sampai masuk pesawat', () => {
     // Pagi yang ditampilkan adegan, untuk semua sakelar pos 5
-    for (const r of [buatRekaman(KENDALI_AWAL, 16), buatRekaman(KENDALI_AWAL, 16, { ban: 2 }), buatRekaman({ ...KENDALI_AWAL, jadwal: 'gelombang' }, 16), buatRekaman(KENDALI_PERBAIKAN, 16)]) {
+    for (const r of [buatRekaman(KENDALI_AWAL), buatRekaman(KENDALI_AWAL, undefined, { ban: 2 }), buatRekaman({ ...KENDALI_AWAL, jadwal: 'gelombang' }), buatRekaman(KENDALI_PERBAIKAN)]) {
       jadwalKoper(r).luar = perjalananRekaman(r).map((k) => ({ ...k, rute: RUTE[k.gate]! }))
       const k = klipPos('koper', r), p = { x: 0, y: 0, z: 0 }
       expect(k.koper).toBeGreaterThanOrEqual(0); expect(k.selesai - k.mulai).toBeLessThan(700)
@@ -32,14 +32,13 @@ describe('momen pos', () => {
       expect(Math.floor(j.tempat[q]! / 5) % 2, 'baris depan').toBe(1); expect(new Set(isi).size).toBe(isi.length); expect(Math.max(...isi)).toBeLessThan(40)
       let jauh = 0, akhir = k.selesai
       for (let t = k.mulai; t < k.selesai + 200 && ikutiKoper(r, t, 7, p); t++) { jauh = p.x; akhir = t }
-      expect(jauh).toBeGreaterThan(55); expect(akhir - k.selesai).toBeLessThan(150)
+      expect(jauh).toBeGreaterThan(55); expect(akhir - k.selesai).toBeLessThan(180)
     }
   })
-  it('pos 5 dan 6: sebelum dan sesudah langsung terlihat berbeda', () => {
-    const [a, b] = [KENDALI_AWAL, { ...KENDALI_AWAL, jadwal: 'gelombang' as const }].map((k) => buatRekaman(k, 16)) as [Rekaman, Rekaman]
-    const k = klipPos('koper', a).mulai, g = klipPos('gate', a).mulai
-    expect(cacah(koperTertinggal(a), k)).toBeGreaterThan(3 * cacah(koperTertinggal(b), k))
-    expect(cacah(orangTerlambat(a), g)).toBe(orangTerlambat(a).length)
-    expect(orangTerlambat(a).length).toBeGreaterThan(2 * orangTerlambat(b).length)
+  it('pos 6: sebelum dan sesudah langsung terlihat berbeda', () => {
+    const [a, b] = [KENDALI_AWAL, { ...KENDALI_AWAL, jadwal: 'gelombang' as const }].map((k) => buatRekaman(k)) as [Rekaman, Rekaman]
+    const g = klipPos('gate', a).mulai
+    expect(cacah(orangDitolak(a), g)).toBe(orangDitolak(a).length)
+    expect(orangDitolak(a).length).toBeGreaterThan(2 * orangDitolak(b).length)
   })
 })

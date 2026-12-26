@@ -7,6 +7,8 @@ import { temuan, type Temuan } from './temuan'
 export interface TeksGrafik {
   /** cara membaca bagian "Kalau asumsinya meleset" */
   peka?: string[]
+  /** bagian kedua pada grafik jadwal: "Berapa loket yang cukup" */
+  loket?: string[]
   /** kesimpulan grafik */
   judul: string
   /** cara membacanya, dua atau tiga kalimat */
@@ -15,7 +17,8 @@ export interface TeksGrafik {
 }
 
 export function buatTeksGrafik(t: Temuan): Record<PosTur, TeksGrafik> {
-  const { T1, T2, T3, T4, T5 } = t
+  const { T1, T2, T3, T4, T5, T7 } = t
+  const buka = (n: number) => T7.nilai.loketRata.find((x) => x.loket === n)!
   const pagi = (n: number) => `Rata-rata ${orang(n)} pagi simulasi.`
   return {
     datang: {
@@ -43,6 +46,11 @@ export function buatTeksGrafik(t: Temuan): Record<PosTur, TeksGrafik> {
         'Bagian merah berarti loketnya kurang. Lihat grafik di bawahnya: antrean naik tepat di jam itu, dan baru habis setelah loketnya berlebih.',
         `Jumlah jam petugasnya sama di kedua pilihan, yaitu ${orang(T2.nilai.jamPetugas)}.`,
       ],
+      loket: [
+        'Tiap batang adalah jumlah loket yang sama sepanjang pagi. Makin tinggi, makin banyak yang terlambat.',
+        `Loket pertama yang ditambah paling menolong: dari ${orang(buka(4).loket)} ke ${orang(buka(5).loket)} loket berkurang ${orang(buka(4).terlambat.rata - buka(5).terlambat.rata)} orang, dari ${orang(buka(7).loket)} ke ${orang(buka(8).loket)} hanya ${orang(buka(7).terlambat.rata - buka(8).terlambat.rata)}.`,
+        `Batang biru tua memakai ${orang(T2.nilai.jamPetugas)} jam petugas yang ditempatkan mengikuti keramaian. Hasilnya setara ${orang(buka(7).loket)} loket yang butuh ${orang(buka(7).jamPetugas)} jam.`,
+      ],
       dasar: pagi(T2.jumlahVariasi),
     },
     keamanan: {
@@ -59,7 +67,7 @@ export function buatTeksGrafik(t: Temuan): Record<PosTur, TeksGrafik> {
       baca: [
         'Panjang batang adalah perjalanan satu koper rata-rata, dari pemiliknya masuk antrean sampai kopernya dimuat. Kuning berarti menunggu, biru berarti dikerjakan atau bergerak.',
         'Ban yang lebih cepat hanya memendekkan bagian biru. Loket yang mengikuti keramaian memendekkan bagian kuning, yang paling panjang.',
-        `Sesudah dimuat, koper masih menunggu keretanya berangkat sekitar ${angkaMenit(T4.nilai.menungguKereta)} menit. Bagian itu mengikuti jadwal pesawat, jadi tidak digambar.`,
+        `Koper yang ditolak di loket tidak dihitung. Sesudah dimuat, koper masih menunggu keretanya berangkat sekitar ${angkaMenit(T4.nilai.menungguKereta)} menit. Bagian itu mengikuti jadwal pesawat, jadi tidak digambar.`,
       ],
       dasar: pagi(T4.jumlahVariasi),
     },
@@ -67,7 +75,7 @@ export function buatTeksGrafik(t: Temuan): Record<PosTur, TeksGrafik> {
       judul: 'Hasil satu perbaikan bergantung pada perbaikan lainnya',
       baca: [
         'Pasang perbaikan satu per satu. Tiap batang menunjukkan penumpang yang masih terlambat setelah langkah itu.',
-        `Coba tempat baki lebih dulu: hasilnya kecil, karena orang masih tertahan di check-in. Setelah jadwal petugas diatur, tempat baki yang sama menurunkannya sampai ${orang(T5.nilai.jadwalDanTempatBaki.rata)}.`,
+        `Coba tempat baki lebih dulu: hasilnya hampir tidak ada, karena orang masih tertahan di check-in. Setelah jadwal petugas diatur, tempat baki yang sama menurunkannya sampai ${orang(T5.nilai.jadwalDanTempatBaki.rata)}.`,
         `Tempat baki tambahan dianggap tidak butuh petugas baru. Bila petugasnya diambil dari loket, yang terlambat menjadi ${orang(T5.nilai.kepekaanPetugasBaki.satuPetugasUntukDuaJalur.rata)}.`,
       ],
       peka: [

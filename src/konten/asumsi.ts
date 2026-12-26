@@ -11,7 +11,11 @@ export const nilaiAsumsi = {
   xrayContohTerbalikDetik: 15,
   jalanKeLoketDetik: BAWAAN.gantiOrang,
   jalanSatuAntreanDetik: jarak,
-  gateTutupMenit: 10,
+  gateTutupMenit: BAWAAN.tutupGerbang,
+  checkinTutupMenit: BAWAAN.tutupCheckin,
+  tolakDetik: BAWAAN.tTolak,
+  /** batas kelompok T8: yang tiba lebih awal dari ini hampir tidak pernah terlambat (tests/konten) */
+  tibaAmanMenit: 60,
   berkoperPersen: 55,
 }
 
@@ -21,17 +25,21 @@ export const nilaiAsumsi = {
  */
 export const tinjauan = {
   /** kursi terisi dan lama layanan ikut berubah dari hari ke hari; ragamnya asumsi */
-  hariBeragam: { kursiPersen: { min: 75, maks: 95 }, layananPersen: 7, awal: 52, jadwal: 29, jadwalBaki: 17, pagiMembaik: 197, pagi: 200, turunPersen: 44, turunPersenDiSini: 56 },
+  hariBeragam: { kursiPersen: { min: 75, maks: 95 }, layananPersen: 7, awal: 53, jadwal: 25, jadwalBaki: 20, pagiMembaik: 200, pagi: 200, turunPersen: 52, turunPersenDiSini: 68 },
   /** selisih berpasangan awal dikurangi jadwal baru, 40 pagi, selang kepercayaan 95% */
-  selisihTerlambat: { rata: 16, min: 13.9, maks: 18.1 },
+  selisihTerlambat: { rata: 30.1, min: 27.5, maks: 32.7 },
   /** satu antrean dikurangi banyak antrean */
-  selisihTungguDetik: 41,
+  selisihTungguDetik: 26,
   /** loket yang tutup menyelesaikan orang terakhirnya: menit petugas di luar jadwal, sepagi */
-  lewatJadwalMenit: 20,
+  lewatJadwalMenit: 10,
   /** kedatangan tersibuk pada rata-rata 40 pagi, orang per jam dalam setengah jam 05.00-05.30; sama dengan simulator dan grafik (tests/konten) */
   datangTersibuk: 370,
   /** orang memilih antrean tanpa melihat panjangnya, 40 pagi (tests/konten) */
-  asalPilihTerlambat: 74,
+  asalPilihTerlambat: 70,
+  /** penumpang berkoper di setengah jam tersibuk, orang per jam (tests/konten) */
+  berkoperTersibuk: 203,
+  /** penumpang berkoper sepagi, rata-rata (tests/konten) */
+  berkoperSepagi: 669,
 }
 
 /** Orang datang per jam: setengah jam tersibuk, dan rata-rata sepagi 04.00-10.00. Dipakai tur, metodologi, dan garis grafik. */
@@ -48,6 +56,7 @@ export interface BarisAsumsi {
 const S1 = { nama: 'arXiv 2505.05717', url: 'https://arxiv.org/pdf/2505.05717' }
 const S2 = { nama: 'Jurnal STTKD', url: 'https://jurnal.sttkd.ac.id/index.php/jgh/article/view/1529' }
 const S3 = { nama: 'Janssen dkk., 2020', url: 'https://www.mdpi.com/2226-4310/7/6/69' }
+const S6 = { nama: 'Bisnis.com, aturan Lion Air 2021', url: 'https://ekonomi.bisnis.com/read/20211116/98/1466794/penumpang-lion-air-perhatikan-ini-jika-tak-ingin-ketinggalan-pesawat' }
 const S5 = { nama: 'PolyU, bahan ajar', url: 'https://www.polyu.edu.hk/aae/AAEVirtualLab/modules/terminal-operations/baggage.html' }
 
 export const tabelAsumsi: { judul: string; baris: BarisAsumsi[] }[] = [
@@ -65,6 +74,8 @@ export const tabelAsumsi: { judul: string; baris: BarisAsumsi[] }[] = [
     baris: [
       { hal: 'Lama melayani', nilai: 'rata-rata 161 detik, simpangan 51,5, batas 58–275', dasar: 'S', catatan: 'Diukur pada 120 penumpang domestik di Bali', sumber: S2 },
       { hal: 'Jalan dari antrean ke loket', nilai: `${BAWAAN.gantiOrang} detik di banyak antrean; ${jarak.min}–${jarak.maks} detik di satu antrean`, dasar: 'A', catatan: 'Jaraknya dihitung dari denah' },
+      { hal: 'Check-in ditutup', nilai: `${BAWAAN.tutupCheckin} menit sebelum terbang`, dasar: 'S', sumber: S6 },
+      { hal: 'Menolak yang datang sesudah tutup', nilai: `${BAWAAN.tTolak} detik di loket`, dasar: 'A' },
       { hal: 'Memilih antrean', nilai: 'yang orangnya paling sedikit, lalu tidak pindah', dasar: 'A' },
     ],
   },
@@ -86,7 +97,7 @@ export const tabelAsumsi: { judul: string; baris: BarisAsumsi[] }[] = [
       { hal: 'Jalan dari loket ke antrean keamanan', nilai: '85 detik', dasar: 'A' },
       { hal: 'Jalan dari keamanan ke gate', nilai: '110 detik', dasar: 'A' },
       { hal: 'Jarak antarorang saat berjalan', nilai: 'paling rapat satu orang tiap 0,6 detik', dasar: 'A', catatan: 'Batas longgar, hampir tidak pernah menimbulkan antrean (terlama 9 detik)' },
-      { hal: 'Gate ditutup', nilai: '10 menit sebelum terbang', dasar: 'A' },
+      { hal: 'Gate ditutup', nilai: `${BAWAAN.tutupGerbang} menit sebelum terbang`, dasar: 'S', sumber: S6 },
     ],
   },
   {

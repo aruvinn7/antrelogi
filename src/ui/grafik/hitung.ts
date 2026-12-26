@@ -138,7 +138,7 @@ export function dataKoper(jumlahPagi = JUMLAH_VARIASI): DataKoper {
       const p = keParameter(k, seed, coba)
       const ban = (p.banTurun + p.banSortir) / p.lajuBan
       for (const o of jalankan(p).perjalanan) {
-        if (!o.sifat.koper) continue
+        if (!o.sifat.koper || o.ditolak) continue
         n++
         j.antre += o.mulaiCheckin - o.antreCheckin
         j.loket += o.turun - o.mulaiCheckin
@@ -151,7 +151,7 @@ export function dataKoper(jumlahPagi = JUMLAH_VARIASI): DataKoper {
   return { awal: rata(KENDALI_AWAL), ban: rata(KENDALI_AWAL, { ban: 2 }), jadwal: rata(GELOMBANG), jumlahPagi }
 }
 
-/** Dua gabungan yang tidak ada di docs/temuan.json. Orang yang terlambat ke gate. */
+/** Dua gabungan yang tidak ada di docs/temuan.json. Orang yang terlambat. */
 export interface DataGate {
   satuJadwal: number
   satuBaki: number

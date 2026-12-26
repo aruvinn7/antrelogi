@@ -28,10 +28,10 @@ afterEach(reset)
 /** TIRUAN untuk uji saja; angkanya karangan dan tidak pernah masuk ke aplikasi. */
 const rata = (n: number) => Array<number>(12).fill(n)
 const hasilTiruan = (terlambat: number): Hasil => ({
-  jumlahVariasi: 40, penumpang: 100, tungguCheckin: 10, tungguCheckinP95: 20, disalipPersen: 0, tungguKeamanan: 3, terlambat, koperTertinggal: 0, masihMengantre: 0, jamPetugas: 36, jamLembur: 0, grafik: [{ menit: 0, checkin: 1, keamanan: 2 }, { menit: 30, checkin: 8, keamanan: 4 }],
+  jumlahVariasi: 40, penumpang: 100, tungguCheckin: 10, tungguCheckinP95: 20, disalipPersen: 0, tungguKeamanan: 3, terlambat, koperTertinggal: 0, masihMengantre: 0, jamPetugas: 36, ditolak: 40, jamMenunggu: 200, jamLembur: 0, grafik: [{ menit: 0, checkin: 1, keamanan: 2 }, { menit: 30, checkin: 8, keamanan: 4 }],
   pos: {
     datang: { semua: rata(8), berkoper: rata(5) }, checkin: { sanggup: rata(130), loket: rata(6), terpakai: 0.8, tungguMaks: 30 },
-    keamanan: { sanggup: { baki: 260, xray: 500, ambil: 480 }, aliran: 260, lewat: 200, tiba: rata(100), tungguP95: 8 }, koper: { menunggu: 10, dikerjakan: 6, keKereta: 5, jumlah: 60 },
+    keamanan: { sanggup: { baki: 260, xray: 500, ambil: 480 }, aliran: 260, lewat: 200, tiba: rata(100), tungguP95: 8 }, koper: { perjalanan: 20, menunggu: 10, dikerjakan: 6, keKereta: 5, jumlah: 60 },
     gate: [{ terbang: 135, penumpang: 100, terlambat }], sebabTerlambat: { checkin: 20, keamanan: 2 },
   },
 })
@@ -457,7 +457,7 @@ describe('tampilan', () => {
   it('biaya alat keamanan disebut di posnya, lembur disebut di jadwal', () => {
     const k: Kendali = { ...KENDALI_AWAL, jalur: 3 }
     expect(html(<IsiPos pos="keamanan" k={k} b={banding(hasilTiruan(4), k)} />)).toContain(catatanBiaya(k))
-    expect(html(<IsiPos pos="jadwal" k={KENDALI_AWAL} b={banding({ ...hasilTiruan(4), jamLembur: 1.5 })} />)).toContain('+ 1,5 lembur')
+    expect(html(<IsiPos pos="jadwal" k={KENDALI_AWAL} b={banding({ ...hasilTiruan(4), ditolak: 40, jamMenunggu: 200, jamLembur: 1.5 })} />)).toContain('+ 1,5 lembur')
   })
   it('ruang tunggu: tiap ubahan bisa dikembalikan', () => {
     const h = html(<IsiPos pos="gate" k={penuh} b={banding(hasilTiruan(4), penuh)} />)

@@ -43,6 +43,10 @@ export interface Parameter {
   eskalatorJeda: number
   /** menit sebelum terbang */
   tutupGerbang: number
+  /** menit sebelum terbang; yang baru dipanggil ke loket sesudahnya ditolak. 0 = check-in tidak pernah tutup */
+  tutupCheckin: number
+  /** detik di loket untuk memberi tahu yang ditolak */
+  tTolak: number
   /** m/dtk, m, m */
   lajuBan: number
   banTurun: number
@@ -89,6 +93,8 @@ export const BAWAAN: Parameter = {
   jalan: { masuk: 25, keEskalator: 40, turun: 45, keNaik: 10, naik: 60, keGerbang: 40, keBaki: 4 },
   eskalatorJeda: 0.6,
   tutupGerbang: 10,
+  tutupCheckin: 30,
+  tTolak: 20,
   lajuBan: 0.5,
   banTurun: 40,
   banSortir: 60,

@@ -7,7 +7,7 @@ export interface Perjalanan {
   sifat: Penumpang
   antreCheckin: number
   mulaiCheckin: number
-  /** saat mulai berjalan ke eskalator turun; bagi yang berkoper sama dengan selesai check-in */
+  /** saat mulai berjalan ke keamanan; bagi yang berkoper sama dengan meninggalkan loket, juga bila ditolak */
   turun: number
   antreKeamanan: number
   mulaiBaki: number
@@ -16,6 +16,8 @@ export interface Perjalanan {
   mulaiAmbil: number
   selesaiAmbil: number
   gerbang: number
+  /** baru dipanggil sesudah check-in penerbangannya tutup: tidak masuk ke keamanan dan kopernya tidak diterima */
+  ditolak: boolean
   mulaiPindaiKoper: number
   mulaiSortir: number
   tibaKereta: number
@@ -123,6 +125,9 @@ export function bagiPetak(petak: number[], a: number, b: number): void {
   for (let i = Math.floor(a / JEDA_SIBUK); i * JEDA_SIBUK < b; i++) petak[i] = (petak[i] ?? 0) + Math.min(b, (i + 1) * JEDA_SIBUK) - Math.max(a, i * JEDA_SIBUK)
 }
 
+/** Saat check-in penerbangan orang ini tutup, detik. */
+export const batasCheckin = (p: Parameter, s: Penumpang): number => s.berangkat - p.tutupCheckin * 60
+
 const buatPerjalanan = (sifat: Penumpang): Perjalanan => ({
   sifat,
   antreCheckin: NaN,
@@ -134,6 +139,7 @@ const buatPerjalanan = (sifat: Penumpang): Perjalanan => ({
   mulaiAmbil: NaN,
   selesaiAmbil: NaN,
   gerbang: NaN,
+  ditolak: false,
   mulaiPindaiKoper: NaN,
   mulaiSortir: NaN,
   tibaKereta: NaN,
@@ -173,7 +179,8 @@ export function jalankan(p: Parameter, orang: Penumpang[] = buatPenumpang(p)): P
     l.sibuk = true
     o.mulaiCheckin = kini
     o.loket = l.nomor
-    jadwalkan(kini + ((p.jarakLoket?.[l.nomor] ?? p.gantiOrang) + o.sifat.lamaCheckin), () => selesaiCheckin(l, o))
+    o.ditolak = p.tutupCheckin > 0 && kini > batasCheckin(p, o.sifat)
+    jadwalkan(kini + ((p.jarakLoket?.[l.nomor] ?? p.gantiOrang) + (o.ditolak ? p.tTolak : o.sifat.lamaCheckin)), () => selesaiCheckin(l, o))
   }
 
   const pilihLoket = (o: Perjalanan): Loket => {
@@ -207,8 +214,11 @@ export function jalankan(p: Parameter, orang: Penumpang[] = buatPenumpang(p)): P
 
   const selesaiCheckin = (l: Loket, o: Perjalanan) => {
     l.sibuk = false
-    turunKeKeamanan(o)
-    jadwalkan(kini + p.banTurun / p.lajuBan, () => mesinKoper(o))
+    if (o.ditolak) o.turun = kini
+    else {
+      turunKeKeamanan(o)
+      jadwalkan(kini + p.banTurun / p.lajuBan, () => mesinKoper(o))
+    }
     panggilBerikut(l)
   }
 

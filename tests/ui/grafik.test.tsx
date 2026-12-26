@@ -59,11 +59,13 @@ describe('data grafik', () => {
   })
   it('koper: sama dengan temuan T2 dan T4', () => {
     const { awal, ban, jadwal } = d.koper
-    expect(awal.antre).toBeCloseTo(T1.nilai.tungguRataBanyak.rata, 0)
+    // Koper yang diterima saja; yang ditolak menunggu lebih lama, jadi rata-ratanya sedikit di bawah tunggu semua orang
+    expect(awal.antre + awal.loket + awal.ban + awal.periksa).toBeCloseTo(T4.nilai.perjalananAwal.rata, 1)
+    expect(awal.antre).toBeLessThan(T1.nilai.tungguRataBanyak.rata)
     expect(awal.ban + awal.periksa).toBeCloseTo(T4.nilai.sampaiKeKereta.rata, 0)
     expect(ban.ban + ban.periksa).toBeCloseTo(T4.nilai.sampaiKeKeretaBan2xCepat.rata, 1)
     expect(ban.antre).toBe(awal.antre)
-    expect(jadwal.antre).toBeCloseTo(T2.nilai.tungguRataIkutGelombang.rata, 1)
+    expect(Math.abs(jadwal.antre + jadwal.loket + jadwal.ban + jadwal.periksa - T4.nilai.perjalananIkutGelombang.rata)).toBeLessThan(0.1)
   })
   it('gate: tempat baki sendirian menolong lebih sedikit daripada sesudah jadwal', () => {
     const t = (...p: ('jadwal' | 'baki' | 'satu')[]) => terlambatDengan(p, d.gate)

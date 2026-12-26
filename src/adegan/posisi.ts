@@ -2,7 +2,7 @@ import type { Rekaman } from '../mesin/tipe'
 import { buatAntrean, cacah, pembaca, type Antrean } from './baca'
 import { denah, TAPAK, URUTAN_JALUR, type Lantai } from './denah'
 import { faseJalan, halus, hipot, kuatLangkah, L as K, lamaTempuh, LAJU_PUTAR, letakBusur, letakPada, PERCEPATAN, Perencana, sisaSudut, type Jalan, type Pilihan, type Titik3 } from './gerak-lintasan'
-import { letakTerlambat } from './tempat-tertinggal'
+import { letakDitolak, letakTerlambat } from './tempat-tertinggal'
 
 /**
  * Posisi semua orang sebagai fungsi murni dari waktu simulasi t.
@@ -429,6 +429,7 @@ function susun(r: Rekaman): Jadwal {
     return akhir
   }
 
+  const penuhDari = new Float64Array(n).fill(Infinity), penuhSampai = new Float64Array(n).fill(-Infinity)
   // 1. Pintu sampai check-in selesai, menurut urutan tiba
   const masuk = denah.jalan('masuk').titikSudut, dekX = denah.benda('dek-turun').x0 + 0.4, zPintu = masuk[0]![1]
   const mulai = Float64Array.from(w.tiba), siap = new Float64Array(n)
@@ -444,6 +445,24 @@ function susun(r: Rekaman): Jadwal {
     // Menghadap petugas (-z); pergi sesudah kopernya diserahkan
     siap[i] = kosongLoket[l] = Math.max(habis, tiba + 6)
     diam(i, tiba, Math.PI / 2, SANTAI, KOPER, siap[i]!)
+    if (r.ditolak[i]) kosongLoket[l] = Math.max(kosongLoket[l]!, keDitolak(i, siap[i]!, v))
+  }
+  /** Check-in penerbangannya sudah tutup: menarik kopernya kembali ke selatan antrean dan menunggu di zona-ditolak. Mengembalikan saat ia meninggalkan loket. */
+  const letakTolak = { x: 0, z: 0, arah: 0 }, nomorTolak = new Map(urutTiba.filter((i) => r.ditolak[i] && r.terlambat[i]).sort((a, b) => w.turun[a]! - w.turun[b]! || a - b).map((i, k) => [i, k]))
+  const keDitolak = (i: number, t: number, v: number): number => {
+    // Sebaran kecil per orang, supaya dua orang yang ditolak beruntun tidak berjalan bertumpuk; tetap di selatan arus yang masuk
+    const geser = undi(i, 31) - 0.5, zJalan = denah.benda('zona-ditolak').z0 - 0.35 + geser * 0.4, xTurun = tempat.xLorong + 0.35 + geser * 0.6, nR = milik[i]!.length, dari: Titik3[] = [sini(i), [xk[i]! + 0.75, tempat.zKeluar, 0.35], [xTurun, tempat.zKeluar, 0.3], [xTurun, zJalan, 0.3]]
+    if (nomorTolak.has(i) && letakDitolak(nomorTolak.get(i)!, letakTolak)) {
+      const { x, z, arah } = letakTolak, tiba = jalan(i, t, [...dari, [x, zJalan, 0.3], [x, z]], v, KOPER, KLIP.jalanKoper)
+      diam(i, tiba, arah, SANTAI, KOPER, r.akhir + 3600)
+      selesai[i] = Infinity
+    } else {
+      // Tempatnya penuh, atau memang datang sesudah check-in tutup: pulang lewat pintu masuk
+      selesai[i] = penuhDari[i] = jalan(i, t, [...dari, [-32.9, zJalan, 0.4], [-33.3, zPintu + 1.1, 0.3], [masuk[0]![0] - 0.7, zPintu + 1.1, 0.3], [masuk[0]![0] - 0.7, zPintu + 3.9, 0.3], [dekX, zPintu + 3.9]], v, KOPER | HILANG, KLIP.jalanKoper, { v1: v })
+      penuhSampai[i] = Infinity
+    }
+    const s = milik[i]![nR]!
+    return t0[s]! + tunda[s]!
   }
   let nomorTiba = 0
   for (const i of urutTiba) {
@@ -535,7 +554,6 @@ function susun(r: Rekaman): Jadwal {
     diPintu[i] = pintuKosong[g] = Math.max(naikPesawat[i]!, pintuKosong[g]! + 1.5)
   }
   const kosongKursi = new Float64Array(tempat.kursi.length).fill(-1), kosongBerdiri = new Float64Array(tempat.berdiri.length).fill(-1)
-  const penuhDari = new Float64Array(n).fill(Infinity), penuhSampai = new Float64Array(n).fill(-Infinity)
   /** Yang tidak kebagian tempat di gambar: masuk ke balik toko, dihitung sebagai sisa, dan muncul lagi dari sana pada gilirannya naik. */
   const keToko = (i: number, dari: Titik3[]): Titik3[] => { const [x, z] = tempat.masukToko, e = dari[dari.length - 1]!; return [...dari, [e[0], tempat.zToko, 0.2], [x, tempat.zToko], [x, z + 0.5 * undi(i, 10)]] }
   const letakZona = { x: 0, z: 0, arah: 0 }

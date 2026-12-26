@@ -8,12 +8,35 @@ Tunduk pada [kontrak.md](kontrak.md). Berwenang atas: model, parameter, tipe dat
 
 Penanda: [S] bersumber, [A] asumsi desain, [U] terukur di prototipe, [T] target belum diukur, [K] dihitung.
 
+
+## 0. Perubahan 27 Desember 2026: check-in bisa tutup
+Sejak tanggal ini tiap penerbangan menutup check-in **30 menit** sebelum terbang (`tutupCheckin`, [S] aturan Lion Air 2021, Bisnis.com). Yang baru dipanggil sesudahnya ditolak dalam **20 detik** (`tTolak`, [A]), tidak ke keamanan, dan kopernya tidak masuk. **Terlambat** = ditolak di loket (kecuali yang masuk antrean sesudah tutup) + tiba di gate sesudah pintunya tutup.
+
+**Angka hasil di bagian 4 sampai 6 di bawah berasal dari sebelum aturan ini** dan disimpan sebagai catatan. Angka yang berlaku: `docs/temuan.json` dan tabel ini (40 pagi [U]). Pagi contoh kini seed 31.
+
+| | Awal | Jadwal baru | + tempat baki |
+|---|---|---|---|
+| Terlambat (terkecil–terbesar) | 44 (19–67) | 14 (4–25) | 10 (1–23) |
+| Tunggu check-in, menit | 13,2 | 6,8 | 6,8 |
+| Tunggu keamanan, menit | 2,7 | 6,4 | 0,5 |
+| Jam menunggu semua orang | 201 | 206 | 86 |
+| Pemilik antre sampai koper dimuat, menit | 19,2 | 13,4 | |
+
+- Jadwal baru **5 8 5 7 8 3**, dicari menurut yang terlambat, bukan tunggu terpendek (yang terpendek memberi 20 terlambat).
+- Jadwal saja **tidak** menurunkan jam menunggu semua orang; tempat bakinya yang menurunkan.
+- 7 loket rata (42 jam): 13 terlambat, setara jadwal baru. Beda −0,8 [−1,9; 0,3]. 4, 5, 8 loket: 222, 119, 7.
+- Selisih awal − jadwal 30,1 [27,5; 32,7], 40 dari 40 pagi. Pagi yang beragam (200 pagi): 53 / 25 / 20.
+- Tempat baki dengan petugas dari loket: 56 (satu untuk dua jalur), 183 (satu per jalur).
+- Satu antrean: 13,7 menit dan 48 terlambat. Asal pilih baris: 16,0 menit dan 70 terlambat.
+- Koper tertinggal kini hampir nol, karena yang terlalu mepet ditolak lebih dulu.
+- Tiba 60 menit atau lebih sebelum terbang: paling banyak 1,2 dari 100 orang berkoper terlambat; tiba 45–60 menit: 34.
+
 ## 1. Ringkasan
 
 - Simulasi kejadian diskret: satu pagi, 04.00–10.00, 8 penerbangan, 1.224 penumpang, orang demi orang.
 - Prototipenya sudah jalan dan **lulus uji teori** (bagian 6). Mesin aplikasi (`src/mesin/`) adalah salinan TypeScript-nya dan memberi angka yang sama persis (`docs/percobaan/mesin/acuan.json`).
 - Satu pagi dihitung ±6–10 ms di Node [U]. Tidak perlu server.
-- Angka besar di layar = rata-rata 40 pagi (seed 1–40). Adegan 3D = satu pagi contoh (seed 16).
+- Angka besar di layar = rata-rata 40 pagi (seed 1–40). Adegan 3D = satu pagi contoh (seed 31).
 
 ## 2. Model tiap tahap
 

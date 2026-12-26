@@ -70,8 +70,9 @@ async function jalankan(nama) {
           () =>
             foto('simulator-perbaikan', '#simulator?penumpang=100&antrean=banyak&loket=6&jadwal=gelombang&jalur=2&baki=3', async (p) => {
               await hasil(p)
+              await p.waitForTimeout(1200) // angkanya meluncur dulu
               const t = await p.locator('.angka-besar').innerText()
-              cek(/28\D+4\s*$/.test(t), `${nama}: Setelah perbaikan bukan 28 dan 4: ${t}`)
+              cek(/44\D+10\s*$/.test(t), `${nama}: Setelah perbaikan bukan 44 dan 10: ${t}`)
             }),
           () => foto('metodologi', '#metodologi'),
           () => foto('metodologi-rumus', '#metodologi/rumus'),

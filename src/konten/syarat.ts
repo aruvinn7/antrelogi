@@ -6,11 +6,12 @@ import type { PosTur } from './naskah'
 export const syarat: Record<PosTur, (t: Temuan) => boolean> = {
   datang: (t) => t.T0.nilai.jumlahPuncak === 2,
   checkin: ({ T1: { nilai: n } }) => n.tungguRataSatu.rata > n.tungguRataBanyak.rata && hampirSamaMenit(n.tungguRataBanyak.rata, n.tungguRataSatu.rata) && n.persenDisalipSatu.rata < n.persenDisalipBanyak.rata,
-  jadwal: ({ T2: { nilai: n } }) =>
-    n.tungguRataIkutGelombang.rata < n.tungguRataJadwalRata.rata && !hampirSamaMenit(n.tungguRataJadwalRata.rata, n.tungguRataIkutGelombang.rata) && n.antreKeamananSesudah.rata > n.antreKeamananSebelum.rata,
-  keamanan: ({ T3: { nilai: n } }) =>
+  jadwal: ({ T2: { nilai: n }, T5: { nilai: { jamMenunggu: jam } } }) =>
+    n.tungguRataIkutGelombang.rata < n.tungguRataJadwalRata.rata && !hampirSamaMenit(n.tungguRataJadwalRata.rata, n.tungguRataIkutGelombang.rata) && n.antreKeamananSesudah.rata > n.antreKeamananSebelum.rata && hampirSamaJumlah(jam.awal.rata, jam.hanyaJadwal.rata),
+  keamanan: ({ T3: { nilai: n }, T5: { nilai: { jamMenunggu: jam } } }) =>
+    jam.jadwalDanTempatBaki.rata < 0.6 * jam.hanyaJadwal.rata && hampirSamaJumlah(jam.hanyaJadwal.rata, jam.jadwalDanXray.rata) &&
     n.tambah1TempatBaki.rata > n.dasar.rata && !hampirSamaJumlah(n.dasar.rata, n.tambah1TempatBaki.rata) && hampirSamaJumlah(n.dasar.rata, n.tambahXray.rata),
-  koper: ({ T4: { nilai: n } }) => n.koperTertinggalIkutGelombang.rata < n.koperTertinggalBan2xCepat.rata && n.koperTertinggalIkutGelombang.rata < n.koperTertinggalAwal.rata,
+  koper: ({ T4: { nilai: n } }) => n.perjalananIkutGelombang.rata < n.perjalananBan2xCepat.rata && n.perjalananBan2xCepat.rata < n.perjalananAwal.rata && n.sampaiKeKereta.rata < n.perjalananAwal.rata / 2,
   gate: ({ T5: { nilai: n } }) => n.hanyaJadwal.rata < Math.min(n.hanyaSatuAntrean.rata, n.hanyaTempatBaki.rata) && n.jadwalDanTempatBaki.rata < n.hanyaJadwal.rata,
 }
 

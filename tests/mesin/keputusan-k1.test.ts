@@ -1,4 +1,4 @@
-/** Angka sesudah keputusan K1 (jarak jalan menurut denah), lewat Kendali seperti yang dipakai aplikasi. */
+/** Angka sesudah keputusan K1 (jarak jalan menurut denah) dan aturan tutup check-in, lewat Kendali seperti yang dipakai aplikasi. */
 import { expect, test, vi } from 'vitest'
 import { keParameter } from '../../src/mesin/data'
 import { nilaiPagi, type NilaiPagi } from '../../src/mesin/nilai'
@@ -8,15 +8,15 @@ import { SEED_UJI } from './bantu'
 
 vi.setConfig({ testTimeout: 60_000 })
 
-/** Salinan docs/percobaan/mesin/usulan.json, keluaran prototipe untuk denah 25 Desember 2026. */
+/** Salinan docs/percobaan/mesin/usulan.json, keluaran prototipe sesudah check-in bisa tutup (27 Desember 2026). */
 const ACUAN = {
-  awal: { tunggu: 15.1, p95: 32.8, maks: 38.9, disalip: 57.9, keamanan: 2.7, telat: [28.3, 13, 54], koper: 56.5, seed16: { tunggu: 16, telat: 32, koper: 66 } },
-  satu: { tunggu: 15.8, p95: 33.5, maks: 36.1, disalip: 0, keamanan: 2.4, telat: [30.8, 12, 56], koper: 63.5, seed16: { tunggu: 16.7, telat: 33, koper: 72 } },
-  jadwal: { tunggu: 5.8, p95: 16.8, maks: 25.5, disalip: 51.9, keamanan: 6.8, telat: [12.3, 4, 27], koper: 12.8, seed16: { tunggu: 6.5, telat: 11, koper: 13 } },
-  'jadwal+baki': { tunggu: 5.8, p95: 16.8, maks: 25.5, disalip: 51.9, keamanan: 0.6, telat: [3.8, 0, 16], koper: 12.8, seed16: { tunggu: 6.5, telat: 4, koper: 13 } },
-  ketiganya: { tunggu: 6.4, p95: 18.5, maks: 24.3, disalip: 0, keamanan: 0.5, telat: [5.5, 0, 19], koper: 16.6, seed16: { tunggu: 7, telat: 5, koper: 20 } },
-  'mudik awal': { tunggu: 49.4, p95: 97.9, maks: 107.9, disalip: 69.9, keamanan: 9.1, telat: [407.9, 361, 451], koper: 374.7, seed16: { tunggu: 54.2, telat: 433, koper: 407 } },
-  'mudik jadwal+baki': { tunggu: 43.9, p95: 169.8, maks: 202.3, disalip: 71.6, keamanan: 3.1, telat: [242.6, 169, 305], koper: 261.3, seed16: { tunggu: 48.5, telat: 274, koper: 290 } },
+  awal: { tunggu: 13.2, p95: 28.1, maks: 34.6, disalip: 57.6, keamanan: 2.7, telat: [44.3, 19, 67], koper: 0.1, seed16: { tunggu: 13.8, telat: 53, koper: 0 } },
+  satu: { tunggu: 13.6, p95: 27.7, maks: 30, disalip: 0, keamanan: 2.5, telat: [47.6, 23, 74], koper: 0.1, seed16: { tunggu: 14.3, telat: 55, koper: 2 } },
+  jadwal: { tunggu: 6.8, p95: 15.7, maks: 24.2, disalip: 56.1, keamanan: 6.4, telat: [14.2, 4, 25], koper: 0, seed16: { tunggu: 7.5, telat: 17, koper: 0 } },
+  'jadwal+baki': { tunggu: 6.8, p95: 15.7, maks: 24.2, disalip: 56.1, keamanan: 0.5, telat: [10.3, 1, 23], koper: 0, seed16: { tunggu: 7.5, telat: 15, koper: 0 } },
+  ketiganya: { tunggu: 7.4, p95: 16.1, maks: 19.2, disalip: 0, keamanan: 0.4, telat: [12.3, 2, 25], koper: 0.1, seed16: { tunggu: 8.1, telat: 15, koper: 0 } },
+  'mudik awal': { tunggu: 24.1, p95: 44.9, maks: 51.9, disalip: 66.8, keamanan: 9, telat: [227.4, 198, 253], koper: 0.1, seed16: { tunggu: 25.1, telat: 225, koper: 0 } },
+  'mudik jadwal+baki': { tunggu: 19.5, p95: 44.7, maks: 66.5, disalip: 69.2, keamanan: 2.8, telat: [154.4, 117, 192], koper: 0.1, seed16: { tunggu: 20.7, telat: 167, koper: 0 } },
 }
 
 const kasus: Record<keyof typeof ACUAN, Kendali> = {
@@ -35,7 +35,7 @@ const pagi = (kendali: Kendali) =>
   })
 const bulat = (x: number) => +x.toFixed(1)
 
-test.each(Object.entries(kasus) as [keyof typeof kasus, Kendali][])('%s sama dengan angka keputusan K1', (nama, kendali) => {
+test.each(Object.entries(kasus) as [keyof typeof kasus, Kendali][])('%s sama dengan angka prototipe', (nama, kendali) => {
   const semua = pagi(kendali)
   const rata = (k: keyof NilaiPagi) => bulat(semua.map((x) => x[k]).sort((a, b) => a - b).reduce((a, b) => a + b, 0) / 40)
   const telat = semua.map((x) => x.terlambat)

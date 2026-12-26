@@ -35,7 +35,11 @@ export interface Hasil {
   tungguCheckinP95: number
   disalipPersen: number
   tungguKeamanan: number
+  /** ketinggalan pesawat karena mengantre; `ditolak` = bagiannya yang baru dipanggil ke loket sesudah check-in tutup */
   terlambat: number
+  ditolak: number
+  /** jam yang dihabiskan semua orang untuk mengantre di check-in dan keamanan */
+  jamMenunggu: number
   koperTertinggal: number
   /** orang yang belum selesai saat simulasi berakhir */
   masihMengantre: number
@@ -56,8 +60,8 @@ export interface HasilPos {
   /** orang per jam, semua jalur. `sanggup` = tiap langkah bila bekerja sendirian; `aliran` = seluruh jalur bila antreannya tidak pernah habis (tabel ALIRAN_JENUH);
    * `lewat` = yang benar-benar lewat pada jam tersibuk; `tiba` = ORANG yang tiba di antrean keamanan tiap 30 menit, 12 isian (kalikan 2). tungguP95 dalam menit */
   keamanan: { sanggup: { baki: number; xray: number; ambil: number }; aliran: number; lewat: number; tiba: number[]; tungguP95: number }
-  /** menit rata-rata satu koper: menunggu pemiliknya antre, dan dikerjakan sampai kereta (sejak dipanggil ke loket); `keKereta` = dari selesai di loket sampai tiba di kereta, definisi yang sama dengan tur; koper semuanya */
-  koper: { menunggu: number; dikerjakan: number; keKereta: number; jumlah: number }
+  /** menit rata-rata satu koper: menunggu pemiliknya antre, dan dikerjakan sampai kereta (sejak dipanggil ke loket); `keKereta` = dari selesai di loket sampai tiba di kereta, definisi yang sama dengan tur; koper semuanya. Hanya koper yang diterima di loket; perjalanan = menunggu + dikerjakan */
+  koper: { perjalanan: number; menunggu: number; dikerjakan: number; keKereta: number; jumlah: number }
   /** per penerbangan (8): menit terbang sejak 04.00, penumpang, terlambat */
   gate: { terbang: number; penumpang: number; terlambat: number }[]
   /** rata-rata menit yang dihabiskan penumpang terlambat untuk mengantre di tiap titik; 0 bila tidak ada yang terlambat */
@@ -85,6 +89,8 @@ export interface Rekaman {
   tempatAmbil: Int8Array
   penerbangan: Uint8Array
   terlambat: Uint8Array
+  /** 1 = ditolak di loket karena check-in sudah tutup, termasuk yang memang datang sesudahnya */
+  ditolak: Uint8Array
   /** jumlah loket buka tiap 30 menit */
   loketBuka: Uint8Array
   /** bagian waktu yang terpakai (0-1) di jalur keamanan pertama, per 10 menit */

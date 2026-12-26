@@ -25,19 +25,18 @@ test('alirannya tidak pernah di atas langkah tersempit, dan jalur yang selalu pe
   expect(lewat / aliran).toBeLessThan(1.08)
 })
 
-test('yang tiba di keamanan: semua orang, dan lebih rata daripada di pintu', () => {
-  const { pos, penumpang } = hitungHasil(KENDALI_AWAL, 10)
+test('yang tiba di keamanan: semua orang yang diterima di loket, dan lebih rata daripada di pintu', () => {
+  const { pos, penumpang, ditolak } = hitungHasil(KENDALI_AWAL, 10)
   const jumlah = pos.keamanan.tiba.reduce((a, b) => a + b)
-  expect(jumlah / penumpang).toBeGreaterThan(0.99)
-  expect(jumlah).toBeLessThanOrEqual(penumpang + 1e-6)
+  expect(jumlah / (penumpang - ditolak)).toBeGreaterThan(0.99)
+  expect(jumlah).toBeLessThanOrEqual(penumpang - ditolak + 1e-6)
   expect(Math.max(...pos.keamanan.tiba)).toBeLessThan(Math.max(...pos.datang.semua))
 })
 
-test('jam lembur: kerja loket sesudah 10.00, nol bila di bawah setengah jam', () => {
-  const lembur = (ubah: Partial<Kendali>) => hitungHasil({ ...KENDALI_AWAL, ...ubah }).jamLembur
+test('jam lembur: check-in terakhir tutup 09.30, jadi loket tidak bekerja sesudah 10.00 walau hanya 4 yang buka', () => {
+  const lembur = (ubah: Partial<Kendali>) => hitungHasil({ ...KENDALI_AWAL, ...ubah }, 20).jamLembur
   let detik = 0
-  for (let seed = 1; seed <= 40; seed++) for (const o of jalankan(keParameter({ ...KENDALI_AWAL, loket: 4 }, seed)).perjalanan) if (o.sifat.koper) detik += Math.max(0, o.turun - Math.max(21600, o.mulaiCheckin))
-  expect(lembur({ loket: 4 })).toBeCloseTo(detik / 3600 / 40, 6)
-  expect(lembur({ loket: 4 })).toBeCloseTo(7.2, 1)
-  expect([lembur({}), lembur({ jadwal: 'gelombang' }), lembur({ jadwal: 'sendiri', loketJam: [3, 8, 5, 7, 8, 1], baki: 3 })]).toEqual([0, 0, 0])
+  for (let seed = 1; seed <= 20; seed++) for (const o of jalankan(keParameter({ ...KENDALI_AWAL, loket: 4 }, seed)).perjalanan) if (o.sifat.koper) detik += Math.max(0, o.turun - Math.max(21600, o.mulaiCheckin))
+  expect(detik / 3600 / 20).toBeLessThan(0.5)
+  expect([lembur({ loket: 4 }), lembur({}), lembur({ jadwal: 'gelombang' })]).toEqual([0, 0, 0])
 })

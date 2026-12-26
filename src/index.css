@@ -157,6 +157,16 @@
   /* Pelajaran: disimpulkan setelah mencoba, ditandai garis tegas di kirinya */
   .pelajaran { display: grid; gap: 0.25rem; padding: 0.125rem 0 0.125rem 0.875rem; border-left: 4px solid var(--color-muda); font-size: 0.9375rem; line-height: 1.4; }
   .pelajaran .contoh { color: var(--color-redup); }
+  /* Saran untuk penumpang dan rangkuman, hanya di pos terakhir */
+  .saran { display: grid; gap: 0.25rem; padding: 0.875rem 1rem; border-radius: 0.875rem; background: var(--color-kabut, #EFF7FC); }
+  .saran h2 { font-size: 1.0625rem; line-height: 1.25; }
+  .rangkuman ol { display: grid; gap: 0.5rem; padding: 0 0 0.75rem; list-style: none; }
+  .rangkuman li { display: grid; font-size: 0.9375rem; line-height: 1.35; }
+  .rangkuman a { font-weight: 650; }
+  .rangkuman li span { color: var(--color-redup); }
+  .arti-status dl { display: grid; gap: 0.5rem; padding-bottom: 0.75rem; font-size: 0.9375rem; line-height: 1.4; }
+  .arti-status dt { font-weight: 650; }
+  .arti-status dd { color: var(--color-redup); }
   /* Penjelasan dan grafik berbagi satu baris */
   .lanjutan { position: relative; }
   .lanjutan > .tombol { position: absolute; right: 0; top: 0.375rem; min-height: 2.5rem; padding-inline: 0.875rem; font-size: 0.9375rem; }
@@ -178,7 +188,7 @@
 
   .terlambat { display: grid; gap: 0.625rem; padding: 0.875rem; border-radius: 0.875rem; background: var(--color-embun); }
   .terlambat figcaption { font-size: 0.9375rem; font-weight: 650; line-height: 1.3; }
-  .terlambat-titik { display: grid; grid-template-columns: repeat(14, 1fr); gap: 0.375rem; }
+  .terlambat-titik { display: grid; grid-template-columns: repeat(22, 1fr); gap: 0.25rem; }
   .terlambat-titik span { aspect-ratio: 1; border-radius: 50%; background: var(--color-koral); }
   .terlambat-titik span[data-tertolong] { background: var(--color-tepi); animation: tertolong 0.4s ease-out backwards; }
   @keyframes tertolong { from { background: var(--color-koral); } }

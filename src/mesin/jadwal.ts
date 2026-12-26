@@ -6,14 +6,14 @@ export const DETIK_BLOK = 1800
 
 /**
  * Loket buka per jam (04.00 sampai 09.00) yang mengikuti gelombang kedatangan, untuk tiap rata-rata loket.
- * Disusun dengan pencarian lokal pada hari latihan (seed 101-106), terpisah dari hari uji (seed 1-40):
+ * Disusun dengan pencarian lokal pada hari latihan (seed 101-106), terpisah dari hari uji (seed 1-40), supaya yang terlambat paling sedikit:
  * docs/percobaan/mesin/jadwal.mjs. Jam petugasnya sama persis dengan jadwal rata.
  */
 export const JADWAL_GELOMBANG: Readonly<Record<number, readonly number[]>> = {
-  4: [3, 8, 5, 2, 3, 3],
-  5: [3, 8, 5, 6, 6, 2],
-  6: [6, 8, 4, 8, 8, 2],
-  7: [8, 8, 7, 8, 8, 3],
+  4: [3, 7, 3, 4, 5, 2],
+  5: [3, 8, 4, 5, 8, 2],
+  6: [5, 8, 5, 7, 8, 3],
+  7: [8, 8, 5, 7, 8, 6],
   8: [8, 8, 8, 8, 8, 8],
 }
 

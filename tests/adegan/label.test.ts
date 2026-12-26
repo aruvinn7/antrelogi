@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { geserKeTepi, JARAK_TITIK, loketBuka, persenSibuk, renggangBulat, renggangKotak, teksAntre, teksSibuk, teksTadinya, teksTerlambat, teksTertinggal, tempatPos, terlihat, type Tanda } from '../../src/adegan/bagian/label'
-import { jumlahTerlambat, susunTunggu, tungguTerlama } from '../../src/ui/antrean'
+import { jumlahDitolak, jumlahTerlambat, susunTunggu, tungguTerlama } from '../../src/ui/antrean'
 import { TAPAK } from '../../src/adegan/denah'
 import { buatRekaman } from '../../src/mesin/rekaman'
 import { KENDALI_AWAL } from '../../src/mesin/tipe'
@@ -72,7 +72,7 @@ describe('label', () => {
     expect(teksAntre(38.2)).toBe('Terlama 38 menit')
     expect(teksAntre(0)).toBe('Tidak ada antrean')
     expect(teksTertinggal(41)).toBe('Tertinggal 41 koper')
-    expect(teksTerlambat(12)).toBe('Ketinggalan pesawat 12 orang')
+    expect(teksTerlambat(12)).toBe('Sampai saat gate tutup 12 orang')
     expect([teksTadinya(28), teksTadinya(0), teksTadinya(null)]).toEqual(['tadinya 28', 'tadinya 0', ''])
     expect(teksSibuk('baki', 100)).toBe('Baki 100% sibuk')
   })
@@ -81,13 +81,13 @@ describe('label', () => {
     expect([-1, 30, 90, 700, 1259, 1260].map((t) => tungguTerlama(q, t))).toEqual([0, 0.5, 1.5, 640 / 60, 1199 / 60, 0])
   })
   it('angka berasal dari rekaman, nol saat sepi, dan jumlah terlambat berakhir sama dengan rekaman', () => {
-    const r = buatRekaman(KENDALI_AWAL, 16), q = susunTunggu(r, 'antre-checkin', 'checkin'), maks = Math.max(...q.lama) / 60
+    const r = buatRekaman(KENDALI_AWAL), q = susunTunggu(r, 'antre-checkin', 'checkin'), maks = Math.max(...q.lama) / 60
     expect(tungguTerlama(q, -1)).toBe(0)
     for (let t = 0; t < r.akhir; t += 300) {
       const m = tungguTerlama(q, t); expect(m).toBeGreaterThanOrEqual(0); expect(m).toBeLessThanOrEqual(maks)
       for (const l of ['baki', 'xray', 'ambil'] as const) { const s = persenSibuk(r, l, t); expect(s >= 0 && s <= 100, `${l} ${t} ${s}`).toBe(true) }
       expect(loketBuka(r, t)).toBeGreaterThan(0)
     }
-    expect(jumlahTerlambat(r, 1e9)).toBe(r.terlambat.reduce((a, b) => a + b, 0))
+    expect(jumlahTerlambat(r, 1e9) + jumlahDitolak(r, 1e9)).toBe(r.terlambat.reduce((a, b) => a + b, 0))
   })
 })

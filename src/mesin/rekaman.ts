@@ -25,7 +25,7 @@ export function buatRekaman(kendali: Kendali, seed = SEED_CONTOH, coba?: Coba): 
   const tempat = (ambil: (o: Perjalanan) => number) => Int8Array.from(perjalanan, ambil)
   const naikPesawat = (o: Perjalanan) =>
     lewatTutup(p, o) ? NaN : Math.max(o.gerbang, o.sifat.berangkat - NAIK_SEBELUM + (o.sifat.id % GILIRAN) * JEDA_GILIRAN)
-  const serahKoper = (o: Perjalanan) => (o.sifat.koper ? o.turun : NaN)
+  const serahKoper = (o: Perjalanan) => (o.sifat.koper && !o.ditolak ? o.turun : NaN)
 
   const petak = Math.ceil(akhir / JEDA_SIBUK), kerjaBaki: number[] = [], kerjaAmbil: number[] = []
   for (const o of perjalanan) if (o.jalur === 0) {
@@ -69,6 +69,7 @@ export function buatRekaman(kendali: Kendali, seed = SEED_CONTOH, coba?: Coba): 
     tempatAmbil: tempat((o) => o.tempatAmbil),
     penerbangan: Uint8Array.from(perjalanan, (o) => o.sifat.penerbangan),
     terlambat: Uint8Array.from(perjalanan, (o) => (terlambat(p, o) ? 1 : 0)),
+    ditolak: Uint8Array.from(perjalanan, (o) => (o.ditolak ? 1 : 0)),
     loketBuka: Uint8Array.from(p.meja),
     kesibukan: { baki: porsi(kerjaBaki, p.baki), xray: porsi(kerjaXray, p.xray), ambil: porsi(kerjaAmbil, p.ambil) },
   }

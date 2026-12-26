@@ -33,6 +33,7 @@ describe.each(KASUS)('baki: %s', (_, kendali, seed, coba) => {
     // Yang belum tampak hanya menunggu petak dikosongkan atau baru keluar dari X-ray
     expect(belum / semua).toBeLessThan(0.05)
     for (let i = 0; i < r.jumlah; i++) {
+      if (r.ditolak[i]) continue
       expect(j.muncul[i]! - w.baki[i]!).toBeLessThan(5)
       expect(posisiBaki(j, i, w.naik[i]! - 0.9, p), `orang ${i} mengambil`).toBe(true)
       expect(p.skala).toBe(1)

@@ -1,7 +1,7 @@
 import { BufferAttribute, BufferGeometry, Shape, ShapeGeometry } from 'three'
 import { denah, TAPAK } from '../denah'
 import { JALUR_KERETA } from '../gerak-tiba'
-import { jumlahAwal, letakKoperTertinggal, letakTerlambat } from '../tertinggal'
+import { jumlahAwal, letakDitolak, letakTerlambat } from '../tertinggal'
 import type { Bentuk, Hex } from './gedung'
 
 /* Pita alur, zona, dan angka zona di lantai. Semuanya menyatu dengan mesh lantai (warna verteks di atas teraso), jadi tanpa panggilan gambar tambahan. */
@@ -111,19 +111,12 @@ export function daftarPita(): Pita[] {
   return h
 }
 
-/** Tempat menumpuknya yang tertinggal: bingkai koral tipis, dan garis bayangan untuk tiap tempat yang terisi pada kondisi awal. */
-function zonaTertinggal(b: Bentuk, id: 'zona-koper-tertinggal' | 'zona-terlambat') {
-  const q = denah.benda(id), l = { x: 0, z: 0, arah: 0 }, y = LAPIS_LANTAI.angka, koper = id === 'zona-koper-tertinggal', n = koper ? jumlahAwal().koper : jumlahAwal().orang
-  // Bingkai koper pas untuk kondisi awal; pada keadaan yang lebih buruk kopernya terlihat meluber ke luar bingkai
-  let x1 = q.x1
-  if (koper) { x1 = 0; for (let i = 0; i < n; i++) if (letakKoperTertinggal(i, l)) x1 = Math.max(x1, l.x + 0.8) }
-  zona(b, q.x0, x1, q.z0, q.z1, RONA.telatIsi, RONA.telat)
+/** Tempat berkumpulnya yang terlambat: bingkai koral tipis, dan lingkaran bayangan untuk tiap tempat yang terisi pada kondisi awal. */
+function zonaTerlambat(b: Bentuk, id: 'zona-terlambat' | 'zona-ditolak') {
+  const q = denah.benda(id), l = { x: 0, z: 0, arah: 0 }, ditolak = id === 'zona-ditolak', letak = ditolak ? letakDitolak : letakTerlambat, n = ditolak ? jumlahAwal().ditolak : jumlahAwal().orang
+  zona(b, q.x0, q.x1, q.z0, q.z1, RONA.telatIsi, RONA.telat)
   const bulat = Array.from({ length: 15 }, (_, i): Titik2 => [0.27 * Math.cos((i * Math.PI) / 7), 0.27 * Math.sin((i * Math.PI) / 7)])
-  for (let i = 0; i < n; i++) {
-    if (!(koper ? letakKoperTertinggal : letakTerlambat)(i, l)) break
-    const u = 0.4, v = 0.27, p: Titik2[] = koper ? [[0, -v], [u, -v], [u, v], [-u, v], [-u, -v], [0, -v]] : bulat
-    b.tambah(RONA.telatBayang, goresan(p.map(([s, t]) => [l.x + s, l.z + t] as const), 0.06, y))
-  }
+  for (let i = 0; i < n && letak(i, l); i++) b.tambah(RONA.telatBayang, goresan(bulat.map(([s, t]) => [l.x + s, l.z + t] as const), 0.06, LAPIS_LANTAI.angka))
 }
 /** Lajur kereta datang: dua garis tipis dari pintu timur, menyusuri tempat bongkar, lalu keluar lagi. */
 function lajurDatang(b: Bentuk) {
@@ -141,10 +134,10 @@ export function lukisLantai(b: Bentuk, lantai: 'L1' | 'L2') {
     zona(b, -35.4, -31.5, -13.4, -8.9, R.zonaTua, R.tepi); angka(b, 3, -33.4, -10.4, 2.3, R.angka)
     zona(b, -7.9, 21, -7.4, 13.3, R.zona, R.tepi); angka(b, 4, 6.4, 9.6, 3.2, R.angka)
     zona(b, 21.6, 35.4, -13.4, 13.3, R.zonaTua, R.tepi); angka(b, 6, 33.4, 5.75, 1.9, R.angka)
-    zonaTertinggal(b, 'zona-terlambat')
+    zonaTerlambat(b, 'zona-terlambat'); zonaTerlambat(b, 'zona-ditolak')
   } else {
     zona(b, -10.4, 35.2, -13.4, 13.75, R.kopZona, R.kopTepi); angka(b, 5, -5, 10.4, 3.6, R.kopAngka)
-    zona(b, -35.4, -11.6, -13.4, 13.4, R.zona, R.tepi); lajurDatang(b); zonaTertinggal(b, 'zona-koper-tertinggal')
+    zona(b, -35.4, -11.6, -13.4, 13.4, R.zona, R.tepi); lajurDatang(b)
     for (const id of ['parkir-kereta', 'bongkar-tiba']) { const q = denah.benda(id); zona(b, q.x0, q.x1, q.z0, q.z1, R.zona, R.tepi) }
     // garis tunggu di sekeliling tiap karusel
     for (const id of ['karusel1', 'karusel2']) { const q = denah.benda(id), r = (q.z1 - q.z0) / 2, z = (q.z0 + q.z1) / 2; b.tambah(R.tepi, goresan([...busur(q.x1 - r, z, r + 0.5, -90, 90), ...busur(q.x0 + r, z, r + 0.5, 90, 270), [q.x1 - r, z - r - 0.5]], 0.09, LAPIS_LANTAI.angka)) }

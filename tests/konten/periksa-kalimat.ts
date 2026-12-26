@@ -81,6 +81,7 @@ export function periksaKalimat(awal: Hasil, h: Hasil, k: Kendali): string[] {
   if (/tertolong/.test(s)) cek(k.penumpangPersen === 100 && h.terlambat < awal.terlambat, 'tertolong')
   if (/lebih awal/.test(s)) cek(k.datangAwal! > 0 && h.terlambat < awal.terlambat, 'datang lebih awal')
   if (/lebih mepet/.test(s)) cek(k.datangAwal! < 0 && h.terlambat > awal.terlambat, 'datang lebih mepet')
-  if (/Hampir tidak ada koper/.test(koper)) cek(h.koperTertinggal < 0.5, 'koper tertinggal')
+  if (/sudah singkat/.test(koper)) cek(h.pos.koper.menunggu <= 5, 'koper: antreannya tidak singkat')
+  if (/Ban yang lebih cepat/.test(koper)) cek(k.ban !== 2, 'koper: ban sudah dipercepat')
   return salah
 }

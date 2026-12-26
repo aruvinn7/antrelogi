@@ -43,18 +43,18 @@ export function Gate({ data, pilih }: { data: DataGate; pilih?: string | undefin
           })}
         </div>
       }
-      tabel={{ kepala: ['Perbaikan', 'Terlambat ke gate'], baris: gabungan.map((g) => [g.length ? g.map((p) => NAMA[p]).join(' + ') : 'Kondisi awal', orang(terlambatDengan(g, data))]) }}
+      tabel={{ kepala: ['Perbaikan', 'Terlambat'], baris: gabungan.map((g) => [g.length ? g.map((p) => NAMA[p]).join(' + ') : 'Kondisi awal', orang(terlambatDengan(g, data))]) }}
     >
-      <Kanvas tinggi={(l) => (l < 520 ? 290 : 320)} label={`Penumpang terlambat ke gate. ${nilai.map((n, i) => `${i ? `Setelah ${NAMA[pasang[i - 1]!]}` : 'Kondisi awal'}: ${orang(n)}`).join('. ')}.`}>
+      <Kanvas tinggi={(l) => (l < 520 ? 290 : 320)} label={`Penumpang terlambat. ${nilai.map((n, i) => `${i ? `Setelah ${NAMA[pasang[i - 1]!]}` : 'Kondisi awal'}: ${orang(n)}`).join('. ')}.`}>
         {(l, t) => {
           const atas = 46, dasar = t - 44
-          const y = (n: number) => dasar - (n / 36) * (dasar - atas)
+          const y = (n: number) => dasar - (n / 60) * (dasar - atas)
           const ruas = l / (SEMUA.length + 1)
           const lk = Math.min(96, ruas * 0.62)
           const x = (i: number) => (i + 0.5) * ruas - lk / 2
           return (
             <>
-              <text x={0} y={14}>Penumpang terlambat ke gate, dari {orang(v.total)}</text>
+              <text x={0} y={14}>Penumpang terlambat, dari {orang(v.total)}</text>
               <line x1={0} x2={l} y1={dasar} y2={dasar} className="g-dasar" />
               {tampil.map((n, i) => {
                 const ada = i <= pasang.length
@@ -78,7 +78,7 @@ export function Gate({ data, pilih }: { data: DataGate; pilih?: string | undefin
                       </>
                     ) : (
                       <>
-                        <rect x={x(i)} y={y(8)} width={lk} height={dasar - y(8)} rx={4} className="g-kosong" />
+                        <rect x={x(i)} y={y(12)} width={lk} height={dasar - y(12)} rx={4} className="g-kosong" />
                         <text x={x(i) + lk / 2} y={dasar + 18}>belum<tspan x={x(i) + lk / 2} dy={16}>dipasang</tspan></text>
                       </>
                     )}

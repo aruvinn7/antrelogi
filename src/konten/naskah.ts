@@ -63,6 +63,8 @@ export interface Naskah {
   metode: BagianMetode
   rincian?: string
   syarat?: string
+  /** hanya pos terakhir: apa yang bisa dilakukan penumpang */
+  saran?: { judul: string; isi: string; dasar: string }
   /** Ringkasan adegan untuk pembaca layar */
   adegan: string
 }
@@ -74,7 +76,10 @@ const jadwalBaru: Kendali = { ...awal, jadwal: 'gelombang' }
 
 /** Penanda istilah: [[teks tampil|id glosarium]]. Paling banyak dua per kartu. */
 export function buatNaskah(t: Temuan) {
-  const { T1, T2, T3, T4, T5 } = t
+  const { T1, T2, T3, T4, T5, T8 } = t
+  const jamTunggu = T5.nilai.jamMenunggu
+  const tiba = T8.nilai.awal
+  const [mepet, aman] = [tiba.find((b) => b.sampai === a.tibaAmanMenit)!, tiba.find((b) => b.dari === a.tibaAmanMenit)!]
   const laju = lajuDatang(t)
   const bakiAmbilPetugas = T5.nilai.kepekaanPetugasBaki.satuPetugasUntukDuaJalur.rata
   const telat = { awal: T5.nilai.awal.rata, satu: T5.nilai.hanyaSatuAntrean.rata, jadwal: T5.nilai.hanyaJadwal.rata, baki: T5.nilai.jadwalDanTempatBaki.rata }
@@ -85,7 +90,7 @@ export function buatNaskah(t: Temuan) {
       { nilai: orang(T5.nilai.awal.rata), besar: T5.nilai.awal.rata, label: 'Kondisi awal' },
       { nilai: orang(T5.nilai.hanyaJadwal.rata), besar: T5.nilai.hanyaJadwal.rata, label: 'Jadwal petugas diatur', baik: true },
     ],
-    catatan: `Jam petugas check-in tetap sama, hanya dipindah ke saat ramai. Rata-rata dari ${orang(T5.jumlahVariasi)} pagi simulasi.`,
+    catatan: `Jam petugas check-in tetap sama, hanya dipindah ke saat ramai. Rata-rata ${orang(T5.jumlahVariasi)} pagi simulasi; tergantung paginya ${rentang(T5.nilai.awal.min, T5.nilai.awal.maks)}, lalu ${rentang(T5.nilai.hanyaJadwal.min, T5.nilai.hanyaJadwal.maks)}.`,
     satuan: `Penumpang terlambat, dari ${orang(T5.nilai.total)} orang`,
     adegan: 'Terminal dua lantai yang dibelah dari depan. Di lantai 2, dari kiri ke kanan: pintu masuk, check-in, keamanan, ruang tunggu, lalu pesawat. Koper berjalan di lantai 1 di bawahnya.',
   }
@@ -164,16 +169,17 @@ export function buatNaskah(t: Temuan) {
           { id: 'rata', label: 'kondisi awal', kendali: awal, terlambat: telat.awal },
           { id: 'gelombang', label: 'jadwal baru', kendali: jadwalBaru, terlambat: telat.jadwal },
         ],
+        catatan: `Waktu tunggu semua orang bila dijumlahkan tetap sekitar ${orang(jamTunggu.hanyaJadwal.rata)} jam. Antreannya pindah ke keamanan, pos berikutnya.`,
       },
       pelajaran: {
-        judul: 'Petugas tetap, antrean menyusut',
+        judul: 'Petugas tetap, yang terlambat berkurang',
         konsep: 'Kapasitas mengikuti permintaan',
         arti: 'Sesuaikan petugas dengan orang yang datang pada jam itu, bukan rata-ratanya.',
         contoh: 'Swalayan membuka lebih banyak kasir menjelang sore, lalu menutupnya lagi saat sepi.',
       },
-      kenapa: 'Antrean tumbuh saat orang datang lebih cepat daripada dilayani. Waktu kosong petugas saat sepi tidak bisa disimpan.',
+      kenapa: 'Antrean tumbuh saat orang datang lebih cepat daripada dilayani. Waktu kosong petugas saat sepi tidak bisa disimpan. Check-in tutup sebelum pesawat berangkat, jadi antrean di jam ramai itulah yang membuat orang ditolak.',
       metode: 'rumus',
-      rincian: `Menambah satu petugas sepanjang pagi (${orang(T2.nilai.jamPetugasTambah1Meja)} jam) memberi ${angka(T2.nilai.tungguRataTambah1MejaSepanjangPagi.rata, 1)} menit, jadi antrean dengan jadwal baru lebih singkat dan jamnya lebih sedikit. Yang terlambat ${orang(T5.nilai.kepekaanPetugasBaki.awalBilaDiberi6JamTambahan.rata)} orang dengan petugas tambahan dan ${orang(T5.nilai.hanyaJadwal.rata)} dengan jadwal baru. Antre keamanan naik dari ${angka(T2.nilai.antreKeamananSebelum.rata, 1)} menjadi ${angka(T2.nilai.antreKeamananSesudah.rata, 1)} menit.`,
+      rincian: `Menambah satu petugas sepanjang pagi (${orang(T2.nilai.jamPetugasTambah1Meja)} jam) memberi ${angka(T2.nilai.tungguRataTambah1MejaSepanjangPagi.rata, 1)} menit, jadi jadwal baru setara dengan menambah satu petugas, tanpa jam tambahan. Yang terlambat ${orang(T5.nilai.kepekaanPetugasBaki.awalBilaDiberi6JamTambahan.rata)} orang dengan petugas tambahan dan ${orang(T5.nilai.hanyaJadwal.rata)} dengan jadwal baru. Bila tunggu semua orang di check-in dan keamanan dijumlahkan, hasilnya ${orang(jamTunggu.awal.rata)} jam pada kondisi awal dan ${orang(jamTunggu.hanyaJadwal.rata)} jam dengan jadwal baru: yang tertolong adalah yang mepet, bukan rata-ratanya.`,
       adegan: 'Loket check-in buka dan tutup mengikuti jam. Antrean keamanan di sebelah kanannya mulai penuh.',
     },
     keamanan: {
@@ -183,11 +189,11 @@ export function buatNaskah(t: Temuan) {
       masalah: `Setelah jadwal diatur, antre keamanan naik dari ${angkaMenit(T2.nilai.antreKeamananSebelum.rata)} menjadi ${angkaMenit(T2.nilai.antreKeamananSesudah.rata)} menit.`,
       coba: {
         ajakan: 'Tambah satu alat',
-        satuan: 'Orang lewat per jam, tiap jalur',
+        satuan: 'Jam menunggu, semua orang dijumlahkan',
         angka: [
-          { nilai: orang(T3.nilai.dasar.rata), besar: T3.nilai.dasar.rata, label: 'Belum ditambah', id: 'awal' },
-          { nilai: orang(T3.nilai.tambahXray.rata), besar: T3.nilai.tambahXray.rata, label: 'Tambah mesin X-ray', id: 'xray' },
-          { nilai: orang(T3.nilai.tambah1TempatBaki.rata), besar: T3.nilai.tambah1TempatBaki.rata, label: 'Tambah tempat baki', id: 'baki', baik: true },
+          { nilai: orang(jamTunggu.hanyaJadwal.rata), besar: jamTunggu.hanyaJadwal.rata, label: 'Belum ditambah', id: 'awal' },
+          { nilai: orang(jamTunggu.jadwalDanXray.rata), besar: jamTunggu.jadwalDanXray.rata, label: 'Tambah mesin X-ray', id: 'xray' },
+          { nilai: orang(jamTunggu.jadwalDanTempatBaki.rata), besar: jamTunggu.jadwalDanTempatBaki.rata, label: 'Tambah tempat baki', id: 'baki', baik: true },
         ],
         sakelar: [
           { id: 'awal', label: 'jadwal baru', kendali: jadwalBaru, terlambat: telat.jadwal },
@@ -204,22 +210,22 @@ export function buatNaskah(t: Temuan) {
       },
       kenapa: 'Aliran seluruh jalur ditentukan oleh langkah yang paling lambat. Mempercepat langkah lain tidak menambah aliran.',
       metode: 'rumus',
-      rincian: `Antre keamanan dengan jadwal baru ${angka(T3.nilai.tungguAntreIkutGelombang.rata, 1)} menit; ditambah X-ray ${angka(T3.nilai.tungguAntreTambahXray.rata, 1)}; ditambah tempat baki ${angka(T3.nilai.tungguAntreTambahBaki.rata, 1)}.`,
+      rincian: `Satu jalur melewatkan ${orang(T3.nilai.dasar.rata)} orang per jam; dengan X-ray kedua ${orang(T3.nilai.tambahXray.rata)}, dengan tempat baki ketiga ${orang(T3.nilai.tambah1TempatBaki.rata)}. Antre keamanan dengan jadwal baru ${angka(T3.nilai.tungguAntreIkutGelombang.rata, 1)} menit; ditambah X-ray ${angka(T3.nilai.tungguAntreTambahXray.rata, 1)}; ditambah tempat baki ${angka(T3.nilai.tungguAntreTambahBaki.rata, 1)}. Jam menunggu menghitung check-in dan keamanan sekaligus.`,
       syarat: `Berlaku selama X-ray butuh kurang dari sekitar ${a.xrayBatasDetik} detik per baki (di sini ${a.xrayDetikPerBaki}). Pada ${a.xrayContohTerbalikDetik} detik hasilnya terbalik.`,
       adegan: 'Area keamanan di tengah lantai 2, antara check-in dan ruang tunggu, dengan jadwal petugas baru. Tiap jalur punya tempat baki, X-ray, dan tempat ambil barang.',
     },
     koper: {
       nama: 'Koper',
       lantai: 'l1',
-      judul: 'Koper ketinggalan keretanya',
-      masalah: 'Yang terlambat turun menumpuk di kotak bergaris. Ini satu pagi contoh, bukan rata-rata.',
+      judul: 'Koper lebih lama menunggu daripada bergerak',
+      masalah: `Ikuti koper kuning. Dari loket ke [[kereta|kereta-koper]] hanya ${angkaMenit(T4.nilai.sampaiKeKereta.rata)} menit.`,
       coba: {
         ajakan: 'Mana yang menolong?',
-        satuan: 'Rata-rata koper tertinggal per pagi',
+        satuan: 'Menit, dari pemiliknya mulai antre sampai koper dimuat',
         angka: [
-          { nilai: orang(T4.nilai.koperTertinggalAwal.rata), besar: T4.nilai.koperTertinggalAwal.rata, label: 'Kondisi awal', id: 'awal' },
-          { nilai: orang(T4.nilai.koperTertinggalBan2xCepat.rata), besar: T4.nilai.koperTertinggalBan2xCepat.rata, label: 'Ban dua kali lebih cepat', id: 'ban' },
-          { nilai: orang(T4.nilai.koperTertinggalIkutGelombang.rata), besar: T4.nilai.koperTertinggalIkutGelombang.rata, label: 'Loket mengikuti keramaian', id: 'jadwal', baik: true },
+          { nilai: angka(T4.nilai.perjalananAwal.rata, 1), besar: T4.nilai.perjalananAwal.rata, label: 'Kondisi awal', id: 'awal' },
+          { nilai: angka(T4.nilai.perjalananBan2xCepat.rata, 1), besar: T4.nilai.perjalananBan2xCepat.rata, label: 'Ban dua kali lebih cepat', id: 'ban' },
+          { nilai: angka(T4.nilai.perjalananIkutGelombang.rata, 1), besar: T4.nilai.perjalananIkutGelombang.rata, label: 'Loket mengikuti keramaian', id: 'jadwal', baik: true },
         ],
         sakelar: [
           { id: 'awal', label: 'kondisi awal', kendali: awal, terlambat: telat.awal },
@@ -231,18 +237,18 @@ export function buatNaskah(t: Temuan) {
       pelajaran: {
         judul: 'Penyebabnya antrean, bukan ban',
         konsep: 'Aliran nilai (value stream)',
-        arti: `Dari loket ke [[kereta|kereta-koper]] hanya ${angkaMenit(T4.nilai.sampaiKeKereta.rata)} menit. Koper tertinggal karena pemiliknya lama antre di check-in.`,
+        arti: 'Pisahkan waktu bekerja dari waktu menunggu. Di sini yang paling lama adalah menunggu di antrean bersama pemiliknya.',
         contoh: 'Di klinik, pasien sering lebih lama duduk menunggu daripada diperiksa.',
       },
-      kenapa: `Ban yang lebih cepat hanya memotong ${angkaMenit(T4.nilai.sampaiKeKereta.rata)} menit menjadi ${angkaMenit(T4.nilai.sampaiKeKeretaBan2xCepat.rata)} menit. Koper paling lama menunggu keretanya berangkat, tetapi itu tidak membuatnya tertinggal.`,
+      kenapa: `Ban yang lebih cepat hanya memotong ${angkaMenit(T4.nilai.sampaiKeKereta.rata)} menit menjadi ${angkaMenit(T4.nilai.sampaiKeKeretaBan2xCepat.rata)} menit. Sesudah dimuat, koper masih menunggu keretanya berangkat. Hampir tidak ada koper yang tertinggal, karena check-in tutup sebelum koper terlalu mepet.`,
       metode: 'alur',
-      adegan: 'Area koper di lantai 1, di bawah check-in dan keamanan. Koper turun dari loket, diperiksa, disortir, lalu dimuat ke kereta. Yang tertinggal menumpuk di sebelah ban. Di sisi kiri, penumpang yang baru tiba mengambil bagasinya.',
+      adegan: 'Area koper di lantai 1, di bawah check-in dan keamanan. Koper turun dari loket, diperiksa, disortir, lalu dimuat ke kereta. Di sisi kiri, penumpang yang baru tiba mengambil bagasinya.',
     },
     gate: {
       nama: 'Ruang tunggu',
       lantai: 'l2',
       judul: 'Semua antrean tadi berujung di sini',
-      masalah: 'Yang ketinggalan pesawat menunggu di meja bantuan. Ini satu pagi contoh, bukan rata-rata.',
+      masalah: 'Yang berkumpul di dekat check-in ditolak karena check-in sudah tutup. Ini satu pagi contoh, bukan rata-rata.',
       coba: {
         ajakan: 'Pasang satu per satu',
         satuan: `Rata-rata terlambat, dari ${orang(T5.nilai.total)} penumpang`,
@@ -264,11 +270,16 @@ export function buatNaskah(t: Temuan) {
         arti: 'Antrean bisa pindah ke titik berikutnya, jadi hasilnya diukur di ujung perjalanan.',
         contoh: 'Dapur restoran yang lebih cepat tidak menolong bila pelayannya tetap kurang.',
       },
-      kenapa: `Mengatur jam buka loket saja sudah menurunkan yang terlambat dari ${orang(T5.nilai.awal.rata)} menjadi ${orang(T5.nilai.hanyaJadwal.rata)} orang. Sebagian antreannya pindah ke keamanan, jadi langkah berikutnya adalah satu tempat baki lagi di tiap jalur.`,
+      kenapa: `Mengatur jam buka loket saja sudah menurunkan yang terlambat dari ${orang(T5.nilai.awal.rata)} menjadi ${orang(T5.nilai.hanyaJadwal.rata)} orang. Sebagian antreannya pindah ke keamanan, jadi langkah berikutnya adalah satu tempat baki lagi di tiap jalur. Itu memangkas waktu tunggu semua orang dari ${orang(jamTunggu.hanyaJadwal.rata)} menjadi ${orang(jamTunggu.jadwalDanTempatBaki.rata)} jam.`,
       metode: 'banding',
-      rincian: `Hanya satu antrean ${orang(T5.nilai.hanyaSatuAntrean.rata)}; hanya tempat baki ${orang(T5.nilai.hanyaTempatBaki.rata)}; hanya jadwal ${orang(T5.nilai.hanyaJadwal.rata)}; jadwal dan tempat baki ${orang(T5.nilai.jadwalDanTempatBaki.rata)}. Tiap pagi berbeda: kondisi awal ${rentang(T5.nilai.awal.min, T5.nilai.awal.maks)} orang, jadwal baru ${rentang(T5.nilai.hanyaJadwal.min, T5.nilai.hanyaJadwal.maks)}, ditambah tempat baki ${rentang(T5.nilai.jadwalDanTempatBaki.min, T5.nilai.jadwalDanTempatBaki.maks)}.`,
+      rincian: `Terlambat berarti baru dipanggil ke loket setelah check-in tutup, ${a.checkinTutupMenit} menit sebelum terbang, atau tiba di gate setelah pintunya tutup. Hanya satu antrean ${orang(T5.nilai.hanyaSatuAntrean.rata)}; hanya tempat baki ${orang(T5.nilai.hanyaTempatBaki.rata)}; hanya jadwal ${orang(T5.nilai.hanyaJadwal.rata)}; jadwal dan tempat baki ${orang(T5.nilai.jadwalDanTempatBaki.rata)}. Tiap pagi berbeda: kondisi awal ${rentang(T5.nilai.awal.min, T5.nilai.awal.maks)} orang, jadwal baru ${rentang(T5.nilai.hanyaJadwal.min, T5.nilai.hanyaJadwal.maks)}, ditambah tempat baki ${rentang(T5.nilai.jadwalDanTempatBaki.min, T5.nilai.jadwalDanTempatBaki.maks)}.`,
       syarat: `Antreannya tetap banyak dan jam petugas check-in tetap ${orang(T2.nilai.jamPetugas)}. Hasil jadwal saja tidak bergantung pada tempat baki. Tempat baki tambahan dianggap tidak butuh petugas baru; bila satu petugas untuk dua jalur diambil dari loket, hasilnya lebih buruk daripada kondisi awal.`,
-      adegan: 'Ruang tunggu di sisi kanan lantai 2, sebelum pesawat. Penumpang yang ketinggalan pesawat berkumpul di depan meja bantuan.',
+      saran: {
+        judul: 'Kalau kamu penumpangnya',
+        isi: `Bawa koper? Tiba paling lambat ${a.tibaAmanMenit} menit sebelum terbang.`,
+        dasar: `Dari 100 orang berkoper, yang terlambat ${orang(mepet.berkoper)} bila tiba ${rentang(mepet.dari, mepet.sampai!)} menit sebelumnya, dan ${orang(aman.berkoper)} bila tiba ${rentang(aman.dari, aman.sampai!)} menit. Ini hasil simulasi; ikuti anjuran maskapaimu.`,
+      },
+      adegan: 'Seluruh lantai 2. Penumpang berkoper yang ditolak karena check-in sudah tutup berkumpul di sisi kiri depan. Ruang tunggu dan gate ada di sisi kanan, sebelum pesawat.',
     },
   }
   return { pembuka, pos }

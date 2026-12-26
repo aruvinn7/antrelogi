@@ -16,8 +16,9 @@ export function temuanSah(t: Temuan): boolean {
       t.T1.nilai.palingLamaBanyak.rata, t.T1.nilai.palingLamaSatu.rata,
       t.T2.nilai.jamPetugas, t.T2.nilai.tungguRataJadwalRata.rata, t.T2.nilai.tungguRataIkutGelombang.rata, t.T2.nilai.antreKeamananSebelum.rata, t.T2.nilai.antreKeamananSesudah.rata,
       t.T3.nilai.dasar.rata, t.T3.nilai.tambahXray.rata, t.T3.nilai.tambah1TempatBaki.rata,
-      t.T4.nilai.koperTertinggalAwal.rata, t.T4.nilai.koperTertinggalBan2xCepat.rata, t.T4.nilai.koperTertinggalIkutGelombang.rata, t.T4.nilai.sampaiKeKereta.rata,
+      t.T4.nilai.perjalananAwal.rata, t.T4.nilai.perjalananBan2xCepat.rata, t.T4.nilai.perjalananIkutGelombang.rata, t.T4.nilai.sampaiKeKereta.rata,
       t.T5.nilai.total, t.T5.nilai.awal.rata, t.T5.nilai.hanyaSatuAntrean.rata, t.T5.nilai.hanyaTempatBaki.rata, t.T5.nilai.hanyaJadwal.rata, t.T5.nilai.jadwalDanTempatBaki.rata, t.T5.nilai.kepekaanPetugasBaki.satuPetugasUntukDuaJalur.rata,
+      ...Object.values(t.T5.nilai.jamMenunggu).map((x) => x.rata), ...t.T7.nilai.loketRata.flatMap((x) => [x.jamPetugas, x.terlambat.rata, x.jamMenunggu]), ...t.T8.nilai.awal.flatMap((x) => [x.dari, x.berkoper]),
       ...[...t.T6.nilai.layanan, ...t.T6.nilai.datang].flatMap((b) => [b.awal.rata, b.jadwal.rata, b.jadwalBaki.rata, b.pagiMembaik.jadwal, b.pagiMembaik.jadwalBaki]),
     ].every(Number.isFinite)
   } catch {

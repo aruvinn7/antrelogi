@@ -1,7 +1,7 @@
 import { Group, Vector2, Vector3 } from 'three'
 import '../../ui/penanda.css'
 import { menit, orang } from '../../konten/format'
-import { jumlahKoperTertinggal, jumlahTerlambat, susunTunggu, tungguTerlama, type Tunggu } from '../../ui/antrean'
+import { jumlahDitolak, jumlahKoperTertinggal, jumlahTerlambat, susunTunggu, tungguTerlama, type Tunggu } from '../../ui/antrean'
 import { gunakanKeadaan, naskah } from '../../keadaan'
 import { URUTAN, type PosTur } from '../../konten/naskah'
 import type { Rekaman } from '../../mesin/tipe'
@@ -106,13 +106,13 @@ export function geserKeTepi(p: { x: number; y: number; z: number }, ax: number, 
 /** Titik yang digeser tampak lebih pudar; mencapai pudarnya sesudah 2 m supaya tidak meloncat saat kamera diputar. */
 const PUDAR_TERTUTUP = 0.35, TANDA_LANTAI1 = ' (lantai 1)'
 
-type Jenis = 'antre-checkin' | 'antre-keamanan' | 'loket' | 'baki' | 'xray' | 'ambil' | 'tutup' | 'terlambat' | 'tertinggal'
+type Jenis = 'antre-checkin' | 'antre-keamanan' | 'loket' | 'baki' | 'xray' | 'ambil' | 'tutup' | 'ditolak' | 'terlambat' | 'tertinggal'
 type Warna = 'biru' | 'kuning' | 'koral' | 'abu'
 interface Keadaan extends Tempat { jenis: Jenis; /** urutan buka jalur, 0-3 */ urut: number }
 /** Yang diceritakan tiap pos, urut penting. */
 const ISI: Record<Exclude<Pos, 'ringkasan'>, readonly Jenis[]> = {
-  datang: ['antre-checkin'], checkin: ['antre-checkin'], jadwal: ['antre-checkin', 'loket', 'antre-keamanan'],
-  keamanan: ['baki', 'xray', 'antre-keamanan', 'ambil', 'tutup'], koper: ['tertinggal', 'antre-checkin'], gate: ['terlambat', 'antre-keamanan', 'antre-checkin'],
+  datang: ['antre-checkin'], checkin: ['antre-checkin', 'ditolak'], jadwal: ['antre-checkin', 'loket', 'ditolak', 'antre-keamanan'],
+  keamanan: ['baki', 'xray', 'antre-keamanan', 'ambil', 'tutup'], koper: ['antre-checkin', 'tertinggal'], gate: ['ditolak', 'terlambat', 'antre-keamanan', 'antre-checkin'],
 }
 function tempatKeadaan(): Keadaan[] {
   const benda = (jenis: Jenis, id: string, y: number, urut = 0): Keadaan => { const b = denah.benda(id); return { jenis, urut, lantai: 2, x: (b.x0 + b.x1) / 2, y: b.h + y, z: (b.z0 + b.z1) / 2 } }
@@ -126,7 +126,7 @@ function tempatKeadaan(): Keadaan[] {
     { jenis: 'loket', urut: 0, lantai: 2, x: loket[7]!.x1 + 0.6, y: 2.6, z: loket[7]!.z0 },
     benda('baki', `rol-baki${j}`, 0.4), benda('xray', `xray${j}`, 0.3), benda('ambil', `rol-ambil${j}`, 0.4),
     ...URUTAN_JALUR.map((n, urut) => benda('tutup', `xray${n}`, 0.8, urut)).slice(1),
-    zona('terlambat', 'zona-terlambat', 2, 2), zona('tertinggal', 'zona-koper-tertinggal', 1, 0.6, denah.benda('zona-koper-tertinggal').x0 + 5), // tumpukannya mulai dari kiri
+    zona('ditolak', 'zona-ditolak', 2, 2), zona('terlambat', 'zona-terlambat', 2, 2), zona('tertinggal', 'zona-koper-tertinggal', 1, 0.6, denah.benda('zona-koper-tertinggal').x0 + 5), // tumpukannya mulai dari kiri
   ]
 }
 
@@ -138,7 +138,8 @@ export const persenSibuk = (r: Rekaman, langkah: keyof typeof LANGKAH, t: number
 export const teksSibuk = (langkah: keyof typeof LANGKAH, persen: number) => `${LANGKAH[langkah]} ${persen}% sibuk`
 export const teksAntre = (m: number) => (m > 0 ? `Terlama ${menit(m < 1 ? m : Math.round(m))}` : 'Tidak ada antrean')
 export const teksTertinggal = (n: number) => `Tertinggal ${orang(n)} koper`
-export const teksTerlambat = (n: number) => `Ketinggalan pesawat ${orang(n)} orang`
+export const teksTerlambat = (n: number) => `Sampai saat gate tutup ${orang(n)} orang`
+export const teksDitolak = (n: number) => `Check-in sudah tutup ${orang(n)} orang`
 /** Jumlah di kondisi awal pada jam yang sama; kosong bila yang diputar memang kondisi awal. */
 export const teksTadinya = (awal: number | null) => (awal === null ? '' : `tadinya ${orang(awal)}`)
 const warnaAntre = (m: number): Warna => (m < 5 ? 'biru' : m < 15 ? 'kuning' : 'koral')
@@ -203,6 +204,7 @@ export const buatLabel: PembuatBagian = ({ hamparan, pilihPos, renderer }) => {
       case 'antre-checkin': case 'antre-keamanan': { const m = tungguTerlama((e.p.jenis === 'antre-checkin' ? checkin : keamanan)!, t); tulis(e, teksAntre(m), warnaAntre(m)); break }
       case 'loket': { const n = loketBuka(r, t); tulis(e, `${n} loket buka`, 'biru'); break }
       case 'tutup': tulis(e, e.p.urut >= r.kendali.jalur ? 'Tutup' : '', 'abu'); break
+      case 'ditolak': tulisJumlah(e, jumlahDitolak, teksDitolak, t); break
       case 'terlambat': tulisJumlah(e, jumlahTerlambat, teksTerlambat, t); break
       case 'tertinggal': tulisJumlah(e, jumlahKoperTertinggal, teksTertinggal, t); break
       default: { const s = persenSibuk(r, e.p.jenis, t); tulis(e, teksSibuk(e.p.jenis, s), s >= 85 ? 'kuning' : 'biru') }
@@ -268,7 +270,7 @@ export const buatLabel: PembuatBagian = ({ hamparan, pilihPos, renderer }) => {
         k.w = e.w; k.h = e.tadinya ? TINGGI_DUA_BARIS : TINGGI_KEADAAN
         k.balik = terlihat(k.ax + k.w - 8, k.ay, tutup, L, T) < 1 && terlihat(k.ax - k.w + 8, k.ay, tutup, L, T) === 1
         // Zona cukup lebar: bila teksnya terpotong di kedua arah, tandanya boleh bergeser ke kiri di dalam zonanya
-        if (!k.balik && (jenis === 'terlambat' || jenis === 'tertinggal')) for (let g = 0; g < GESER_ZONA && terlihat(k.ax + k.w - 8, k.ay, tutup, L, T) < 1; g += 8) k.ax -= 8
+        if (!k.balik && (jenis === 'ditolak' || jenis === 'terlambat' || jenis === 'tertinggal')) for (let g = 0; g < GESER_ZONA && terlihat(k.ax + k.w - 8, k.ay, tutup, L, T) < 1; g += 8) k.ax -= 8
         if (k.balik !== e.balik) { e.balik = k.balik; e.b.classList.toggle('keadaan-balik', k.balik) }
         punya[n++] = i
       }

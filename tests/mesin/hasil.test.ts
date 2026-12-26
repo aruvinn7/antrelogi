@@ -25,17 +25,18 @@ test('jam petugas jadwal gelombang sama persis dengan jadwal rata, 4 sampai 8 lo
   }
 })
 
-test('jadwal gelombang tidak lebih lambat daripada jadwal rata pada hari uji', () => {
+test('jadwal gelombang: antrean lebih singkat dan lebih sedikit yang terlambat daripada jadwal rata', () => {
   for (const loket of [4, 5, 6, 7]) {
-    const tunggu = (jadwal: Kendali['jadwal']) => hitungHasil({ ...KENDALI_AWAL, loket, jadwal }).tungguCheckin
-    expect(tunggu('gelombang')).toBeLessThan(tunggu('rata'))
+    const [rata, gelombang] = (['rata', 'gelombang'] as const).map((jadwal) => hitungHasil({ ...KENDALI_AWAL, loket, jadwal }))
+    expect(gelombang.tungguCheckin).toBeLessThan(rata.tungguCheckin)
+    expect(gelombang.terlambat).toBeLessThan(rata.terlambat)
   }
 })
 
 test('isi Hasil: rata-rata, jam petugas, dan grafik', () => {
   const h = hitungHasil(KENDALI_AWAL)
   expect(h).toMatchObject({ jumlahVariasi: 40, penumpang: 1224, masihMengantre: 0, jamPetugas: 36 })
-  expect(h.tungguCheckin).toBeCloseTo(15.1, 1)
+  expect(h.tungguCheckin).toBeCloseTo(13.2, 1)
   expect(h.grafik.map((g) => g.menit).slice(0, 73)).toEqual(Array.from({ length: 73 }, (_, i) => i * 5))
   // Luas grafik kira-kira sama dengan jumlah tunggu semua orang (hukum Little)
   const luas = h.grafik.reduce((a, g) => a + g.keamanan * 5, 0)

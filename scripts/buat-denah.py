@@ -28,6 +28,8 @@ b('meja-gate2', 'L2', 33.4, 34.4, -7.4, -5.6, 1.1, 'biru')
 KURSI = [dict(x=x, z=z, n=3) for x in (24.2, 27.6, 31.0) for z in (-11.5, -9.35, -7.2, 3.2, 5.35)]
 # tempat berkumpul penumpang yang ketinggalan pesawat; menumpuk sepanjang pagi
 b('zona-terlambat', 'L2', 22.2, 35.2, 7.4, 13.4, 0, 'zona')
+# tempat berkumpul yang ditolak di loket karena check-in penerbangannya sudah tutup, beserta kopernya
+b('zona-ditolak', 'L2', -31.4, -13.3, 11.05, 12.8, 0, 'zona')
 b('meja-bantuan', 'L2', 34.2, 35.1, 9.4, 11.4, 1.1, 'biru')
 for i, k in enumerate(KURSI, 1): b(f'kursi{i}', 'L2', k['x'] - .65, k['x'] + .65, k['z'] - .825, k['z'] + .825, .85, 'biru')
 

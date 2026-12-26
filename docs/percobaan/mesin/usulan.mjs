@@ -1,7 +1,7 @@
 // Acuan K1 (dipakai tests/mesin/usulan.test.ts): antrean tunggal dengan jarak jalan menurut denah, dibaca dari gantiOrangSatu di mesin.mjs.
 import { writeFileSync } from 'node:fs'
 import { banyakSeed, jalankan, BAWAAN } from './mesin.mjs'
-const IKUT = [6, 6, 8, 8, 4, 4, 8, 8, 8, 8, 2, 2], S = { antre: 'satu' }, r = (x) => +x.toFixed(1)
+const IKUT = [5, 5, 8, 8, 5, 5, 7, 7, 8, 8, 3, 3], S = { antre: 'satu' }, r = (x) => +x.toFixed(1)
 const K = { awal: {}, satu: S, jadwal: { meja: IKUT }, 'jadwal+baki': { meja: IKUT, baki: 3 }, ketiganya: { ...S, meja: IKUT, baki: 3 }, 'mudik awal': { kursi: 234 }, 'mudik jadwal+baki': { kursi: 234, meja: IKUT, baki: 3 } }
 const out = { jarakMeja: BAWAAN.gantiOrangSatu, kasus: {} }
 for (const [n, u] of Object.entries(K)) {

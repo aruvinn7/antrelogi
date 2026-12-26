@@ -1,7 +1,7 @@
 /** Angka kinerja: satu pagi, lalu rata-rata banyak pagi. */
 import { keParameter, type Parameter } from './data'
 import { DETIK_BLOK, jamPetugas, JUMLAH_BLOK } from './jadwal'
-import { jalankan, type Pagi, type Perjalanan } from './simulasi'
+import { batasCheckin, jalankan, type Pagi, type Perjalanan } from './simulasi'
 import { JUMLAH_VARIASI } from './tetapan'
 import { aliranKeamanan } from './turunan'
 import type { Hasil, HasilPos, Kendali } from './tipe'
@@ -20,8 +20,15 @@ export interface NilaiPagi {
   disalipPersen: number
   tungguKeamanan: number
   tungguKeamananP95: number
+  /** ketinggalan pesawat karena mengantre: ditolak di loket, atau tiba di gate sesudah tutup */
   terlambat: number
+  /** bagian dari `terlambat` yang ditolak di loket */
+  ditolak: number
+  /** jam yang dihabiskan semua orang untuk mengantre di check-in dan keamanan */
+  jamMenunggu: number
   koperTertinggal: number
+  /** rata-rata dari pemiliknya masuk antrean sampai koper tiba di kereta */
+  koperPerjalanan: number
   /** rata-rata dari selesai check-in sampai koper tiba di kereta */
   koperKeKereta: number
   antreCheckinMaks: number
@@ -38,12 +45,13 @@ const persentil = (terurut: Float64Array, x: number): number => (terurut.length 
 
 const saatTutup = (p: Parameter, o: Perjalanan) => o.sifat.berangkat - p.tutupGerbang * 60
 
-/** Tiba di gate sesudah pintu tutup, apa pun sebabnya. */
-export const lewatTutup = (p: Parameter, o: Perjalanan): boolean => o.gerbang > saatTutup(p, o)
+/** Tidak ikut terbang, apa pun sebabnya: ditolak di loket atau tiba di gate sesudah pintu tutup. */
+export const lewatTutup = (p: Parameter, o: Perjalanan): boolean => o.ditolak || o.gerbang > saatTutup(p, o)
 
 /** Terlambat karena mengantre: tanpa antrean pun terlambat tidak dihitung. */
 export function terlambat(p: Parameter, o: Perjalanan): boolean {
   if (!lewatTutup(p, o)) return false
+  if (o.ditolak) return o.antreCheckin <= batasCheckin(p, o.sifat)
   const { sifat: s } = o
   const { jalan: j } = p
   const checkin = s.koper ? p.gantiOrang + s.lamaCheckin : 0
@@ -68,7 +76,8 @@ export function nilaiPagi(p: Parameter, pagi: Pagi): NilaiPagi {
   const semua = pagi.perjalanan
   const berkoper = semua.filter((o) => o.sifat.koper)
   const checkin = Float64Array.from(berkoper, (o) => o.mulaiCheckin - o.antreCheckin).sort()
-  const keamanan = Float64Array.from(semua, (o) => o.mulaiBaki - o.antreKeamanan).sort()
+  const diterima = berkoper.filter((o) => !o.ditolak)
+  const keamanan = Float64Array.from(semua.filter((o) => !o.ditolak), (o) => o.mulaiBaki - o.antreKeamanan).sort()
   return {
     penumpang: semua.length,
     tungguCheckin: rata(checkin) / 60,
@@ -78,11 +87,14 @@ export function nilaiPagi(p: Parameter, pagi: Pagi): NilaiPagi {
     tungguKeamanan: rata(keamanan) / 60,
     tungguKeamananP95: persentil(keamanan, 0.95) / 60,
     terlambat: semua.filter((o) => terlambat(p, o)).length,
+    ditolak: berkoper.filter((o) => o.ditolak && terlambat(p, o)).length,
+    jamMenunggu: (rata(checkin) * checkin.length + rata(keamanan) * keamanan.length) / 3600,
     koperTertinggal: berkoper.filter((o) => o.koperTertinggal).length,
-    koperKeKereta: rata(berkoper.map((o) => o.tibaKereta - o.turun)) / 60,
+    koperPerjalanan: rata(diterima.map((o) => o.tibaKereta - o.antreCheckin)) / 60,
+    koperKeKereta: rata(diterima.map((o) => o.tibaKereta - o.turun)) / 60,
     antreCheckinMaks: pagi.antreCheckinMaks,
     antreKeamananMaks: pagi.antreKeamananMaks,
-    masihMengantre: semua.filter((o) => Number.isNaN(o.gerbang)).length,
+    masihMengantre: semua.filter((o) => Number.isNaN(o.gerbang) && !o.ditolak).length,
   }
 }
 
@@ -145,8 +157,10 @@ class PengumpulPos {
       if (s.koper) {
         this.berkoper[blok]++
         this.lembur += Math.max(0, o.turun - Math.max(DETIK_TUTUP, o.mulaiCheckin))
-        koper++
-        dikerjakan += o.tibaKereta - o.mulaiCheckin
+        if (!o.ditolak) {
+          koper++
+          dikerjakan += o.tibaKereta - o.mulaiCheckin
+        }
         for (let b = Math.floor(o.mulaiCheckin / DETIK_BLOK); b < JUMLAH_BLOK && b * DETIK_BLOK < o.turun; b++)
           if (o.loket < p.meja[b]) this.kerjaLoket += Math.min(o.turun, (b + 1) * DETIK_BLOK) - Math.max(o.mulaiCheckin, b * DETIK_BLOK)
       }
@@ -154,7 +168,7 @@ class PengumpulPos {
       if (terlambat(p, o)) {
         this.terlambat[s.penerbangan]++
         if (s.koper) this.antreTerlambat.checkin += o.mulaiCheckin - o.antreCheckin
-        this.antreTerlambat.keamanan += o.mulaiBaki - o.antreKeamanan
+        if (!o.ditolak) this.antreTerlambat.keamanan += o.mulaiBaki - o.antreKeamanan
       }
     }
     let ramai = 0
@@ -184,7 +198,7 @@ class PengumpulPos {
         tungguMaks: r('tungguCheckinMaks'),
       },
       keamanan: { sanggup: sanggupKeamanan(p), aliran: aliranKeamanan(p), lewat: this.lewat / pagi, tiba: perPagi(this.tibaKeamanan), tungguP95: r('tungguKeamananP95') },
-      koper: { menunggu: r('tungguCheckin'), dikerjakan: this.dikerjakan / pagi / 60, keKereta: r('koperKeKereta'), jumlah: this.koper / pagi },
+      koper: { menunggu: r('koperPerjalanan') - this.dikerjakan / pagi / 60, dikerjakan: this.dikerjakan / pagi / 60, perjalanan: r('koperPerjalanan'), keKereta: r('koperKeKereta'), jumlah: this.koper / pagi },
       gate: p.terbang.map((terbang, i) => ({ terbang, penumpang: this.penumpang[i] / pagi, terlambat: this.terlambat[i] / pagi })),
       sebabTerlambat: { checkin: perOrang(this.antreTerlambat.checkin), keamanan: perOrang(this.antreTerlambat.keamanan) },
     }
@@ -211,7 +225,7 @@ export class PengumpulHasil {
     this.pagi.push(nilaiPagi(p, pagi))
     for (const o of pagi.perjalanan) {
       if (o.sifat.koper) catatAntre(this.checkin, o.antreCheckin, o.mulaiCheckin)
-      catatAntre(this.keamanan, o.antreKeamanan, o.mulaiBaki)
+      if (!o.ditolak) catatAntre(this.keamanan, o.antreKeamanan, o.mulaiBaki)
     }
   }
 
@@ -229,6 +243,8 @@ export class PengumpulHasil {
       disalipPersen: r('disalipPersen'),
       tungguKeamanan: r('tungguKeamanan'),
       terlambat: r('terlambat'),
+      ditolak: r('ditolak'),
+      jamMenunggu: r('jamMenunggu'),
       koperTertinggal: r('koperTertinggal'),
       masihMengantre: r('masihMengantre'),
       jamPetugas: jamPetugas(this.parameter.meja),

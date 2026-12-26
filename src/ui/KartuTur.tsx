@@ -13,7 +13,7 @@ import { gunakanFokusJudul, Lembar } from './Lembar'
 import { alamatPos, bagikan, tulisTautan } from './tautan'
 import { Batang, Kemajuan, Panah, Teks } from './Teks'
 
-/** 28 titik untuk 28 orang: yang memudar adalah yang tertolong. Jumlahnya dari temuan. */
+/** Satu titik untuk satu orang terlambat: yang memudar adalah yang tertolong. Jumlahnya dari temuan. */
 function TitikTerlambat() {
   const [awal, akhir] = naskah.pembuka.angka
   const [n, sisa] = [Math.round(awal!.besar), Math.round(akhir!.besar)]
@@ -196,6 +196,14 @@ export function IsiPos({ pos, n, tebakan }: { pos: PosTur; n: Naskah; tebakan: n
           </a>
         </details>
       </div>
+      {n.saran ? (
+        <section className="saran" aria-labelledby="judul-saran">
+          <h2 id="judul-saran">{n.saran.judul}</h2>
+          <p><strong>{n.saran.isi}</strong></p>
+          <p className="kecil">{n.saran.dasar}</p>
+        </section>
+      ) : null}
+      {pos === 'gate' ? <Rangkuman /> : null}
       {pos === 'gate' ? (
         <div className="aksi">
           <button type="button" className="tombol" onClick={() => void bagikan()}>
@@ -211,6 +219,24 @@ export function IsiPos({ pos, n, tebakan }: { pos: PosTur; n: Naskah; tebakan: n
     </>
   )
 }
+
+/** Enam konsep dari tur ini, satu baris tiap pos. */
+const Rangkuman = () => (
+  <details className="rangkuman">
+    <summary>Enam hal dari tur ini</summary>
+    <ol>
+      {URUTAN.map((p) => {
+        const { konsep, judul } = naskah.pos[p].pelajaran
+        return (
+          <li key={p}>
+            <a href={`#${p}`}>{konsep}</a>
+            <span>{syarat[p](temuan) ? judul : judulPengganti[p](temuan)}</span>
+          </li>
+        )
+      })}
+    </ol>
+  </details>
+)
 
 /** Rancangan dari simulator tidak hilang selama pengunjung di tur. */
 function RancanganTersimpan() {

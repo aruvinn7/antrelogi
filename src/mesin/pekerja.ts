@@ -14,7 +14,7 @@ const kirim = (jawaban: Jawaban, transfer: Transferable[] = []) => lingkup?.post
 const giliranPesan = () => new Promise<void>((lanjut) => setTimeout(lanjut))
 
 const penyangga = (r: Rekaman): Transferable[] =>
-  [...Object.values(r.waktu), ...Object.values(r.waktuKoper), r.loket, r.jalur, r.tempatBaki, r.tempatAmbil, r.penerbangan, r.terlambat, r.loketBuka, ...Object.values(r.kesibukan)].map(
+  [...Object.values(r.waktu), ...Object.values(r.waktuKoper), r.loket, r.jalur, r.tempatBaki, r.tempatAmbil, r.penerbangan, r.terlambat, r.ditolak, r.loketBuka, ...Object.values(r.kesibukan)].map(
     (a) => a.buffer as ArrayBuffer,
   )
 

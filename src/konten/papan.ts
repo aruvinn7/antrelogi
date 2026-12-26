@@ -64,24 +64,36 @@ export const UKURAN: Record<PosTur, [Ukuran, ...Ukuran[]]> = {
     { nama: 'orang lewat per jam, sekitar', satuan: 'orang', ambil: (h) => Math.min(h.pos.keamanan.lewat, h.pos.keamanan.aliran) },
   ],
   koper: [
-    { nama: 'koper tertinggal', satuan: 'orang', ambil: (h) => h.koperTertinggal },
+    { nama: 'menit sampai koper dimuat', satuan: 'menit', ambil: (h) => h.pos.koper.perjalanan },
+    { nama: 'menit di antaranya menunggu', satuan: 'menit', ambil: (h) => h.pos.koper.menunggu },
     { nama: 'koper sepagi', satuan: 'orang', ambil: (h) => h.pos.koper.jumlah },
   ],
   gate: [
     { nama: 'penumpang terlambat', satuan: 'orang', ambil: (h) => h.terlambat },
-    { nama: 'penumpang sepagi', satuan: 'orang', ambil: (h) => h.penumpang },
+    { nama: 'ditolak, check-in sudah tutup', satuan: 'orang', ambil: (h) => h.ditolak },
+    { nama: 'jam menunggu, semua orang', satuan: 'orang', ambil: (h) => h.jamMenunggu },
   ],
 }
 
-/** Ambang: tunggu 5 dan 10 menit; koper 1% dan 4%; terlambat 0,5% dan 1,25% dari semuanya. */
+/** Ambang: tunggu 5 dan 10 menit (untuk koper: menunggu bersama pemiliknya); terlambat 0,5% dan 1,25% dari semuanya. */
 export const STATUS: Record<PosTur, (h: Hasil) => Status> = {
   // Dibanding bila semua loket dibuka
   datang: (h) => tingkat(Math.max(...kebutuhan(h)), LOKET_JAM.maks, LOKET_JAM.maks * 1.4),
   checkin: (h) => tingkat(h.tungguCheckin, 5, 10),
   jadwal: (h) => tingkat(kurangLoket(h).kurang, 0, 2),
   keamanan: (h) => tingkat(h.tungguKeamanan, 5, 10),
-  koper: (h) => tingkat(h.koperTertinggal / h.pos.koper.jumlah, 0.01, 0.04),
+  koper: (h) => tingkat(h.pos.koper.menunggu, 5, 10),
   gate: (h) => tingkat(h.terlambat / h.penumpang, 0.005, 0.0125),
+}
+
+/** Arti Lancar, Padat, dan Macet tiap pos, sama dengan ambang di atas. */
+export const ARTI_STATUS: Record<PosTur, string> = {
+  datang: `Padat bila yang datang butuh lebih dari ${LOKET_JAM.maks} loket, yaitu semua yang ada. Macet bila butuh lebih dari ${angka(LOKET_JAM.maks * 1.4)}.`,
+  checkin: 'Padat bila tunggu rata-rata lebih dari 5 menit, macet bila lebih dari 10 menit.',
+  jadwal: 'Padat bila pada suatu saat loketnya kurang, macet bila kurang lebih dari 2.',
+  keamanan: 'Padat bila tunggu rata-rata lebih dari 5 menit, macet bila lebih dari 10 menit. Batas ini sama dengan acuan asosiasi maskapai dunia (IATA).',
+  koper: 'Padat bila koper rata-rata menunggu lebih dari 5 menit di antrean, macet bila lebih dari 10 menit.',
+  gate: 'Padat bila lebih dari 5 dari 1.000 orang terlambat, macet bila lebih dari 12 dari 1.000.',
 }
 
 type Titik = 'checkin' | 'keamanan'
@@ -222,10 +234,9 @@ export const KENAPA: Record<PosTur, (h: Hasil, k: Kendali) => string> = {
   },
   koper(h, k) {
     const { menunggu, keKereta } = h.pos.koper
-    const isi = `Dari loket ke kereta hanya sekitar ${orang(keKereta)} menit, antre check-in pemiliknya rata-rata ${tulis('menit', menunggu)} menit.`
-    if (Math.round(h.koperTertinggal) === 0) return `${isi} Hampir tidak ada koper yang tertinggal.`
-    if (menunggu <= Math.max(5.5, keKereta)) return `${isi} Yang tertinggal adalah koper yang pemiliknya selesai check-in terlalu mepet.`
-    return `${isi} Antrean itulah yang membuat koper tertinggal${k.ban === 2 ? '.' : ', jadi ban yang lebih cepat hanya sedikit menolong.'}`
+    const isi = `Dari loket ke kereta hanya sekitar ${orang(keKereta)} menit. Sebelum itu koper menunggu bersama pemiliknya di antrean, rata-rata ${tulis('menit', menunggu)} menit.`
+    if (menunggu <= Math.max(5, keKereta)) return `${isi} Antreannya sudah singkat.`
+    return `${isi} ${k.ban === 2 ? 'Yang memendekkannya adalah loket, bukan ban.' : 'Ban yang lebih cepat hanya sedikit menolong.'}`
   },
   gate(h, k) {
     const s = h.pos.sebabTerlambat
