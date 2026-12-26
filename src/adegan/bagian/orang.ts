@@ -9,6 +9,7 @@ import { tandai } from '../bahan'
 import { cacah, pembaca } from '../baca'
 import { buatBahanBayangan } from '../bayangan'
 import { buatBahanPantulan, tampakPantulan } from '../pantulan'
+import { layarKecil } from '../mutu'
 import { denah, URUTAN_JALUR, URUTAN_LOKET, Y_LANTAI2 } from '../denah'
 import { isiOrangTiba, isiPetugasTiba, MAKS_ID_TIBA, ORANG_TIBA, warnaKoperTiba } from '../gerak-tiba'
 import { buatPosisi, isiPosisi, KLIP, MAKS_ORANG, siapkanPosisi, type PosisiOrang } from '../posisi'
@@ -20,7 +21,7 @@ import { BINGKAI, DURASI, muatTeksturGerak, teksturGerakPengganti, tubuhPenggant
 
 const TUBUH = ['orang-pendek', 'orang-panjang', 'orang-hijab', 'orang-topi'] as const
 const LAMA_LOD = 0.25, SIKLUS_MAKS = 2.2
-/** Mutu rendah memakai LOD3 di bawah ppm ini; naik lagi ke LOD2 di atas PPM_LOD3_NAIK. */
+/** Mutu rendah dan HP memakai LOD3 di bawah ppm ini (orang setinggi 15 piksel); naik lagi ke LOD2 di atas PPM_LOD3_NAIK. */
 const PPM_LOD3 = 9, PPM_LOD3_NAIK = 10.5
 /** Bentuk terinci orang baru dipakai bila tingginya di layar sekitar 200 piksel; histeresis supaya tidak berkedip. */
 const PPM_LOD0_NAIK = 125, PPM_LOD0 = 115
@@ -32,27 +33,27 @@ const MENIT_KUNING = 10, MENIT_KORAL = 20
 const KEPALA = /* glsl */ `
 attribute vec4 aAkar; attribute vec4 aGerak; attribute vec4 aWarna; attribute vec3 aCampur; attribute vec2 aTulang; attribute vec2 aBobot;
 uniform highp sampler2D uGerak;
-mat3x4 giTulang( int b, float baris ) {
-  float k = floor( baris / ${BINGKAI}. ) * ${BINGKAI}., f = baris - k;
-  int f0 = int( k + floor( f ) ), f1 = int( k + mod( floor( f ) + 1., ${BINGKAI}. ) ); float u = fract( f );
-  return mat3x4( texelFetch( uGerak, ivec2( b * 3, f0 ), 0 ), texelFetch( uGerak, ivec2( b * 3 + 1, f0 ), 0 ), texelFetch( uGerak, ivec2( b * 3 + 2, f0 ), 0 ) ) * ( 1. - u )
-    + mat3x4( texelFetch( uGerak, ivec2( b * 3, f1 ), 0 ), texelFetch( uGerak, ivec2( b * 3 + 1, f1 ), 0 ), texelFetch( uGerak, ivec2( b * 3 + 2, f1 ), 0 ) ) * u;
-}
-// aCampur.z = kuat memegang gagang koper: lengan 4 dan 6 beralih ke tulang 14 dan 15
-mat3x4 giRuas( int b, float baris ) {
-  if ( aCampur.z < .001 || ( b != 4 && b != 6 ) ) return giTulang( b, baris );
-  mat3x4 m = giTulang( b == 4 ? 14 : 15, baris );
-  return aCampur.z > .999 ? m : m * aCampur.z + giTulang( b, baris ) * ( 1. - aCampur.z );
-}
-mat3x4 giKulit( float baris ) {
-  mat3x4 m = giRuas( int( aTulang.x + .5 ), baris );
-  if ( aBobot.y > .01 ) m = m * aBobot.x + giRuas( int( aTulang.y + .5 ), baris ) * aBobot.y;
-  return m;
-}
+// Satu putaran, bukan fungsi bertingkat: penyusun shader menyalin tiap fungsi ke tempat pemanggilnya, dan 108 pembacaan tekstur yang tersalin
+// membuat satu program butuh 0,7 sampai 1,2 detik untuk disusun. Batas putarannya dari atribut, supaya tidak diurai kembali menjadi salinan.
+// Bit putaran: 1 = tulang pegangan, 2 = tulang kedua, 4 dan 8 = klip kedua dan ketiga.
 mat3x4 giPose() {
-  mat3x4 m = giKulit( aGerak.x ) * ( 1. - aCampur.x - aCampur.y );
-  if ( abs( aCampur.x ) > .001 ) m += giKulit( aGerak.y ) * aCampur.x;
-  if ( abs( aCampur.y ) > .001 ) m += giKulit( aGerak.z ) * aCampur.y;
+  mat3x4 m = mat3x4( 0. );
+  vec3 klip = vec3( 1. - aCampur.x - aCampur.y, aCampur.xy );
+  int akhir = abs( aCampur.y ) > .001 ? 12 : abs( aCampur.x ) > .001 ? 8 : 4;
+  bool dua = aBobot.y > .01;
+  for ( int i = 0; i < akhir; i ++ ) {
+    bool kedua = ( i & 2 ) != 0, pegang = ( i & 1 ) != 0; int n = i >> 2;
+    if ( kedua && ! dua ) continue;
+    int b = int( ( kedua ? aTulang.y : aTulang.x ) + .5 );
+    // aCampur.z = kuat memegang gagang koper: lengan 4 dan 6 beralih ke tulang 14 dan 15
+    float z = b == 4 || b == 6 ? aCampur.z : 0.;
+    float w = ( n == 0 ? klip.x : n == 1 ? klip.y : klip.z ) * ( dua ? ( kedua ? aBobot.y : aBobot.x ) : 1. ) * ( pegang ? z : 1. - z );
+    if ( abs( w ) < .0005 ) continue;
+    if ( pegang ) b = b == 4 ? 14 : 15;
+    float baris = n == 0 ? aGerak.x : n == 1 ? aGerak.y : aGerak.z, k = floor( baris / ${BINGKAI}. ) * ${BINGKAI}., f = baris - k, u = fract( f );
+    ivec2 p = ivec2( b * 3, int( k + floor( f ) ) ), q = ivec2( b * 3, int( k + mod( floor( f ) + 1., ${BINGKAI}. ) ) ), x1 = ivec2( 1, 0 ), x2 = ivec2( 2, 0 );
+    m += mat3x4( mix( texelFetch( uGerak, p, 0 ), texelFetch( uGerak, q, 0 ), u ), mix( texelFetch( uGerak, p + x1, 0 ), texelFetch( uGerak, q + x1, 0 ), u ), mix( texelFetch( uGerak, p + x2, 0 ), texelFetch( uGerak, q + x2, 0 ), u ) ) * w;
+  }
   return m;
 }
 // Tiap orang punya angka acaknya sendiri dari tingginya (aGerak.w), jadi tidak perlu atribut baru
@@ -135,6 +136,7 @@ const acak = (i: number, k: number) => { const x = Math.sin(i * 12.9898 + k * 78
 export const buatOrang: PembuatBagian = (alat) => {
   const akar = new Group()
   akar.name = 'orang'
+  const hp = layarKecil()
   const pengganti = teksturGerakPengganti(), uGerak = { value: pengganti }, uLarut = [0, 1, 2, 3].map(() => ({ value: 1 }))
   let hidup = true, gerakAsli: DataTexture | null = null
   const bahan = uLarut.map((u) => { const m = alat.bahan.ambil('koper').clone() as MeshStandardMaterial; sisipkan(m, { uGerak, uLarut: u }); return m })
@@ -157,7 +159,7 @@ export const buatOrang: PembuatBagian = (alat) => {
   }
   const tambahKawanan = (nama: string, maks: number): Kawanan => {
     const larik = UKURAN.map((u) => new Float32Array(maks * u)), atribut = larik.map((l, a) => new InstancedBufferAttribute(l, UKURAN[a]!).setUsage(DynamicDrawUsage) as InstancedBufferAttribute)
-    const buat = (m: Material, n: string) => { const x = new Mesh(new InstancedBufferGeometry(), m); x.name = n; x.frustumCulled = false; x.visible = false; x.matrixAutoUpdate = false; akar.add(x); return x }
+    const buat = (m: Material, n: string) => { const kosong = new InstancedBufferGeometry(); kosong.setAttribute('normal', new BufferAttribute(new Float32Array(3), 3)) /* three menyusun program lain untuk geometri tanpa normal */; const x = new Mesh(kosong, m); x.name = n; x.frustumCulled = false; x.visible = false; x.matrixAutoUpdate = false; akar.add(x); return x }
     const w: Kawanan = { n: 0, akar: larik[0]!, gerak: larik[1]!, warna: larik[2]!, campur: larik[3]!, atribut, rentang: atribut.map(() => ({ start: 0, count: 0 })), mesh: bahan.map((b, l) => buat(b, `${nama}_LOD${l}`)), bayangan: ['-dekat', ''].map((n) => buat(bahanBayangan, `${nama}-bayangan${n}`)), pantul: buat(bahanPantul, `${nama}-pantulan`), asal: [null, null, null, null] }
     kawanan.push(w)
     return w
@@ -240,7 +242,7 @@ export const buatOrang: PembuatBagian = (alat) => {
     if (b.laju > 0 && !b.kurangiGerak) jam += dt
 
     // LOD: kedua tingkat digambar bersama 250 ms dengan piksel yang saling melengkapi
-    const sasaran = b.lod === 0 && (b.ppm < (lod === 0 ? PPM_LOD0 : PPM_LOD0_NAIK) || tampak > (lod === 0 ? RAMAI_LOD0 : RAMAI_LOD0_NAIK)) ? 1 : b.lod === 2 && mutu === 'rendah' && b.ppm < (lod === 3 ? PPM_LOD3_NAIK : PPM_LOD3) ? 3 : b.lod
+    const sasaran = b.lod === 0 && (b.ppm < (lod === 0 ? PPM_LOD0 : PPM_LOD0_NAIK) || tampak > (lod === 0 ? RAMAI_LOD0 : RAMAI_LOD0_NAIK)) ? 1 : b.lod === 2 && (mutu === 'rendah' || hp) && b.ppm < (lod === 3 ? PPM_LOD3_NAIK : PPM_LOD3) ? 3 : b.lod
     if (sasaran !== lod) { lodLama = pertama || b.kurangiGerak ? -1 : lod; lod = sasaran; majuLod = lodLama < 0 ? 1 : 0 }
     else if (majuLod < 1) majuLod = Math.min(1, majuLod + dt / LAMA_LOD)
     pertama = false

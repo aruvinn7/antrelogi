@@ -11,7 +11,7 @@ import {
   ANJING, BANYAK_RIAK, CANGKIR, jarakRobot, KOI, KUPU, letakAnjing, letakKoi, letakKucing, letakKupu, letakRiak, letakRobot, LINTASAN_ROBOT, poseKosong, PUSAT_KOLAM, SKALA_ANJING, SKALA_KUCING, TEMPAT_KUCING, type Letak, type LetakKupu, type Riak,
 } from './hidup-gerak'
 import { batasHewan, buatHewan, KUPU_AWAL, posekan, SEL_BAYANG, SEL_JARING, TULANG } from './hidup-hewan'
-import { PudarInstans } from './keamanan'
+import { Pudar } from './gedung'
 
 /**
  * Kehidupan kecil: robot pembersih di lantai 2, koi dan riaknya, kupu-kupu, kucing, anjing, dan uap kopi. Geraknya fungsi murni b.angin (hidup-gerak.ts).
@@ -186,7 +186,7 @@ export const buatHidup: PembuatBagian = (alat) => {
   const pasang = (g: BufferGeometry, m: Material, urut: number) => { const x = new Mesh(g, m); x.name = g.name; x.frustumCulled = false; x.matrixAutoUpdate = false; x.renderOrder = urut; akar.add(x); geometri.push(g); bahan.push(m); return x }
 
   // robot: bahan dalam ruang, memudar bersama lantai 2
-  const uSikat = { value: 0 }, uKedip = { value: 1 }, mRobot = bahanRobot(alat.bahan.ambil('cat'), { uSikat, uKedip }), pudar = new PudarInstans(akar), robot = pudar.tambah(new Mesh(buatRobot(), mRobot)); bahan.push(mRobot)
+  const uSikat = { value: 0 }, uKedip = { value: 1 }, mRobot = bahanRobot(alat.bahan.ambil('cat'), { uSikat, uKedip }), pudar = new Pudar(akar), robot = pudar.tambah(new Mesh(buatRobot(), mRobot)); bahan.push(mRobot)
   geometri.push(robot.geometry); robot.name = 'robot-pel'; robot.matrixAutoUpdate = false
   const uJarak = { value: 0 }, uLihat = { value: 1 }, jejak = pasang(buatJejak(0.66), bahanJejak({ uJarak, uLihat }), 1); jejak.position.y = Y_LANTAI2 + 0.016; jejak.updateMatrix(); jejak.frustumCulled = true
 

@@ -3,6 +3,7 @@ import { acak } from '../../mesin/acak'
 import { buatBahanBayangan } from '../bayangan'
 import { buatJalan as buatGaris, denah, type Jalan, type Titik } from '../denah'
 import { kendaraanCadangan, muatKendaraan, NAMA_KENDARAAN } from '../prosedural/armada'
+import { Penyusun } from '../prosedural/penyusun'
 import { rincikan, RINCI_KENDARAAN } from '../prosedural/bahan-luar'
 import { bahanLarut, pasangLarut, tulisMatriks } from '../prosedural/bahan'
 import { letakKendaraan, susunKendaraan, type Kendaraan, type Letak } from '../prosedural/jadwal-kendaraan'
@@ -59,7 +60,8 @@ export const buatKendaraan: PembuatBagian = (alat) => {
   cat.envMapIntensity = 0.6
   const lalu = buatLalu(), r = acak(SEED + 5), parkir = PETAK_PARKIR.map((p, i) => ({ ...p, ada: ![3, 7, 11].includes(i), jenis: Math.floor(r() * 3), warna: Math.floor(r() * CAT.length), geser: (r() - 0.5) * 0.25 }))
   const milik = new Set<BufferGeometry>(), larut: InstancedBufferAttribute[] = []
-  const model = NAMA_KENDARAAN.map((n) => { const g = kendaraanCadangan(n); milik.add(g); return [g, g, g] })
+  // Kotak sampai modelnya termuat; bentuk cadangan yang lengkap hanya dibuat bila modelnya memang tidak ada
+  const model = NAMA_KENDARAAN.map((n) => { const g = new Penyusun().kotak('#FFFFFF', -2, 2, 0.3, 1.4, -0.8, 0.8, { tint: 1 }).jadi(n); milik.add(g); return [g, g, g] })
   const badan = model.map((m, j) => {
     larut.push(pasangLarut(m[0]!, MAKS))
     const x = new InstancedMesh(m[0]!, cat, MAKS); x.name = NAMA_KENDARAAN[j]!; x.setColorAt(0, BUS); x.instanceMatrix.setUsage(DynamicDrawUsage); x.frustumCulled = false; x.count = 0; akar.add(x); return x
@@ -69,7 +71,7 @@ export const buatKendaraan: PembuatBagian = (alat) => {
   let menyala = false
   let jadwal: Kendaraan[] = [], lod = 2, mutu = alat.mutu, dibuang = false
   const pilih = () => { const l = mutu === 'rendah' ? 2 : lod; badan.forEach((b, j) => { b.geometry = model[j]![l]!; bayang[j]!.geometry = model[j]![2]! }) }
-  NAMA_KENDARAAN.forEach((n, j) => { for (const l of [0, 1, 2] as const) void muatKendaraan(alat.aset, n, l).then((g) => { if (!g) return; if (dibuang) { g.dispose(); return } g.setAttribute('larut', larut[j]!); milik.add(g); model[j]![l] = g; pilih() }) })
+  NAMA_KENDARAAN.forEach((n, j) => { for (const l of [0, 1, 2] as const) void muatKendaraan(alat.aset, n, l).then((asli) => { const g = asli ?? (l === 2 ? kendaraanCadangan(n) : null); if (!g) return; if (dibuang) { g.dispose(); return } g.setAttribute('larut', larut[j]!); milik.add(g); if (asli) model[j]![l] = g; else model[j]!.fill(g); pilih() }) })
 
   const L: Letak = { x: 0, z: 0, arah: 0, larut: 0, diam: true }
   const taruh = (jenis: number, warna: number, y: number, jalan = false) => {

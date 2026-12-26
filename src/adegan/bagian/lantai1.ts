@@ -13,7 +13,8 @@ import { buatSemak } from '../prosedural/tumbuhan'
 import { rakit } from '../rakit'
 import type { Bingkai, PembuatBagian } from '../tipe'
 import { Bentuk, BentukBisu, pagarKaca, W, type Hex } from './gedung'
-import { instans, ModelLod, PudarInstans, tulisMatriks } from './keamanan'
+import { instans, ModelLod, tulisMatriks } from './keamanan'
+import { Pudar } from './gedung'
 import { geometriKoper, geometriTraktor, rebahkan } from './koper'
 import { Rambu } from './lantai2'
 
@@ -280,7 +281,7 @@ function kemiringan(x: number, z: number): number {
 const geometriIsi = rakit('lantai1.isi', () => { const { c, g } = isi(); return { c: c.jadi(), g: g.jadi(false) } })
 
 export const buatLantai1: PembuatBagian = (alat) => {
-  const akar = new Group(), pudar = new PudarInstans(akar), rendah = alat.mutu === 'rendah', dinding = alat.bahan.ambil('dinding'), polos = alat.bahan.ambil('koper')
+  const akar = new Group(), pudar = new Pudar(akar), rendah = alat.mutu === 'rendah', dinding = alat.bahan.ambil('dinding'), polos = alat.bahan.ambil('koper')
   akar.name = 'lantai1'
   const geo = geometriIsi(), i = isi(BentukBisu), pasang = (nama: string, g: BufferGeometry, b: Material, urut = 0) => { const m = new Mesh(g, b); m.name = nama; m.renderOrder = urut; return pudar.tambah(m) }
   pasang('lantai1-isi', geo.c, dinding); pasang('lantai1-kaca-dalam', geo.g, alat.bahan.ambil('kaca'), 3)

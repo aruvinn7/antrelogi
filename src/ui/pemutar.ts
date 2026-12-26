@@ -5,9 +5,12 @@ import { akhirJam, gunakanKeadaan, jamAdegan } from '../keadaan'
 const LAJU = 1
 const SELANG_TAMPIL = 100
 
-/** Satu-satunya yang memajukan jam. Berhenti saat tab tidak terlihat karena memakai requestAnimationFrame. */
+/**
+ * Satu-satunya yang memajukan jam. Berhenti saat tab tidak terlihat karena memakai requestAnimationFrame.
+ * Selama terminal dimuat jamnya menunggu: ceritanya mulai saat terlihat, dan prosesor HP tidak dibagi dengan bingkai yang tidak tampak.
+ */
 export function gunakanPemutar() {
-  const jalan = gunakanKeadaan((s) => !s.jeda && s.rekaman !== null && s.halaman !== 'metodologi')
+  const jalan = gunakanKeadaan((s) => !s.jeda && s.rekaman !== null && s.mode3d !== 'memuat' && s.halaman !== 'metodologi')
   useEffect(() => {
     if (!jalan) return
     let nomor = 0

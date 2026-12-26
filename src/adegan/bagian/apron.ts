@@ -367,9 +367,9 @@ export const buatApron: PembuatBagian = (alat) => {
   let lod: 0 | 1 | 2 = 2, mutu = alat.mutu, dibuang = false
   // Pesawat besar di layar, jadi pada tampilan luas pun memakai LOD1
   const pilih = () => { for (const x of benda) { x.m.geometry = x.geo[mutu === 'rendah' ? 2 : x === pesawat && lod === 2 ? 1 : lod]!; x.b.geometry = x.geo[2]! } }
-  for (const x of benda) for (const l of [0, 1, 2] as const) void alat.aset.geometri(x.nama, x.nama, l).then((q) => { if (q && !dibuang) { const s = x === traktor ? beriPengemudi(q) : q.clone(); s.setAttribute('larut', x.la); milik.add(s); x.geo[l] = s; pilih() } })
+  for (const x of benda) for (const l of [0, 1, 2] as const) void alat.aset.geometri(x.nama, x.nama, l, x === pesawat).then((q) => { if (q && !dibuang) { const s = x === traktor ? beriPengemudi(q) : q.clone(); s.setAttribute('larut', x.la); milik.add(s); x.geo[l] = s; pilih() } })
   const kepala: InstancedMesh[] = []
-  void Promise.all([alat.aset.geometri('kepala-garbarata', 'kepala-garbarata', 1), alat.aset.geometri('kepala-garbarata', 'kepala-garbarata-kaca', 1)]).then((isi) => isi.forEach((q, i) => {
+  void Promise.all([alat.aset.geometri('kepala-garbarata', 'kepala-garbarata', 1, true), alat.aset.geometri('kepala-garbarata', 'kepala-garbarata-kaca', 1, true)]).then((isi) => isi.forEach((q, i) => {
     if (!q || dibuang) return
     const m = new InstancedMesh(q, alat.bahan.ambil(i ? 'kaca' : 'dinding'), 2); m.name = i ? 'kepala-garbarata-kaca' : 'kepala-garbarata'
     for (const k of [0, 1]) tulisMatriks(m, k, denah.garbarata[k]!.at(-1)![0], Y_APRON, PZ[k]! + SETENGAH_BADAN + MUKA_KEPALA, Math.PI / 2)

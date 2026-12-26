@@ -122,14 +122,12 @@ export class BentukBisu extends Bentuk {
   override rentang(): this { return this }
 }
 
-/** Melarutkan sekumpulan mesh dengan pola derau layar. Saat tidak memudar, bahan aslinya yang dipakai (tanpa `discard`). */
+/** Melarutkan sekumpulan mesh dengan pola derau layar. Saat tidak memudar, bahan aslinya yang dipakai (tanpa `discard`). Bahan larutnya disusun di latar oleh siapkanLarut() di Panggung. */
 export class Pudar {
   private u = { value: 1 }
   private isi: { mesh: Mesh; asli: Material; larut: Material }[] = []
   private bahan = new Map<Material, Material>()
-  private pemanas = new Group()
-  private hangat = 0
-  constructor(private akar: Group) { this.pemanas.name = 'pemanas'; akar.add(this.pemanas) }
+  constructor(private akar: Group) {}
 
   tambah<T extends Mesh>(mesh: T): T {
     const asli = mesh.material as Material
@@ -145,12 +143,6 @@ if (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))
       larut.onBeforeRender = asli.onBeforeRender
       larut.customProgramCacheKey = () => 'larut|' + asli.customProgramCacheKey()
       this.bahan.set(asli, larut)
-      // Dikompilasi saat memuat, bukan saat lantai pertama kali memudar
-      const g = new BufferGeometry()
-      for (const [n, s] of [['position', 3], ['normal', 3], ['uv', 2], ['color', 3]] as const) g.setAttribute(n, new BufferAttribute(new Float32Array(s * 3), s))
-      const p = new Mesh(g, larut)
-      p.frustumCulled = false
-      this.pemanas.add(p)
     }
     this.isi.push({ mesh, asli, larut })
     this.akar.add(mesh)
@@ -158,7 +150,6 @@ if (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))
   }
 
   atur(lihat: number) {
-    if (this.hangat < 3 && ++this.hangat === 3) this.pemanas.visible = false
     this.u.value = lihat
     const penuh = lihat > 0.995
     for (let i = 0; i < this.isi.length; i++) { const k = this.isi[i]!; k.mesh.visible = lihat > 0.005; k.mesh.material = penuh ? k.asli : k.larut }
@@ -167,7 +158,6 @@ if (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))
   buang() {
     for (const k of this.isi) k.mesh.geometry.dispose()
     for (const m of this.bahan.values()) m.dispose()
-    for (const p of this.pemanas.children) (p as Mesh).geometry.dispose()
   }
 }
 

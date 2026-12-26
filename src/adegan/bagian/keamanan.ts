@@ -97,49 +97,6 @@ export class ModelLod {
   }
 }
 
-/**
- * Pudar milik gedung.ts ditambah pemanas untuk InstancedMesh: program shader instance, dengan dan tanpa warna, utuh dan larut,
- * ikut dikompilasi saat memuat sehingga lantai yang memudar tidak tersendat.
- */
-export class PudarInstans {
-  private pudar: Pudar
-  private pemanas = new Group()
-  private kosong = new BufferGeometry()
-  private ada = new Set<string>()
-  private hangat = 0
-  constructor(akar: Group) {
-    this.pudar = new Pudar(akar)
-    this.pemanas.name = 'pemanas-instans'
-    akar.add(this.pemanas)
-    for (const [n, s] of [['position', 3], ['normal', 3], ['uv', 2], ['color', 3]] as const) this.kosong.setAttribute(n, new BufferAttribute(new Float32Array(s * 3), s))
-  }
-  tambah<T extends Mesh>(mesh: T): T {
-    this.pudar.tambah(mesh)
-    if (!(mesh instanceof InstancedMesh)) return mesh
-    const asli = mesh.material as Material
-    this.pudar.atur(0.5)
-    for (const b of [asli, mesh.material as Material]) for (const warna of [false, true]) {
-      const kunci = `${b.uuid}${warna}`
-      if (this.ada.has(kunci)) continue
-      this.ada.add(kunci)
-      const p = new InstancedMesh(this.kosong, b, 1)
-      if (warna) p.setColorAt(0, new Color())
-      p.frustumCulled = false
-      this.pemanas.add(p)
-    }
-    return mesh
-  }
-  atur(lihat: number): void {
-    if (this.hangat < 3 && ++this.hangat === 3) this.pemanas.visible = false
-    this.pudar.atur(lihat)
-  }
-  buang(): void {
-    for (const p of this.pemanas.children) (p as InstancedMesh).dispose()
-    this.kosong.dispose()
-    this.pudar.buang()
-  }
-}
-
 // ---------- gerak baki
 
 export const JUMLAH_PETAK = 4
@@ -298,7 +255,7 @@ const papan = (kolom: number) => {
 }
 
 export const buatKeamanan: PembuatBagian = (alat) => {
-  const akar = new Group(), pudar = new PudarInstans(akar)
+  const akar = new Group(), pudar = new Pudar(akar)
   akar.name = 'keamanan'
   // Putih polos; warna sebenarnya ada di verteks
   const bahan = alat.bahan.ambil('koper')

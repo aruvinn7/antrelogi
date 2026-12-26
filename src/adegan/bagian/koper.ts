@@ -9,7 +9,8 @@ import { klipPos } from '../klip'
 import { rakit } from '../rakit'
 import type { Bingkai, PembuatBagian } from '../tipe'
 import { TEBAL_PELAT } from './gedung'
-import { gabung, instans, kotak, kotakBenda, ModelLod, PudarInstans, tulisMatriks, warnai, WARNA } from './keamanan'
+import { gabung, instans, kotak, kotakBenda, ModelLod, tulisMatriks, warnai, WARNA } from './keamanan'
+import { Pudar } from './gedung'
 
 const sortirB = denah.benda('ban-sortir'), cPeriksa = denah.benda('cabang-periksa'), meja = denah.benda('meja-periksa')
 
@@ -139,7 +140,7 @@ export const buatKoper: PembuatBagian = (alat) => {
   const akar = new Group(), g1 = new Group(), g2 = new Group()
   akar.name = 'koper'
   akar.add(g1, g2)
-  const p1 = new PudarInstans(g1), p2 = new PudarInstans(g2), bahan = alat.bahan.ambil('koper'), kaca = alat.bahan.ambil('kaca').clone(), gelap = buatBahanBayangan({ tinggi: 1.5 })
+  const p1 = new Pudar(g1), p2 = new Pudar(g2), bahan = alat.bahan.ambil('koper'), kaca = alat.bahan.ambil('kaca').clone(), gelap = buatBahanBayangan({ tinggi: 1.5 })
   kaca.side = DoubleSide
   const pasangMesh = (nama: string, g: BufferGeometry, b: Material) => { const m = new Mesh(g, b); m.name = nama; return p1.tambah(m) }
   const tetap = geometriTetap()

@@ -226,17 +226,14 @@ export const buatAtap: PembuatBagian = ({ bahan }) => {
   const lapis = pasang('atap-lapis', g.cat, new MeshBasicMaterial({ colorWrite: false, transparent: true, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }), 4)
   const samar = asli.clone(); samar.transparent = true
   const panelSamar = pasang('atap-samar', g.cat, samar, 4.5), kaca = pasang('atap-kaca', g.kaca, bahanKaca(), 5)
-  let hangat = 0
   return {
     akar,
     perbarui(b: Bingkai) {
       const { naik, lihat } = gerakAtap(b.atap), ada = lihat > 0.004, penuh = lihat > 0.996
-      // Beberapa gambar pertama memakai semuanya supaya GPU sudah siap saat atap pertama kali terangkat
-      const siapkan = hangat < 3 && ++hangat < 3
       isi.position.y = b.yLantai2 + naik
       samar.opacity = lihat; kaca.material.uniforms.uLihat!.value = lihat; kaca.material.uniforms.uAngin!.value = b.angin
-      panel.visible = ada && penuh; kaca.visible = ada || siapkan
-      lapis.visible = panelSamar.visible = (ada && !penuh) || siapkan
+      panel.visible = ada && penuh; kaca.visible = ada
+      lapis.visible = panelSamar.visible = ada && !penuh
     },
     buang() { g.cat.dispose(); g.kaca.dispose(); lapis.material.dispose(); samar.dispose(); kaca.material.dispose() },
   }

@@ -15,6 +15,8 @@ import type { Aset } from './tipe'
 
 type Atribut = BufferAttribute | InterleavedBufferAttribute
 type Isi = Map<string, (BufferGeometry | null)[]>
+/** Geometri yang belum pernah diminta belum dibuat (lihat uraikan), jadi tidak perlu dibuang. */
+const buangLarik = (l: (BufferGeometry | null)[]) => { for (let i = 0; i < l.length; i++) (Object.getOwnPropertyDescriptor(l, i)?.value as BufferGeometry | null | undefined)?.dispose() }
 /** LOD3 hanya ada pada orang dan petugas; benda lain mendapat LOD terdekat. */
 export interface AsetLod3 extends Aset { geometri(berkas: string, benda: string, lod: 0 | 1 | 2 | 3): Promise<BufferGeometry | null> }
 export type Pengambil = (url: string) => Promise<ArrayBuffer>
@@ -95,10 +97,14 @@ export function uraikan(akar: Object3D): Isi {
   akar.updateMatrixWorld(true)
   const taruh = (benda: string, lod: number, mesh: Mesh[]) => {
     if (!mesh.length) return
-    const g = gabung(mesh), larik = isi.get(benda) ?? [null, null, null, null]
-    g.name = `${benda}_LOD${lod}`
-    larik[lod]?.dispose()
-    larik[lod] = g
+    const larik = isi.get(benda) ?? [null, null, null, null]
+    // Digabung saat pertama kali diminta: di HP tingkat yang tidak dipakai tidak pernah dihitung
+    Object.defineProperty(larik, lod, { configurable: true, enumerable: true, get() {
+      const g = gabung(mesh); g.name = `${benda}_LOD${lod}`
+      for (const m of mesh) m.geometry.dispose()
+      Object.defineProperty(larik, lod, { configurable: true, enumerable: true, writable: true, value: g })
+      return g
+    } })
     isi.set(benda, larik)
   }
   const telusur = (x: Object3D) => {
@@ -125,7 +131,7 @@ async function urai(b: ArrayBuffer): Promise<{ isi: Isi; rinci: boolean }> {
   const pemuat = new GLTFLoader(), kepala = new TextDecoder().decode(new Uint8Array(b, 20, new DataView(b).getUint32(12, true)))
   if (kepala.includes('meshopt_compression')) pemuat.setMeshoptDecoder(MeshoptDecoder)
   const { scene } = await pemuat.parseAsync(b, ''), isi = uraikan(scene)
-  scene.traverse((x) => { if (iniMesh(x)) { x.geometry.dispose(); for (const m of [x.material].flat() as Material[]) m.dispose() } })
+  scene.traverse((x) => { if (iniMesh(x)) { for (const m of [x.material].flat() as Material[]) m.dispose() } })
   return { isi, rinci: !!scene.userData.rinci }
 }
 
@@ -138,7 +144,7 @@ export function buatAset(ambil: Pengambil = ambilJaringan, dasar = DASAR): AsetL
     if (ada) return ada
     const p = ambil(`${dasar}${nama}.glb`).then((b) => (mati ? null : antre(() => urai(b)))).then((m) => {
       if (!mati) return m
-      if (m) for (const l of m.isi.values()) for (const g of l) g?.dispose()
+      if (m) for (const l of m.isi.values()) buangLarik(l)
       return null
     }).catch((e: unknown) => { if (!mati) console.warn(`Model ${nama}.glb tidak dipakai: ${e instanceof Error ? e.message : String(e)}`); return null })
     berkasan.set(nama, p)
@@ -148,14 +154,15 @@ export function buatAset(ambil: Pengambil = ambilJaringan, dasar = DASAR): AsetL
     async geometri(berkas, benda, lod) {
       const nama = berkas.replace(/\.glb$/i, ''), kunci = benda.toLowerCase(), dasarnya = await muat(nama)
       const l = (lod === 0 && dasarnya?.rinci ? (await muat(`${nama}-rinci`))?.isi.get(kunci) : null) ?? dasarnya?.isi.get(kunci)
-      await antre(() => {})
-      if (!l || mati) return null
-      for (let d = 0; d < 4; d++) { const g = l[lod + d] ?? l[lod - d]; if (g) return g }
-      return null
+      return antre(() => {
+        if (!l || mati) return null
+        for (let d = 0; d < 4; d++) { const g = l[lod + d] ?? l[lod - d]; if (g) return g }
+        return null
+      })
     },
     buang() {
       mati = true
-      for (const p of berkasan.values()) void p.then((m) => { if (m) for (const l of m.isi.values()) for (const g of l) g?.dispose() })
+      for (const p of berkasan.values()) void p.then((m) => { if (m) for (const l of m.isi.values()) buangLarik(l) })
       berkasan.clear()
     },
   }

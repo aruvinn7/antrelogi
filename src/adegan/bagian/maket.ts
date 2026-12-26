@@ -10,6 +10,7 @@ import { ARAH_SURYA } from '../cahaya'
 import { buatJalan, TAPAK, Y_LANTAI2, type Titik } from '../denah'
 import { bulatkan } from '../gerak-tiba'
 import { KLIP } from '../posisi'
+import { layarKecil } from '../mutu'
 import { pinjamBahanLuar } from '../prosedural/bahan-luar'
 import { mulus } from '../prosedural/kebisingan'
 import { ALAS } from '../prosedural/terrain'
@@ -127,6 +128,7 @@ export const buatMaket: PembuatBagian = (alat) => {
   const akar = new Group(); akar.name = 'maket'
   const luar = pinjamBahanLuar(alat), milik = new Set<BufferGeometry>(), bahan: Material[] = []
   let mutu = alat.mutu, hidup = true
+  const hp = layarKecil()
 
   const uTerbang = new Matrix4().makeScale(0, 0, 0), u: UniformMaket = { uAngin: { value: 0 }, uTerbang: { value: uTerbang }, uParkir: { value: new Float32Array(8) } }
   const mBenda = bahanMaket(luar.benda, u), benda = new Mesh(buatBendaMaket(), mBenda); benda.name = 'maket-benda'; benda.frustumCulled = false; benda.matrixAutoUpdate = false; akar.add(benda); milik.add(benda.geometry); bahan.push(mBenda)
@@ -145,7 +147,7 @@ export const buatMaket: PembuatBagian = (alat) => {
   const mOrang = alat.bahan.ambil('koper').clone() as MeshStandardMaterial; sisipkanOrang(mOrang, { uGerak, uLarut: { value: 1 } }); bahan.push(mOrang)
   { const dasar = mOrang.onBeforeCompile, kunci = mOrang.customProgramCacheKey(); mOrang.customProgramCacheKey = () => `${kunci}-luar`; mOrang.onBeforeCompile = (sh, r) => { dasar.call(mOrang, sh, r); sh.uniforms.uIsi = uIsi; sh.vertexShader = sh.vertexShader.replace(ATRIBUT, `${KEPALA_LUAR}\n`).replace('void main() {', 'void main() {\nbacaIsi();') } }
   const mBayang = buatBahanBayangan({ kaki: '#7F8F9A', ujung: '#A9B7C0', sisipan: { kunci: 'orang-luar', kepala: KEPALA_ORANG.replace(ATRIBUT, KEPALA_LUAR), badan: `bacaIsi(); mat3x4 giM = giPose(); vec3 transformed = ${LETAK_ORANG};`, lantai: 'aAkar.y', uniform: { uGerak, uIsi } } }); bahan.push(mBayang)
-  const kosong = new BufferGeometry(); kosong.setAttribute('position', new BufferAttribute(new Float32Array(9), 3)); milik.add(kosong)
+  const kosong = new BufferGeometry(); for (const a of ['position', 'normal']) kosong.setAttribute(a, new BufferAttribute(new Float32Array(9), 3)); milik.add(kosong)
   const orang = new Mesh(kosong, mOrang), bayang = new Mesh(kosong, mBayang); orang.name = 'orang-luar'; bayang.name = 'bayangan-orang-luar'; bayang.renderOrder = 1
   for (const m of [orang, bayang]) { m.frustumCulled = false; m.matrixAutoUpdate = false; m.visible = false; akar.add(m) }
   const geo: Partial<Record<Lod, { g: BufferGeometry; awal: number[] }>> = {}, aset = alat.aset as AsetLod3
@@ -189,7 +191,7 @@ export const buatMaket: PembuatBagian = (alat) => {
       isi[q] = K.x; isi[q + 1] = o.y; isi[q + 2] = K.z; isi[q + 3] = K.arah; isi[q + 4] = h.a; isi[q + 5] = h.b; isi[q + 6] = h.c; isi[q + 7] = o.skala; isi[q + 8] = w.r; isi[q + 9] = w.g; isi[q + 10] = w.b; isi[q + 11] = 1; isi[q + 12] = h.wb; isi[q + 13] = h.wc; isi[q + 14] = koper ? 1 : 0
     }
     tIsi.needsUpdate = true
-    const badan = geo[mutu === 'rendah' ? 3 : b.lod === 2 ? 2 : 1] ?? geo[2] ?? geo[3], gelap = geo[b.lod === 0 ? 2 : 3] ?? geo[3]
+    const badan = geo[mutu === 'rendah' || (hp && b.ppm < 9) ? 3 : b.lod === 2 ? 2 : 1] ?? geo[2] ?? geo[3], gelap = geo[b.lod === 0 ? 2 : 3] ?? geo[3]
     for (const [m, s] of [[orang, badan], [bayang, gelap]] as const) { m.visible = !!s && z >= 0; if (s && z >= 0) { m.geometry = s.g; s.g.setDrawRange(s.awal[a]!, s.awal[z + 1]! - s.awal[a]!) } }
     if (campuran.berpindah()) alat.hamparan.dispatchEvent(ACARA)
   }

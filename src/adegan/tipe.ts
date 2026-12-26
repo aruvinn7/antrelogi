@@ -47,7 +47,8 @@ export type PembuatBagian = (alat: Alat) => Bagian
 export interface Bahan { ambil(nama: NamaBahan): Material; buang(): void }
 export type NamaBahan = 'lantai' | 'dinding' | 'trim' | 'kaca' | 'baja' | 'karet' | 'kain' | 'koper' | 'cat' | 'pesawat' | 'aspal' | 'apron' | 'tanah' | 'daun'
 export interface Aset {     // nama mesh <benda>_LOD0..2; huruf besar kecil diabaikan
-  geometri(berkas: string, benda: string, lod: 0 | 1 | 2 | 3): Promise<BufferGeometry | null>
+  /** LOD1 baru dikerjakan sesudah adegan tampil bila pembukanya jauh, kecuali `segera`: benda yang memakai LOD1 juga dari jauh. */
+  geometri(berkas: string, benda: string, lod: 0 | 1 | 2 | 3, segera?: boolean): Promise<BufferGeometry | null>
   buang(): void
 }
 

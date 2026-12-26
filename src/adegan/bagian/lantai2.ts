@@ -15,7 +15,7 @@ import { pinjamBahanLuar } from '../prosedural/bahan-luar'
 import { buatSemak } from '../prosedural/tumbuhan'
 import { lukisLantai } from './alur-lantai'
 import { Bentuk, BentukBisu, linear, TEBAL_PELAT, W, type Hex } from './gedung'
-import { PudarInstans } from './keamanan'
+import { Pudar } from './gedung'
 
 /** Loket yang buka pada t sebagai bit 0-7 (loket 1-8). `loketBuka` berisi jumlah tiap 30 menit; urutannya URUTAN_BUKA. */
 export function loketMenyala(r: Rekaman, t: number): number {
@@ -291,7 +291,7 @@ const NYALA = linear(W.kuning), PADAM = linear(W.abu), LAMPU = linear(W.biru)
 
 export const buatLantai2: PembuatBagian = (alat) => {
   const { bahan, aset, hamparan } = alat, luar = pinjamBahanLuar(alat)
-  const akar = new Group(), pudar = new PudarInstans(akar), geo = geometriIsi(), i = isi(BentukBisu), dinding = bahan.ambil('dinding')
+  const akar = new Group(), pudar = new Pudar(akar), geo = geometriIsi(), i = isi(BentukBisu), dinding = bahan.ambil('dinding')
   akar.name = 'lantai2'
   const pasang = (nama: string, g: BufferGeometry, m: Material, urut = 0) => { const o = new Mesh(g, m); o.name = nama; o.renderOrder = urut; return pudar.tambah(o) }
   // Lantai digambar terakhir, supaya piksel yang tertutup orang dan perabot tidak dihitung
