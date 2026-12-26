@@ -333,7 +333,7 @@ Yang perlu ditulis jujur:
 
 ```text
 Kendali → Worker → Hasil (rata-rata 40 seed)  → kartu dan simulator
-              └──→ Rekaman (seed 16) → baca.ts → 3D dan denah 2D
+              └──→ Rekaman (seed 16) → baca.ts → 3D dan grafik
 ```
 
 - 3D **tidak menghitung apa pun**; ia membaca `Rekaman` pada waktu `t`. Karena itu jam bisa digeser maju mundur.

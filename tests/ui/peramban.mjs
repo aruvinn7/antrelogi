@@ -1,5 +1,5 @@
-/** Pemeriksaan di Edge; server harus sudah jalan. node tests/ui/peramban.mjs <desktop|hp|kecil|alur|semua> [alamat] [folder gambar] [3d]
- * Tanpa "3d", berkas adegan diblokir: antarmuka harus tetap utuh dengan denah 2D (KP-02, KP-14). */
+/** Pemeriksaan di Edge; server harus sudah jalan. node tests/ui/peramban.mjs <desktop|hp|kecil|alur|pulih|semua> [alamat] [folder gambar] [3d]
+ * Tanpa "3d", berkas adegan diblokir: antarmuka harus tetap utuh dengan kerangka terminal (KP-02, KP-14). alur dan pulih selalu memakai 3D. */
 import { mkdirSync, readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { chromium } from 'playwright-core'
@@ -95,10 +95,52 @@ async function jalankan(nama) {
   await konteks.close()
 }
 
+/** Keluhan pemilik: 3D yang gagal sekali berubah menjadi denah 2D selamanya. Kini kerangkanya tetap tampil dan 3D pulih sendiri. */
+async function pulih() {
+  const mode = (p) => p.locator('.wadah-adegan').getAttribute('data-mode')
+  const siap = (p) => p.locator('.wadah-adegan[data-mode=siap]').waitFor({ timeout: 60000 })
+  const kerangka = async (p, label) => { cek((await p.locator('.kerangka svg').count()) === 1, `pulih ${label}: kerangka tidak tampil`); cek((await p.getByText(/2D/).count()) === 0, `pulih ${label}: masih menyebut 2D`) }
+  const kasus = async (label, isi) => {
+    const konteks = await browser.newContext({ viewport: UKURAN.desktop }), p = await konteks.newPage()
+    try { await isi(p, konteks) } catch (e) { masalah.push(`pulih ${label}: ${e.message.split('\n')[0]}`) }
+    await konteks.close()
+  }
+  await Promise.all([
+    kasus('berkas terputus', async (p, k) => {
+      let putus = true
+      await k.route(/Panggung[^/]*\.(js|tsx)/, (r) => (putus ? r.abort() : r.continue()))
+      await p.goto(alamat)
+      await p.getByRole('button', { name: 'Coba lagi' }).waitFor({ timeout: 30000 })
+      await kerangka(p, 'berkas terputus')
+      await p.screenshot({ path: `${folder}/pulih-berkas.png` })
+      putus = false
+      await siap(p)
+    }),
+    kasus('tanpa WebGL', async (p) => {
+      await p.addInitScript(() => { const asli = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (j, ...a) { return /webgl/.test(j) ? null : asli.call(this, j, ...a) } })
+      await p.goto(alamat)
+      await p.getByText(/akselerasi grafis/).waitFor({ timeout: 40000 })
+      await p.waitForTimeout(9000)
+      await kerangka(p, 'tanpa WebGL')
+      cek((await mode(p)) === 'gagal', 'pulih tanpa WebGL: masih mencoba terus')
+      await p.screenshot({ path: `${folder}/pulih-webgl.png` })
+    }),
+  ])
+  await kasus('konteks hilang dua kali', async (p) => {
+    await p.goto(alamat)
+    for (let i = 0; i < 2; i++) {
+      await siap(p)
+      await p.evaluate(() => { for (const k of document.querySelectorAll('.adegan canvas')) (k.getContext('webgl2'))?.getExtension('WEBGL_lose_context').loseContext() })
+      await p.locator('.wadah-adegan[data-mode=memuat]').waitFor({ timeout: 5000 })
+      await kerangka(p, 'konteks hilang')
+    }
+    await siap(p)
+  })
+}
+
 /** Keluhan pemilik: setelah mengubah simulator, klik pos malah kembali ke tur dan rancangannya hilang. */
 async function alur() {
   const konteks = await browser.newContext({ viewport: UKURAN.desktop })
-  if (adegan !== '3d') await konteks.route(/Panggung[^/]*\.(js|tsx)/, (r) => r.abort())
   const p = await konteks.newPage()
   p.on('pageerror', (e) => masalah.push(`alur: galat ${e.message}`))
   const angka = async () => { await p.waitForTimeout(150); await p.waitForFunction(() => !document.querySelector('.kartu [data-redup]'), null, { timeout: 30000 }); return (await p.locator('.kartu-gulir .awal-kini').first().innerText()).replace(/\s+/g, ' ') }
@@ -221,7 +263,8 @@ async function keyboard() {
 }
 
 const galatAlur = (nama) => (e) => masalah.push(`${nama}: ${e.message.split('\n').slice(0, 4).join(' ')}`)
-await Promise.all([...(mana === 'semua' ? Object.keys(UKURAN) : mana === 'alur' ? [] : [mana]).map(jalankan), ...(['semua', 'alur'].includes(mana) ? [alur().catch(galatAlur('alur')), keyboard().catch(galatAlur('keyboard'))] : [])])
+await Promise.all([...(mana === 'semua' ? Object.keys(UKURAN) : ['alur', 'pulih'].includes(mana) ? [] : [mana]).map(jalankan), ...(['semua', 'alur'].includes(mana) ? [alur().catch(galatAlur('alur')), keyboard().catch(galatAlur('keyboard'))] : [])])
+if (['semua', 'pulih'].includes(mana)) await pulih()
 await browser.close()
 console.log(masalah.length ? [...new Set(masalah)].join('\n') : 'Lulus: tidak ada pelanggaran serius, gulir mendatar, atau galat konsol.')
 process.exitCode = masalah.length ? 1 : 0

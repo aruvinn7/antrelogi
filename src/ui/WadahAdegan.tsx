@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useRef, useState, type ComponentType, type K
 import type { PropsAdegan, Tampilan } from '../adegan/tipe'
 import { adeganGagal, aturMode3d, gunakanKeadaan, jamAdegan, naskah, seret } from '../keadaan'
 import type { Lantai, PosId } from '../konten/naskah'
-import { Denah2D } from './Denah2D'
+import { jedaCoba, muatUlangHalaman } from './cobaLagi'
 import { Kerangka } from './Kerangka'
 import { PenangkapGalat } from './PenangkapGalat'
 import { alamatMode, menuju } from './tautan'
@@ -10,9 +10,9 @@ import './penanda.css'
 
 /**
  * Adegan 3D dimuat malas dari src/adegan/Panggung.tsx (ekspor bawaan, PropsAdegan).
- * Selama berkas itu belum ada, belum siap, atau WebGL tidak tersedia, denah 2D yang tampil.
+ * Selama belum siap, kerangka terminal yang tampil. Bila gagal, kerangkanya tetap di sana dan adegan dicoba lagi sampai berhasil.
  */
-const muatAdegan = Object.values(import.meta.glob<{ default: ComponentType<PropsAdegan> }>('../adegan/Panggung.tsx'))[0]
+const muatAdegan = () => import('../adegan/Panggung') as Promise<{ default: ComponentType<PropsAdegan> }>
 const BATAS_LAMA = 8000
 const TAMPILAN: Record<Lantai, Tampilan> = { keduanya: 'keduanya', l2: 'lantai2', l1: 'lantai1' }
 
@@ -104,19 +104,20 @@ export function WadahAdegan() {
   const [mulai, setMulai] = useState(false)
   const [lama, setLama] = useState(false)
   // React mengingat pemuatan yang gagal, jadi percobaan baru memakai pembungkus baru
-  const [{ Panggung }, setPemuat] = useState(() => ({ Panggung: muatAdegan ? lazy(muatAdegan) : null }))
+  const [{ Panggung }, setPemuat] = useState(() => ({ Panggung: lazy(muatAdegan) }))
   const [percobaan, setPercobaan] = useState(0)
   const cobaLagi = () => {
-    setPemuat({ Panggung: lazy(muatAdegan!) })
+    setPemuat({ Panggung: lazy(muatAdegan) })
     setPercobaan((n) => n + 1)
-    gunakanKeadaan.setState({ mode3d: 'memuat', pesan: null })
+    aturMode3d('memuat')
   }
+  const galat = gunakanKeadaan((s) => s.galat3d)
+  const gagalKe = gunakanKeadaan((s) => s.gagalKe)
   const [kerangka, setKerangka] = useState(true)
   const adegan = useRef<HTMLDivElement>(null)
 
   // Adegan bisa dimuat ulang setelah konteks WebGL hilang
-  if (mode === 'memuat' && !kerangka) setKerangka(true)
-  // Tawaran "koneksi lambat" hanya untuk pemuatan pertama, bukan saat memulihkan
+  if (mode !== 'siap' && !kerangka) setKerangka(true)
   if (mode === 'siap' && lama) setLama(false)
 
   // Pindah waktu atau kondisi: adegan memudar masuk, supaya orang tidak tampak melompat
@@ -131,7 +132,6 @@ export function WadahAdegan() {
   )
 
   useEffect(() => {
-    if (!muatAdegan) return aturMode3d('denah')
     // Teks dan kerangka tampil dulu, baru berkas 3D diunduh
     const t = setTimeout(() => setMulai(true), 200)
     const l = setTimeout(() => setLama(true), BATAS_LAMA)
@@ -141,16 +141,34 @@ export function WadahAdegan() {
     }
   }, [percobaan])
 
+  useEffect(() => {
+    if (mode !== 'gagal' || !galat) return
+    let batal = false
+    const coba = async () => {
+      if (galat === 'muat' && gagalKe >= 3 && (await muatUlangHalaman())) return
+      if (!batal) cobaLagi()
+    }
+    const jeda = jedaCoba(galat, gagalKe)
+    const t = jeda === null ? 0 : setTimeout(() => void coba(), jeda)
+    // Jaringan pulih atau tab dibuka lagi: jangan menunggu giliran
+    const kembali = () => { if (!document.hidden) void coba() }
+    addEventListener('online', kembali)
+    document.addEventListener('visibilitychange', kembali)
+    return () => {
+      batal = true
+      clearTimeout(t)
+      removeEventListener('online', kembali)
+      document.removeEventListener('visibilitychange', kembali)
+    }
+  }, [mode, galat, gagalKe])
+
+  // Kegagalan pertama diperbaiki diam-diam; sesudahnya pengunjung diberi tahu
+  const bantuan = mode === 'siap' || gagalKe < 2 ? null : galat === 'webgl' ? '3D belum bisa tampil. Nyalakan akselerasi grafis di pengaturan browser.' : 'Terminal 3D belum termuat. Dicoba lagi otomatis.'
+
   return (
     <div className="wadah-adegan" data-mode={mode}>
       <p className="sr">{ringkasan}</p>
-      {/* Denah 2D hanya cadangan: 3D gagal, tidak didukung, atau pengunjung memilihnya */}
-      {mode === 'siap' || (mode === 'memuat' && Panggung) ? null : (
-        <div className="ruang-denah">
-          <Denah2D />
-        </div>
-      )}
-      {Panggung && mulai && (mode === 'memuat' || mode === 'siap') ? (
+      {mulai && mode !== 'gagal' ? (
         <div className="adegan" ref={adegan} {...(mode === 'siap' ? FOKUS : null)}>
           <PenangkapGalat key={percobaan} ganti={() => null} onGalat={() => adeganGagal('muat')}>
             <Suspense fallback={null}>
@@ -158,11 +176,6 @@ export function WadahAdegan() {
             </Suspense>
           </PenangkapGalat>
         </div>
-      ) : null}
-      {(mode === 'gagal' || mode === 'denah') && Panggung ? (
-        <button type="button" className="tombol coba-3d" aria-label="Coba 3D lagi" onClick={cobaLagi}>
-          <span><span className="hanya-lebar">Coba </span>3D lagi</span>
-        </button>
       ) : null}
       {mode === 'siap' ? (
         <>
@@ -178,12 +191,12 @@ export function WadahAdegan() {
           <Panduan />
         </>
       ) : null}
-      {Panggung && (mode === 'memuat' || (mode === 'siap' && kerangka)) ? <Kerangka pesan={lama ? 'Sebentar lagi, terminalnya masih dimuat' : 'Menyiapkan terminal'} selesai={mode === 'siap'} hilang={() => setKerangka(false)} /> : null}
-      {mode === 'memuat' && Panggung && lama ? (
-        <div className="status-adegan">
-          <p>Koneksi lambat?</p>
-          <button type="button" className="tombol" onClick={() => aturMode3d('denah')}>
-            Pakai denah 2D
+      {kerangka ? <Kerangka pesan={bantuan ? null : lama ? 'Sebentar lagi, terminalnya masih dimuat' : 'Menyiapkan terminal'} selesai={mode === 'siap'} hilang={() => setKerangka(false)} /> : null}
+      {bantuan ? (
+        <div className="status-adegan" role="status">
+          <p>{bantuan}</p>
+          <button type="button" className="tombol" onClick={cobaLagi}>
+            Coba lagi
           </button>
         </div>
       ) : null}

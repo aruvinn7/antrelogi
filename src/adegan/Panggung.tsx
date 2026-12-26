@@ -34,7 +34,7 @@ let rakitanAwal: ReturnType<typeof mulaiRakit> | null = mulaiRakit()
 
 /**
  * Pemilik satu-satunya WebGLRenderer.
- * - `jam` hanya DIBACA. Yang memajukan jam adalah pemanggil, karena denah 2D memakai jam yang sama.
+ * - `jam` hanya DIBACA. Yang memajukan jam adalah pemanggil, karena bilah waktu memakai jam yang sama.
  * - Tombol kamera: window.dispatchEvent(new CustomEvent('giliran:kamera', { detail: 'dekat' | 'jauh' | 'kiri' | 'kanan' })).
  * - Pemuatan dicicil: tiap bagian di daftar.ts dibuat dalam tugasnya sendiri, shader dikompilasi sambil jalan, lalu data dikirim ke GPU sedikit
  *   demi sedikit. Bagian baru ikut otomatis. Satu `buat()` sebaiknya di bawah 50 ms di laptop, karena isinya tidak bisa dipotong dari sini.
@@ -391,7 +391,7 @@ function pasang(wadah: HTMLElement, hamparan: HTMLElement, props: { current: Pro
 
 export default function Panggung(p: PropsPanggung) {
   const wadah = useRef<HTMLDivElement>(null), hamparan = useRef<HTMLDivElement>(null), props = useRef(p)
-  const hidup = useRef<Hidup | null>(null), hilangTerakhir = useRef(-Infinity)
+  const hidup = useRef<Hidup | null>(null), putus = useRef<number[]>([])
   const [percobaan, ulang] = useState(0)
   useEffect(() => { props.current = p; hidup.current?.minta() })
 
@@ -399,11 +399,12 @@ export default function Panggung(p: PropsPanggung) {
     let batal = false, jam = 0
     const hilang = () => {
       props.current.onGagal('hilang')
-      const kini = performance.now(), sering = kini - hilangTerakhir.current < 60_000
-      hilangTerakhir.current = kini
-      // Hilang dua kali dalam semenit: GPU tidak sanggup, jangan diulang terus
-      if (sering) props.current.onGagal('webgl')
-      else jam = window.setTimeout(() => ulang((n) => n + 1), 800)
+      const kini = performance.now()
+      putus.current = [...putus.current.filter((t) => kini - t < 120_000), kini]
+      // GPU yang sibuk atau baru dihidupkan ulang diberi waktu makin lama; empat kali dalam dua menit berarti tidak sanggup
+      const jeda = [800, 3000, 8000][putus.current.length - 1]
+      if (jeda === undefined) props.current.onGagal('webgl')
+      else jam = window.setTimeout(() => ulang((n) => n + 1), jeda)
     }
     // Di luar efek React: pasang-lepas ganda StrictMode tidak sempat membuat dua renderer
     void jeda().then(() => {

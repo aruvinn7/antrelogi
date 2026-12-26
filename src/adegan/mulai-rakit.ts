@@ -3,7 +3,7 @@ import { buka, jadi, type Kabar } from './rakit'
 
 export interface Rakitan { /** selesai saat semua pekerjaan sebuah bagian sudah diterima, atau Worker tidak bisa dipakai */ siap(bagian: string): Promise<void>; buang(): void }
 /** Batas diam semua Worker. Lewat dari ini utas utama menghitung sendiri. */
-const BATAS = 6000
+const BATAS = 15_000
 
 /** Worker yang dimulai skrip kecil di HTML hasil build (vite.config.ts), sebelum berkas 3D dibaca. `antre` = kabar yang sudah datang. */
 interface Dini { pekerja: Worker; antre: (Kabar | null)[] }

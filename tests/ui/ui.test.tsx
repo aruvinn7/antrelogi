@@ -6,11 +6,9 @@ import { hitungHasil } from '../../src/mesin/nilai'
 import { buatRekaman } from '../../src/mesin/rekaman'
 import { URUTAN } from '../../src/konten/naskah'
 import { adaPembuat } from '../../src/konten/identitas'
-import { denah } from '../../src/adegan/denah'
-import { koperTertinggal } from '../../src/adegan/tertinggal'
 import { seriAntrean } from '../../src/ui/antrean'
 import { DaftarIstilah } from '../../src/ui/Dialog'
-import { isiDenah, kelompokWarna } from '../../src/ui/denahData'
+import { jedaCoba } from '../../src/ui/cobaLagi'
 import { IsiPos as IsiTur, KartuPembuka, KartuTur } from '../../src/ui/KartuTur'
 import { Metodologi } from '../../src/ui/Metodologi'
 import { IsiIkhtisar } from '../../src/ui/simulator/Ikhtisar'
@@ -303,17 +301,23 @@ describe('rancangan pengunjung tidak pernah tertukar dengan tur', () => {
 })
 
 describe('adegan 3D gagal', () => {
-  it('konteks hilang: kembali memuat tanpa pesan; hilang lagi (webgl) atau gagal memuat: denah 2D', () => {
-    const s = gunakanKeadaan.getState
+  const s = gunakanKeadaan.getState
+  it('konteks hilang: kembali memuat, tidak dihitung gagal', () => {
     aturMode3d('siap')
     adeganGagal('hilang')
-    expect(s()).toMatchObject({ mode3d: 'memuat', pesan: null })
-    for (const alasan of ['webgl', 'muat'] as const) {
-      reset()
-      adeganGagal(alasan)
-      expect(s().mode3d).toBe('gagal')
-      expect(s().pesan).toMatch(/Denah 2D/)
-    }
+    expect(s()).toMatchObject({ mode3d: 'memuat', gagalKe: 0, pesan: null })
+  })
+  it('gagal dihitung beruntun dan kembali nol begitu adegan tampil', () => {
+    adeganGagal('muat')
+    aturMode3d('memuat')
+    adeganGagal('muat')
+    expect(s()).toMatchObject({ mode3d: 'gagal', galat3d: 'muat', gagalKe: 2, pesan: null })
+    aturMode3d('siap')
+    expect(s()).toMatchObject({ galat3d: null, gagalKe: 0 })
+  })
+  it('berkas yang gagal terambil dicoba terus; WebGL yang ditolak berhenti setelah dua kali', () => {
+    expect([1, 2, 3, 4, 50].map((n) => jedaCoba('muat', n))).toEqual([1500, 4000, 8000, 15000, 15000])
+    expect([1, 2, 3, 9].map((n) => jedaCoba('webgl', n))).toEqual([2000, 6000, null, null])
   })
 })
 
@@ -383,25 +387,8 @@ describe('satu pagi contoh', () => {
   })
 })
 
-describe('denah 2D dari rekaman mesin asli', () => {
+describe('grafik dari rekaman mesin asli', () => {
   const r = buatRekaman(KENDALI_AWAL, 16)
-  it('jumlah orang di antrean sama dengan hitungan langsung', () => {
-    for (const t of [3600, 5400, 7200, 14400]) {
-      const isi = isiDenah(r, t)
-      let n = 0
-      for (let i = 0; i < r.jumlah; i++) if ((r.waktu['antre-checkin'][i]! <= t && t < r.waktu.checkin[i]!) || (r.waktu['antre-keamanan'][i]! <= t && t < r.waktu.baki[i]!)) n++
-      expect(isi.l2.filter((p) => p.w >= 0).length + (isi.antreCheckin?.lebih ?? 0) + (isi.antreKeamanan?.lebih ?? 0)).toBe(n)
-      for (const p of [...isi.l2, ...isi.koper]) expect(Math.abs(p.x) <= 36 && Math.abs(p.z) <= 14, `${t} ${p.x} ${p.z}`).toBe(true)
-    }
-  })
-  it('yang tertinggal di akhir sama dengan rekaman, dan semuanya digambar di zonanya', () => {
-    const isi = isiDenah(r, 1e9)
-    const di = (id: string, t: { x: number; z: number }[]) => { const b = denah.benda(id); return t.filter((p) => p.x > b.x0 && p.x < b.x1 && p.z > b.z0 && p.z < b.z1).length }
-    expect(isi.terlambat).toBe(r.terlambat.reduce((a, b) => a + b, 0))
-    expect(di('zona-terlambat', isi.l2)).toBe(isi.terlambat)
-    expect(isi.koperTertinggal).toBe(koperTertinggal(r).length)
-    expect(di('zona-koper-tertinggal', isi.koper)).toBe(isi.koperTertinggal)
-  })
   it('grafik antrean sepanjang pagi sama dengan hitungan langsung', () => {
     const s = seriAntrean(r)
     for (const m of [60, 90, 120, 240]) {
@@ -409,7 +396,6 @@ describe('denah 2D dari rekaman mesin asli', () => {
       expect([s.checkin[m], s.keamanan[m]]).toEqual([n('antre-checkin', 'checkin'), n('antre-keamanan', 'baki')])
     }
   })
-  it('koral hanya mulai 20 menit', () => expect([0, 600, 1199, 1200].map(kelompokWarna)).toEqual([0, 2, 3, 4]))
 })
 
 describe('tampilan', () => {

@@ -2,7 +2,7 @@ import { cacah, jumlahAntre } from '../adegan/baca'
 import { koperTertinggal, orangTerlambat } from '../adegan/tertinggal'
 import type { Rekaman } from '../mesin/tipe'
 
-/** Hitungan antrean dari rekaman, dipakai bersama titik di adegan 3D dan denah 2D supaya angkanya sama. */
+/** Hitungan antrean dari rekaman, dipakai bersama titik di adegan 3D dan grafik supaya angkanya sama. */
 export interface Tunggu { masuk: Float64Array; lama: Float64Array }
 /** Lama antre tiap orang, diurutkan menurut saat masuk antrean. */
 export function susunTunggu(r: Rekaman, dari: 'antre-checkin' | 'antre-keamanan', sampai: 'checkin' | 'baki'): Tunggu {

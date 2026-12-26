@@ -7,8 +7,10 @@ import { temuan } from './konten/temuan'
 import { KENDALI_AWAL, type Coba, type Hasil, type Kendali, type Rekaman } from './mesin/tipe'
 
 export type Halaman = 'tur' | 'simulator' | 'metodologi'
-/** 'denah' = memakai denah 2D (pilihan pengunjung, atau adegan belum ada) */
-export type Mode3d = 'memuat' | 'siap' | 'gagal' | 'denah'
+/** Selain 'siap', yang tampil selalu kerangka terminal. 'gagal' = menunggu percobaan berikutnya. */
+export type Mode3d = 'memuat' | 'siap' | 'gagal'
+/** 'webgl' = browser menolak 3D; 'muat' = berkasnya gagal terambil atau adegannya galat */
+export type Galat3d = 'webgl' | 'muat'
 export type StatusMesin = 'siap' | 'menghitung' | 'gagal'
 export type SisiSimulator = 'awal' | 'rancangan'
 /** Satu langkah Urungkan: rancangan beserta tantangan yang sedang dikerjakan saat itu. */
@@ -66,6 +68,9 @@ export interface Keadaan {
   gerakDikurangi: boolean
 
   mode3d: Mode3d
+  galat3d: Galat3d | null
+  /** kegagalan 3D beruntun; kembali nol begitu adegan tampil */
+  gagalKe: number
   /** pintasan huruf dan angka menyala */
   pintasan: boolean
   /** pemberitahuan singkat, juga dibacakan pembaca layar */
@@ -97,7 +102,7 @@ export const keadaanAwal: Keadaan = {
   halaman: 'tur', bagian: null, terminal: 'tur', pos: 'ringkasan', posTur: 'ringkasan', lantai: 'keduanya', musim: bacaMusim(), cahaya: 'terang', tebakan: null, sakelar: {},
   kendali: KENDALI_AWAL, riwayat: [], tantangan: null, selesai: bacaSelesai(), sisi: 'awal', hasilAwal: null, hasil: null, hasilUntuk: null, statusHasil: 'siap',
   rekaman: null, statusRekaman: 'siap', rekamanAwal: null, jam: JAM_PEMBUKA, jeda: gerakDikurangi, jamLalu: null, bukti: null, gerakDikurangi,
-  mode3d: 'memuat', pintasan: true, pesan: null,
+  mode3d: 'memuat', galat3d: null, gagalKe: 0, pintasan: true, pesan: null,
 }
 
 export const gunakanKeadaan = create<Keadaan>()(() => keadaanAwal)
@@ -234,12 +239,11 @@ export function jedaAtauPutar() {
 /** Pukul 10.00, atau lebih bila antreannya belum habis. */
 export const akhirJam = (r: Rekaman | null) => Math.max(21600, Math.ceil((r?.akhir ?? 0) / 60) * 60)
 
-export const aturMode3d = (mode3d: Mode3d) => atur({ mode3d })
+export const aturMode3d = (mode3d: Mode3d) => atur(mode3d === 'siap' ? { mode3d, galat3d: null, gagalKe: 0 } : { mode3d })
 /** Pesan yang masih tampil tidak ditimpa, melainkan disambung. */
 export const beriPesan = (pesan: string) => atur((s) => ({ pesan: s.pesan && !s.pesan.includes(pesan) ? `${s.pesan} ${pesan}` : pesan }))
-/** 'hilang' = konteks WebGL putus: Panggung tetap terpasang dan memulihkan diri, kerangka tampil lagi. Alasan lain final: denah 2D. */
+/** 'hilang' = konteks WebGL putus: Panggung tetap terpasang dan memulihkan diri, kerangka tampil lagi. Alasan lain dicoba ulang oleh WadahAdegan. */
 export function adeganGagal(alasan: 'webgl' | 'muat' | 'hilang') {
   if (alasan === 'hilang') return aturMode3d('memuat')
-  aturMode3d('gagal')
-  beriPesan('Browser ini tidak bisa menampilkan 3D. Denah 2D memakai angka yang sama.')
+  atur((s) => ({ mode3d: 'gagal', galat3d: alasan, gagalKe: s.gagalKe + 1 }))
 }

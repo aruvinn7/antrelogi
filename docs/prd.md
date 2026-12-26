@@ -42,7 +42,7 @@ Penanda: [S] bersumber, [A] asumsi, [U] terukur, [T] target belum diukur. Angka 
 | Teks pertama terbaca di HP kelas menengah | ≤ 2,5 detik | Lighthouse, profil mobile |
 | Kelancaran 3D | Mengikuti `desain-3d.md` | Perangkat asli |
 
-**Versi 1 (terbit):** layar pertama, tur 6 pos dengan tebakan, simulator 6 kontrol dan 4 preset, metodologi satu halaman, glosarium, tautan bagikan, tampilan HP, denah 2D pengganti.
+**Versi 1 (terbit):** layar pertama, tur 6 pos dengan tebakan, simulator 6 kontrol dan 4 preset, metodologi satu halaman, glosarium, tautan bagikan, tampilan HP, kerangka terminal selama 3D dimuat.
 
 **Bila waktu kurang, potong dengan urutan ini:** (1) grafik di simulator, (2) preset ketiga dan keempat, (3) tebakan di pos `datang` dan `koper`; pos itu tetap ada sebagai temuan saja. Jangan memotong metodologi, tampilan HP, atau label data simulasi.
 
@@ -56,7 +56,7 @@ Penanda: [S] bersumber, [A] asumsi, [U] terukur, [T] target belum diukur. Angka 
 
 | Detik | Terlihat | Dilakukan | Dipahami |
 |---|---|---|---|
-| 0–2 | Kartu teks, angka besar, dan denah 2D ringan | Membaca | Ini tentang antrean bandara |
+| 0–2 | Kartu teks, angka besar, dan kerangka terminal | Membaca | Ini tentang antrean bandara |
 | 2–5 | Terminal 3D menggantikan denah di tempat yang sama; kartu tidak bergeser | – | Dua lantai, orang bergerak |
 | 5–10 | Lantai 2 terangkat pelan, sekali saja | Boleh memutar adegan | Atas untuk check-in dan menunggu, bawah untuk keamanan dan koper |
 | 10+ | Diam menunggu | `Mulai tur` atau `Buka simulator` | Hasil utama sudah terbaca tanpa menekan apa pun |
@@ -415,15 +415,16 @@ Di simulator, hasil menempel di atas saat kontrol digulir. Antara 600 dan 1.023 
 | Pasangan angka | Awal dan sesudah, satuan, "Kenapa?" |
 | Panel simulator | Preset, 6 kontrol, hasil, `Rincian` |
 | Istilah | Kotak kecil dan panel penuh |
-| Denah 2D | Pengganti 3D dengan data dan pos yang sama |
+| Kerangka terminal | Tampil selama 3D dimuat atau dicoba lagi. Denah 2D dihapus 26 Des 2026 atas permintaan pemilik |
 
 ### 8.3 Keadaan khusus
 
 | Keadaan | Teks dan tindakan |
 |---|---|
-| Memuat 3D | Denah 2D sudah tampil. "Menyiapkan terminal…" |
-| Lebih dari 8 detik | "Masih memuat. Denah 2D sudah bisa dipakai." `Pakai denah 2D` |
-| WebGL tidak ada atau terputus | "Browser ini tidak bisa menampilkan 3D. Denah 2D memakai angka yang sama." |
+| Memuat 3D | Kerangka terminal. "Menyiapkan terminal" |
+| Lebih dari 8 detik | "Sebentar lagi, terminalnya masih dimuat" |
+| Berkas 3D gagal terambil | "Terminal 3D belum termuat. Dicoba lagi otomatis." `Coba lagi` |
+| WebGL tidak ada | "3D belum bisa tampil. Nyalakan akselerasi grafis di pengaturan browser." `Coba lagi` |
 | Simulasi gagal | "Simulasi gagal dihitung. Hasil terakhir masih ditampilkan." `Coba lagi` `Kembali ke awal` |
 | Angka temuan tidak terbaca | Tebakan dan angka disembunyikan. "Angka temuan belum bisa dimuat." `Coba lagi` |
 | Tautan rusak | "Tautan ini tidak lengkap, jadi kondisi awal yang dibuka." |
@@ -484,7 +485,7 @@ Dihitung dengan rumus kontras WCAG [U]. Batas: teks 4,5; teks besar dan tanda pe
 | Adegan indah, pesannya hilang | Hasil utama berupa teks di layar pertama; satu gerak penting per pos |
 | Kondisi awal dianggap sengaja dibuat buruk | Aturan adil dan bawaan ditulis; preset lain mudah dicoba |
 | Angka kecil terdengar pasti | Rentang dan aturan "hampir sama" |
-| HP berat atau panas | Denah 2D, jeda, dan batas kualitas dari `desain-3d.md` |
+| HP berat atau panas | Jeda dan batas kualitas dari `desain-3d.md` |
 | Mirip maskapai nyata | Nama fiktif, ekor polos, pemeriksaan visual sebelum terbit |
 | Cakupan melebar | Urutan potong bagian 2; fitur baru masuk Lanjutan |
 | Warna sulit dibedakan | Label menit dan tanda ≥ 20 menit |
@@ -506,7 +507,7 @@ Dihitung dengan rumus kontras WCAG [U]. Batas: teks 4,5; teks besar dan tanda pe
 | KP-11 | Tautan rusak membuka kondisi awal dengan pesan, tanpa galat | Uji browser |
 | KP-12 | Setiap angka hasil punya satuan, pembanding, dan "Kenapa?" yang membuka bagian yang tepat | Uji manual |
 | KP-13 | Semua istilah yang ditandai ada di glosarium | Uji otomatis |
-| KP-14 | Tanpa WebGL, tur dan simulator tetap berfungsi dengan denah 2D | Uji browser |
+| KP-14 | Tanpa WebGL, tur dan simulator tetap berfungsi dengan kerangka terminal | Uji browser |
 | KP-15 | Dengan gerak dikurangi, tidak ada kamera terbang atau simulasi yang berjalan sendiri | Uji browser |
 | KP-16 | Lighthouse Accessibility ≥ 95 dan tidak ada galat axe tingkat serius | Uji otomatis |
 | KP-17 | Kontras semua pasangan teks memenuhi bagian 8.5 | Skrip kontras |

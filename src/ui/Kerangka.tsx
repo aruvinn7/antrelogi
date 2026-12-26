@@ -51,7 +51,7 @@ function Kotak({ b: [x0, x1, z0, z1, y0, y1], p: { sa, ca, bidang } }: { b: Balo
 }
 const Kumpulan = ({ isi, p }: { isi: Balok[]; p: Proyeksi }) => isi.map((b) => <Kotak key={b.join()} b={b} p={p} />)
 
-export function Kerangka({ pesan, selesai, hilang }: { pesan: string; selesai: boolean; hilang: () => void }) {
+export function Kerangka({ pesan, selesai, hilang }: { pesan: string | null; selesai: boolean; hilang: () => void }) {
   const pos = gunakanKeadaan((s) => (s.halaman === 'tur' ? s.pos : 'ringkasan'))
   // Lantai 1 memudarkan lantai 2
   const dua = gunakanKeadaan((s) => s.lantai !== 'l1')
@@ -79,7 +79,7 @@ export function Kerangka({ pesan, selesai, hilang }: { pesan: string; selesai: b
         </svg>
       </div>
       <span className="kerangka-kilau" aria-hidden="true" />
-      {selesai ? null : (
+      {selesai || !pesan ? null : (
         <div className="kerangka-pesan" role="status">
           <span className="kerangka-bilah" aria-hidden="true" />
           <p>{pesan}</p>

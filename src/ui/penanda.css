@@ -1,4 +1,4 @@
-/* Penunjuk tempat di adegan 3D dan denah 2D, tombol kamera, panduan, dan kerangka. Sengaja di luar @layer supaya mengalahkan index.css. */
+/* Penunjuk tempat di adegan 3D, tombol kamera, panduan, dan kerangka. Sengaja di luar @layer supaya mengalahkan index.css. */
 
 /* ---------- titik bernomor ---------- */
 .titik { position: absolute; left: 0; top: 0; display: none; width: 2.75rem; height: 2.75rem; margin: -1.375rem 0 0 -1.375rem; padding: 0; border: 0; background: none; place-items: center; pointer-events: auto; cursor: pointer; text-decoration: none; }
@@ -38,6 +38,9 @@
 
 /* ---------- kerangka ---------- */
 .kerangka { overflow: hidden; }
+/* Kilau berarti sedang memuat; saat menunggu percobaan berikutnya kerangkanya diam */
+.wadah-adegan[data-mode='gagal'] :is(.kerangka-kilau, .kerangka-ruang) { animation: none; }
+.wadah-adegan[data-mode='gagal'] .kerangka-kilau { display: none; }
 /* Ruang tanpa kartu (340 px + tepi), sama dengan bidikan kamera di kamera.ts */
 .kerangka-ruang { position: absolute; inset: 0; animation: kerangka-denyut 1.8s ease-in-out infinite alternate; }
 .kerangka-ruang svg { display: block; width: 100%; height: 100%; overflow: visible; }
@@ -60,11 +63,6 @@
 .panduan { border-radius: 1.125rem; pointer-events: none; }
 .panduan .tombol { pointer-events: auto; touch-action: none; }
 
-/* ---------- denah 2D ---------- */
-.denah svg { overflow: hidden; }
-@media (max-width: 47.99rem) and (orientation: portrait) { .denah { width: min(112cqw, calc(100cqh * var(--nisbah))); } }
-.denah :is(.titik, .keadaan) { transform: none; }
-@container (max-height: 11rem) { .denah .keadaan { display: none; } }
 /* HP: satu baris tipis di tepi bawah supaya titik nomor 5 tidak tertutup; bidang sentuh tombolnya tetap 44 px */
 @media (max-width: 63.99rem) and (orientation: portrait) {
   .kamera { bottom: 0.25rem; }

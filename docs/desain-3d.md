@@ -563,7 +563,7 @@ Pengaruh piksel di Radeon [U]: tanpa MSAA 2,2 ms; MSAA 3,9; rasio 1,25 5,8; rasi
 
 ### 8.3 Mutu adaptif
 
-Kalibrasi memakai adegan asli di balik denah 2D. Rasio piksel di atas 1 hanya dipilih bila perkiraannya ≤ 11 ms; selain itu tetap di rasio 1 dengan model rinci sampai 26 ms, karena sehabis memuat mesin masih sibuk dan ukurannya terlalu besar. Saat berjalan, turun satu tangga bila tersendat selama 2 detik; bila turun tidak menolong, mutunya dikembalikan. Naik lagi sesudah 5 detik lancar, paling tinggi ke hasil kalibrasi. Tangga dan batasnya ada di `src/adegan/mutu.ts`.
+Kalibrasi memakai adegan asli di balik kerangka. Rasio piksel di atas 1 hanya dipilih bila perkiraannya ≤ 11 ms; selain itu tetap di rasio 1 dengan model rinci sampai 26 ms, karena sehabis memuat mesin masih sibuk dan ukurannya terlalu besar. Saat berjalan, turun satu tangga bila tersendat selama 2 detik; bila turun tidak menolong, mutunya dikembalikan. Naik lagi sesudah 5 detik lancar, paling tinggi ke hasil kalibrasi. Tangga dan batasnya ada di `src/adegan/mutu.ts`.
 
 | Tangga | Yang berubah |
 |---|---|
@@ -581,7 +581,7 @@ Adegan hanya digambar bila ada alasan: jam berjalan, kamera, transisi, atau sent
 
 | Tahap | Isi | Batas [T] |
 |---|---|---|
-| 1 | HTML, CSS, font, kartu, denah 2D SVG dari `denah.ts` | 130 KB |
+| 1 | HTML, CSS, font, kartu, kerangka terminal SVG dari `denah.ts` | 130 KB |
 | 2 | Mesin + Worker; rekaman seed 16 kondisi awal | 40 KB |
 | 3 | Three.js + adegan | 230 KB |
 | 4 | Peta cahaya, ubin, atlas, huruf, gerak, model LOD1–2 | 1,3 MB |
@@ -593,8 +593,9 @@ Peta cahaya tanah boleh menyusul: sebelum datang, nilainya 1.
 
 ### 8.6 Cadangan
 
-- **WebGL2 tidak ada, atau konteks hilang dua kali dalam 60 dtk:** denah 2D SVG yang sama, orang sebagai titik berwarna bertepi gelap (kanvas 2D, ≤ 600 titik), semua kartu dan angka tetap.
-- **Konteks hilang sekali:** denah 2D tampil, adegan dibangun ulang, kembali pada jam yang sama.
+- **WebGL2 tidak ada, atau konteks hilang empat kali dalam 2 menit:** kerangka terminal tetap tampil dengan tombol `Coba lagi`; semua kartu dan angka tetap berfungsi.
+- **Konteks hilang:** kerangka tampil, adegan dibangun ulang sesudah 0,8, 3, lalu 8 dtk, kembali pada jam yang sama.
+- **Berkas gagal terambil:** dicoba lagi otomatis terus; bila tiga kali gagal, halaman dimuat ulang sekali (situs mungkin sudah diperbarui).
 - **HP:** tinggi adegan ±50% layar; satu jari menggeser halaman, dua jari menggerakkan adegan, tombol putar tersedia. Tampilan awal Lantai 2, karena pada Keduanya di lebar 390 px orang hanya ±6 px.
 
 ## 9. Risiko dan irisan vertikal
