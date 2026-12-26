@@ -38,12 +38,14 @@ void main() {
   // urutan antarpantulan: yang lebih dekat ke kamera di dunia cermin menang, dalam beberapa milimeter saja
   q += v * ( .014 + .004 * clamp( - h, -2., 2. ) );
   vWarna = warna; vSisa = ada * ( 1. - h / uTinggi ); vTepi = q.xz;
-  gl_Position = h > uTinggi * 1.5 || h < -.05 || ada < .5 ? vec4( 2., 2., 2., 1. ) : projectionMatrix * viewMatrix * vec4( q, 1. );
+  // Hanya benda yang seluruhnya tidak ada yang dibuang di sini. Titik yang terlalu tinggi tetap di tempatnya dan dipotong per piksel: bila dibuang sendiri,
+  // segitiga yang titik lainnya masih rendah tertarik sampai ke pojok layar.
+  gl_Position = ada < .5 ? vec4( 2., 2., 2., 1. ) : projectionMatrix * viewMatrix * vec4( q, 1. );
 }`,
     fragmentShader: /* glsl */ `
 uniform float uKuat; varying vec3 vWarna; varying float vSisa; varying vec2 vTepi;
 void main() {
-  if ( vSisa < .02 || abs( vTepi.x ) > ${TAPAK.x.toFixed(2)} || abs( vTepi.y ) > ${TAPAK.z.toFixed(2)} ) discard;
+  if ( vSisa < .02 || vSisa > 1.05 || abs( vTepi.x ) > ${TAPAK.x.toFixed(2)} || abs( vTepi.y ) > ${TAPAK.z.toFixed(2)} ) discard;
   gl_FragColor = vec4( vWarna, uKuat * vSisa * vSisa );
   #include <colorspace_fragment>
 }`,

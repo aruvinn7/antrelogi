@@ -1,3 +1,4 @@
+import { buatBahanPantulan } from '../../src/adegan/pantulan'
 import { BufferAttribute, BufferGeometry, Color, Group, InstancedMesh, MeshBasicMaterial, OrthographicCamera, Vector3 } from 'three'
 import { describe, expect, it } from 'vitest'
 import { tandai, TUBUH_BEDA } from '../../src/adegan/bahan'
@@ -50,4 +51,9 @@ describe('pantulan lantai', () => {
     expect(lantai.y).toBeCloseTo(7, 6)
     const a = cermin.clone().project(k), b = lantai.clone().project(k); expect(a.x).toBeCloseTo(b.x, 6); expect(a.y).toBeCloseTo(b.y, 6); expect(b.z).toBeLessThan(a.z)
   })
+})
+
+it('pantulan tidak membuang titik menurut tingginya, supaya dinding tinggi tidak tertarik ke pojok layar', () => {
+  const v = buatBahanPantulan().vertexShader, buang = v.slice(v.indexOf('gl_Position'), v.indexOf('vec4( 2.'))
+  expect(buang).toContain('ada < .5'); expect(buang).not.toMatch(/\bh\b/)
 })
