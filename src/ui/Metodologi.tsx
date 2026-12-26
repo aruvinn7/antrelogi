@@ -2,7 +2,6 @@ import { useEffect, useRef, type ReactNode } from 'react'
 import { gunakanKeadaan } from '../keadaan'
 import { tabelAsumsi, tabelValidasi } from '../konten/asumsi'
 import { angka, orang, rataOrang } from '../konten/format'
-import { adaPembuat, pembuat, type Pembuat } from '../konten/identitas'
 import { ALUR, buatMetodologi, DAFTAR_BAGIAN } from '../konten/metodologi'
 import type { BagianMetode } from '../konten/naskah'
 import { temuan } from '../konten/temuan'
@@ -92,11 +91,6 @@ export function Metodologi() {
         <Bagian id="visual">
           <p>{isi.visual}</p>
         </Bagian>
-        {adaPembuat ? (
-          <Bagian id="pembuat">
-            <IsiPembuat p={pembuat} />
-          </Bagian>
-        ) : null}
         <button type="button" className="tombol" onClick={() => bukaDialog({ jenis: 'istilah' })}>
           Buka daftar istilah
         </button>
@@ -104,28 +98,6 @@ export function Metodologi() {
     </div>
   )
 }
-
-/** Hanya baris yang sudah diisi pemilik. */
-export const IsiPembuat = ({ p }: { p: Pembuat }) => (
-  <dl className="pembuat">
-    {(['nama', 'peran', 'alat'] as const).map((k) =>
-      p[k] ? (
-        <div key={k}>
-          <dt>{k}</dt>
-          <dd>{p[k]}</dd>
-        </div>
-      ) : null,
-    )}
-    {p.kontak ? (
-      <div>
-        <dt>kontak</dt>
-        <dd>
-          <a href={p.kontak.tautan}>{p.kontak.label}</a>
-        </dd>
-      </div>
-    ) : null}
-  </dl>
-)
 
 const TabelPeka = () => (
   <div className="gulir-tabel" tabIndex={0} role="region" aria-label="Tabel kepekaan">

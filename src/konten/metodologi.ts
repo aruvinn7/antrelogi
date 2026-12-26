@@ -1,12 +1,12 @@
 import { lajuDatang, nilaiAsumsi as a, tinjauan } from './asumsi'
 import { angka, orang, rentang } from './format'
-import { adaPembuat, identitas } from './identitas'
+import { identitas } from './identitas'
 import { BAWAAN } from '../mesin/data'
 import { KENDALI_AWAL } from '../mesin/tipe'
 import type { BagianMetode } from './naskah'
 import type { BarisPeka, Temuan } from './temuan'
 
-const SEMUA_BAGIAN: { id: BagianMetode; judul: string }[] = [
+export const DAFTAR_BAGIAN: { id: BagianMetode; judul: string }[] = [
   { id: 'ringkasan', judul: 'Ringkasan' },
   { id: 'alur', judul: 'Alur' },
   { id: 'masukan', judul: 'Pola datang dan lama layanan' },
@@ -16,10 +16,7 @@ const SEMUA_BAGIAN: { id: BagianMetode; judul: string }[] = [
   { id: 'uji', judul: 'Uji kewajaran' },
   { id: 'batasan', judul: 'Batasan' },
   { id: 'visual', judul: 'Hanya visual' },
-  { id: 'pembuat', judul: 'Tentang pembuat' },
 ]
-/** "Tentang pembuat" baru ada setelah identitas.ts diisi pemilik. */
-export const DAFTAR_BAGIAN = SEMUA_BAGIAN.filter((b) => b.id !== 'pembuat' || adaPembuat)
 
 export const ALUR = {
   penumpang: ['Tiba', 'Antre check-in', 'Check-in, atau ditolak bila sudah tutup', 'Berjalan ke keamanan', 'Antre keamanan', 'Siapkan baki', 'X-ray', 'Ambil barang', 'Berjalan ke ruang tunggu', 'Tunggu di gate'],

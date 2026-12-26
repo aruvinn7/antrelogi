@@ -1,6 +1,5 @@
 import { gunakanKeadaan, jedaAtauPutar } from '../keadaan'
 import { jam, orang } from '../konten/format'
-import { adaPembuat } from '../konten/identitas'
 import { kendaliAwal, samaKendali } from '../konten/simulator'
 import { Teks } from './Teks'
 import { GrafikJam } from './GrafikJam'
@@ -15,7 +14,6 @@ export function BilahBawah() {
         <PagiContoh />
         <span className="hanya-lebar fiktif">
           Bandara dan maskapai fiktif.
-          {adaPembuat ? <a href="#metodologi/pembuat"> Tentang pembuat</a> : null}
         </span>
       </p>
     </div>

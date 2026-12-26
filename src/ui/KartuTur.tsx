@@ -1,7 +1,6 @@
 import { useRef, useState, type KeyboardEvent } from 'react'
 import { aturSakelar, gunakanKeadaan, kendaliOpsi, naskah, opsiTur, putarBukti, tebak } from '../keadaan'
 import { orang } from '../konten/format'
-import { adaPembuat } from '../konten/identitas'
 import { URUTAN, type Naskah, type PosTur } from '../konten/naskah'
 import { kendaliAwal } from '../konten/simulator'
 import { jawabanCheckin, judulPengganti, syarat } from '../konten/syarat'
@@ -209,11 +208,6 @@ export function IsiPos({ pos, n, tebakan }: { pos: PosTur; n: Naskah; tebakan: n
           <button type="button" className="tombol" onClick={() => void bagikan()}>
             Bagikan
           </button>
-          {adaPembuat ? (
-            <a className="tombol" href="#metodologi/pembuat">
-              Tentang pembuat
-            </a>
-          ) : null}
         </div>
       ) : null}
     </>

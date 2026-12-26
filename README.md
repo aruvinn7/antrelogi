@@ -21,6 +21,8 @@ pnpm test       # semua uji
 pnpm build      # hasil siap unggah di dist/
 ```
 
+Setiap push ke `main` dibangun dan diterbitkan ke GitHub Pages oleh `.github/workflows/terbit.yml`.
+
 Isi `dist/` bisa dipasang di hosting statis mana pun, juga di subfolder. Supaya gambar pratinjau muncul saat tautannya dibagikan, sertakan alamat situsnya: `SITUS=https://alamat-anda/ pnpm build`.
 
 ## Yang mungkin menarik dibaca
@@ -40,6 +42,5 @@ Isi `dist/` bisa dipasang di hosting statis mana pun, juga di subfolder. Supaya 
 | `docs` | keputusan rancangan dan data temuan |
 | `aset/blender` | sumber model 3D |
 
-Nama, peran, dan kontak pembuat diisi di `src/konten/identitas.ts`.
 
 Lisensi pustaka dan huruf yang dipakai ada di `public/LISENSI.txt`.

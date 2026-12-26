@@ -5,7 +5,6 @@ import { KENDALI_AWAL, KENDALI_PERBAIKAN, type Hasil, type Kendali, type KlienMe
 import { hitungHasil } from '../../src/mesin/nilai'
 import { buatRekaman } from '../../src/mesin/rekaman'
 import { URUTAN } from '../../src/konten/naskah'
-import { adaPembuat } from '../../src/konten/identitas'
 import { seriAntrean } from '../../src/ui/antrean'
 import { DaftarIstilah } from '../../src/ui/Dialog'
 import { jedaCoba } from '../../src/ui/cobaLagi'
@@ -466,8 +465,7 @@ describe('tampilan', () => {
   it('metodologi dan istilah utuh', () => {
     const h = html(<Metodologi />)
     expect(h).not.toMatch(/NaN|\{\{|undefined/)
-    // Bagian pembuat hanya ada setelah identitas.ts diisi pemilik
-    expect(h.includes('Tentang pembuat')).toBe(adaPembuat)
+    expect(h).not.toContain('Tentang pembuat')
     expect(h).toContain('Seberapa peka hasilnya')
     expect(html(<DaftarIstilah awal="zzz" />)).toContain('Tidak ada istilah itu.')
   })

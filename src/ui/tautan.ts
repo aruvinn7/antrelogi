@@ -1,5 +1,4 @@
 import { bukaMetodologi, bukaPos, bukaSimulator, beriPesan, gunakanKeadaan, naskah, type Halaman, type Keadaan, type Langkah } from '../keadaan'
-import { adaPembuat } from '../konten/identitas'
 import { DAFTAR_BAGIAN } from '../konten/metodologi'
 import { POS_ID, URUTAN, type BagianMetode, type PosId } from '../konten/naskah'
 import { BATAS, kendaliAwal, LOKET_JAM, TANTANGAN } from '../konten/simulator'
@@ -67,7 +66,7 @@ export function bacaTautan(hash: string): Tujuan {
     return { halaman: 'simulator', pos: tujuan, ...(kendali && { kendali }) }
   }
   // Tautan lama ke bagian yang belum diisi pemilik tetap membuka halamannya
-  if (isi === 'metodologi' || (isi === 'metodologi/pembuat' && !adaPembuat)) return { halaman: 'metodologi', bagian: null }
+  if (isi === 'metodologi' || isi === 'metodologi/pembuat') return { halaman: 'metodologi', bagian: null }
   const bagian = DAFTAR_BAGIAN.find((b) => isi === `metodologi/${b.id}`)
   return bagian ? { halaman: 'metodologi', bagian: bagian.id } : { halaman: 'rusak' }
 }

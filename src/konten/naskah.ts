@@ -7,7 +7,7 @@ import type { Temuan } from './temuan'
 export type PosTur = 'datang' | 'checkin' | 'jadwal' | 'keamanan' | 'koper' | 'gate'
 export type PosId = 'ringkasan' | PosTur
 export type Lantai = 'keduanya' | 'l2' | 'l1'
-export type BagianMetode = 'ringkasan' | 'alur' | 'masukan' | 'rumus' | 'banding' | 'peka' | 'uji' | 'batasan' | 'visual' | 'pembuat'
+export type BagianMetode = 'ringkasan' | 'alur' | 'masukan' | 'rumus' | 'banding' | 'peka' | 'uji' | 'batasan' | 'visual'
 
 export interface OpsiSakelar {
   id: string
