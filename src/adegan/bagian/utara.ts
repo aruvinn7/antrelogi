@@ -1,3 +1,4 @@
+import { DASAR } from '../lingkungan'
 import { BufferAttribute, BufferGeometry, Color, DataTexture, FloatType, Group, Matrix4, Mesh, NearestFilter, RGBAFormat, ShaderMaterial, type Material, type MeshStandardMaterial } from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { pasangSuasana, uniformSuasana } from '../suasana'
@@ -89,7 +90,7 @@ function buatOrangUtara(alat: Alat, akar: Group) {
     g.name = `orang-utara_LOD${l}`; milik.push(g); geo[l] = { g, awal }; kabari()
   }
   void susun(3).then(() => susun(2)).then(() => susun(1)).catch((e: unknown) => console.error('orang utara', e))
-  void muatTeksturGerak(`${import.meta.env?.BASE_URL ?? './'}model/orang-gerak.bin`).then((t) => { if (!t) return; if (!hidup) { t.dispose(); return } uGerak.value = t; kabari() })
+  void muatTeksturGerak(`${DASAR}model/orang-gerak.bin`).then((t) => { if (!t) return; if (!hidup) { t.dispose(); return } uGerak.value = t; kabari() })
   const warna = daftar.map((o) => new Color(o.baju)), pv = new Matrix4()
   return {
     perbarui(b: Bingkai, tampil: boolean) {

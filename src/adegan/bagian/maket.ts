@@ -1,3 +1,4 @@
+import { DASAR } from '../lingkungan'
 import {
   BufferAttribute, BufferGeometry, Color, DataTexture, DoubleSide, FloatType, Group, IcosahedronGeometry, InstancedBufferAttribute, InstancedBufferGeometry, Matrix4, Mesh, NearestFilter, PlaneGeometry, RGBAFormat,
   ShaderMaterial, Vector3, type Material, type MeshStandardMaterial,
@@ -177,7 +178,7 @@ export const buatMaket: PembuatBagian = (alat) => {
   }
   const ACARA = new Event('gambar')
   void susun(3).then(() => susun(2)).then(() => (alat.mutu === 'rendah' ? undefined : susun(1))).catch((e: unknown) => console.error('orang luar', e))
-  void muatTeksturGerak(`${import.meta.env?.BASE_URL ?? './'}model/orang-gerak.bin`).then((t) => { if (!t) return; if (!hidup) { t.dispose(); return } uGerak.value = t; alat.hamparan.dispatchEvent(ACARA) })
+  void muatTeksturGerak(`${DASAR}model/orang-gerak.bin`).then((t) => { if (!t) return; if (!hidup) { t.dispose(); return } uGerak.value = t; alat.hamparan.dispatchEvent(ACARA) })
   const warna = daftar.map((o) => new Color(o.baju)), pv = new Matrix4()
   let terakhir = 0, pertama = true
   const perbaruiOrang = (b: Bingkai) => {

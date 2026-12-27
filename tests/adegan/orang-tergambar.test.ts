@@ -45,7 +45,7 @@ it('badan yang digambar = orang yang tampak, pada tiap LOD, di tengah peralihan,
   const o = buatPosisi(), mesh: Mesh<InstancedBufferGeometry>[] = []
   bagian.akar.traverse((x) => { if (/^orang-.*_LOD\d$/.test(x.name)) mesh.push(x as never) })
   expect(mesh.length).toBe(16)
-  // Seperti pemanas di Panggung.tsx: semua mesh pernah digambar, juga yang tersembunyi
+  // Seperti pemanas di inti.ts: semua mesh pernah digambar, juga yang tersembunyi
   const hangat = () => { bagian.akar.traverse((x) => { if ('geometry' in x) gambar(x as Mesh) }) }
   const periksa = (nama: string) => {
     let ada = 0

@@ -607,3 +607,10 @@
   @media (orientation: landscape) and (max-height: 31.25rem) { .pesan { left: calc(45% + 1rem); right: 0.5rem; top: 4rem; translate: none; width: auto; max-width: none; } }
   .pesan p { background: var(--color-tua); color: #fff; padding: 0.625rem 1rem; border-radius: 0.625rem; font-weight: 600; }
 }
+
+/* Layar pertama dari HTML (scripts/prarender.mjs), sebelum halamannya hidup */
+.bukan-awal #akar { visibility: hidden; }
+/* Diam sampai halamannya hidup: animasi meminta gambar ulang sebelum gambar pertama selesai, dan itu menahan teksnya */
+[data-prarender] *, [data-prarender] *::before, [data-prarender] *::after { animation: none !important; transition: none !important; }
+[data-prarender] .kerangka-kilau { visibility: hidden; }
+[data-prarender] .terlambat-titik span { background: var(--color-koral); }

@@ -1,12 +1,12 @@
-import { Group, Vector2, Vector3 } from 'three'
 import '../../ui/penanda.css'
 import { menit, orang } from '../../konten/format'
 import { jumlahDitolak, jumlahKoperTertinggal, jumlahTerlambat, susunTunggu, tungguTerlama, type Tunggu } from '../../ui/antrean'
 import { gunakanKeadaan, naskah } from '../../keadaan'
 import { URUTAN, type PosTur } from '../../konten/naskah'
 import type { Rekaman } from '../../mesin/tipe'
-import { denah, TAPAK, URUTAN_JALUR } from '../denah'
-import type { Bingkai, PembuatBagian, Pos } from '../tipe'
+import { denah, TAPAK, URUTAN_JALUR, Y_LANTAI2 } from '../denah'
+import type { BingkaiLabel } from '../pesan'
+import type { Pos } from '../tipe'
 
 /**
  * Penunjuk tempat: titik bulat bernomor di ringkasan, titik keadaan kecil di dalam pos.
@@ -153,9 +153,10 @@ const PENUTUP = '.bilah-atas, .kartu, .bilah-bawah, .kamera, .panduan, .pemilih-
 /** Pos terakhir yang dibuka; bertahan saat adegan dimuat ulang. Titik sesudahnya yang disarankan. */
 let terakhirDibuka = -1
 
-export const buatLabel: PembuatBagian = ({ hamparan, pilihPos, renderer }) => {
-  const akar = new Group(), dok = hamparan.ownerDocument, tempat = tempatPos(), keadaan = tempatKeadaan()
-  akar.name = 'label'
+export interface Label { rekaman(r: Rekaman): void; perbarui(b: BingkaiLabel): void; buang(): void }
+/** Elemen HTML di atas kanvas. Berjalan di halaman; adegannya mengabarkan kamera tiap bingkai (pesan.ts). */
+export function buatLabel(hamparan: HTMLElement, pilihPos: (pos: Pos) => void): Label {
+  const dok = hamparan.ownerDocument, tempat = tempatPos(), keadaan = tempatKeadaan()
   const buat = (nama: string, kelas: string, teks = '') => { const e = dok.createElement(nama); e.className = kelas; e.textContent = teks; return e }
 
   const titik = URUTAN.map((pos, i) => {
@@ -180,7 +181,7 @@ export const buatLabel: PembuatBagian = ({ hamparan, pilihPos, renderer }) => {
     return { b, utama, kecil, p, teks: '', tadinya: '', warna: '' as Warna | '', w: 0, balik: false, tampak: false, x: NaN, y: NaN, pudar: NaN }
   })
   const tanda: Tanda[] = Array.from({ length: Math.max(titik.length, MAKS_KEADAAN) }, () => ({ ax: 0, ay: 0, x: 0, y: 0, w: 0, h: TINGGI_KEADAAN })), punya = new Int8Array(tanda.length), pakai = new Uint8Array(ket.length)
-  const v = new Vector3(), arah = new Vector3(), geser = { x: 0, z: 0 }, layar = new Vector2()
+  const geser = { x: 0, z: 0 }
   let tutup: Tutup[] = [], tutupTerakhir = -Infinity, saran = -2, diamkan: boolean | null = null
   let r: Rekaman | null = null, checkin: Tunggu | null = null, keamanan: Tunggu | null = null
   let teksTerakhir = -Infinity, tLama = NaN
@@ -211,12 +212,12 @@ export const buatLabel: PembuatBagian = ({ hamparan, pilihPos, renderer }) => {
     }
   }
   /** Proyeksi ke piksel hamparan; false bila di luar layar. */
-  const proyeksi = (p: Tempat, b: Bingkai, k: Tanda, di: { x: number; z: number } = p) => {
-    v.set(di.x, p.y + (p.lantai === 1 ? 0 : b.yLantai2), di.z).project(b.kamera)
-    k.ax = ((v.x + 1) / 2) * layar.x; k.ay = ((1 - v.y) / 2) * layar.y
-    return Math.abs(v.x) < 1 && Math.abs(v.y) < 1
+  const proyeksi = (p: Tempat, b: BingkaiLabel, k: Tanda, di: { x: number; z: number } = p) => {
+    const m = b.proyeksi, y = p.y + (p.lantai === 1 ? 0 : Y_LANTAI2), vx = m[0]! * di.x + m[4]! * y + m[8]! * di.z + m[12]!, vy = m[1]! * di.x + m[5]! * y + m[9]! * di.z + m[13]!
+    k.ax = ((vx + 1) / 2) * b.w; k.ay = ((1 - vy) / 2) * b.h
+    return Math.abs(vx) < 1 && Math.abs(vy) < 1
   }
-  const lantaiTampak = (p: Tempat, b: Bingkai) => p.lantai === 0 || (p.lantai === 1 ? b.lihatL1 : b.lihatL2) > 0.5
+  const lantaiTampak = (p: Tempat, b: BingkaiLabel) => p.lantai === 0 || (p.lantai === 1 ? b.lihatL1 : b.lihatL2) > 0.5
   const taruh = (e: { b: HTMLElement; x: number; y: number; pudar: number }, k: Tanda, pudar: number) => {
     const x = Math.round(k.x), y = Math.round(k.y), q = Math.round(pudar * 20) / 20
     if (x !== e.x || y !== e.y) { e.x = x; e.y = y; e.b.style.transform = `translate(${x}px,${y}px)` }
@@ -226,24 +227,21 @@ export const buatLabel: PembuatBagian = ({ hamparan, pilihPos, renderer }) => {
   const aturTampak = (e: { b: HTMLElement; tampak: boolean }, tampak: boolean) => { if (tampak !== e.tampak) { e.tampak = tampak; e.b.classList.toggle('ada', tampak) } }
 
   return {
-    akar,
     rekaman(baru: Rekaman) {
       r = baru
       checkin = susunTunggu(r, 'antre-checkin', 'checkin'); keamanan = susunTunggu(r, 'antre-keamanan', 'baki')
       teksTerakhir = -Infinity; tLama = NaN
     },
-    perbarui(b: Bingkai) {
-      renderer.getSize(layar)
-      const L = layar.x, T = layar.y, kini = performance.now(), ringkasan = b.pos === 'ringkasan'
+    perbarui(b: BingkaiLabel) {
+      const L = b.w, T = b.h, [ax, ay, az] = b.arah, kini = performance.now(), ringkasan = b.pos === 'ringkasan'
       if (kini - tutupTerakhir > 250) { bacaTutup(); tutupTerakhir = kini }
       if (b.kurangiGerak !== diamkan) { diamkan = b.kurangiGerak; hamparan.classList.toggle('tanpa-denyut', diamkan) }
       if (b.pos !== 'ringkasan') terakhirDibuka = URUTAN.indexOf(b.pos)
       if (saran !== terakhirDibuka + 1) { saran = terakhirDibuka + 1; titik.forEach((e, i) => e.b.classList.toggle('titik-saran', i === saran)) }
 
       let n = 0
-      b.kamera.getWorldDirection(arah).negate()
       for (let i = 0; i < titik.length; i++) {
-        const e = titik[i]!, tertutup = e.p.lantai === 1 && b.lihatL2 > 0.5 ? geserKeTepi(e.p, arah.x, arah.y, arah.z, b.yLantai2, geser) : 0
+        const e = titik[i]!, tertutup = e.p.lantai === 1 && b.lihatL2 > 0.5 ? geserKeTepi(e.p, ax, ay, az, Y_LANTAI2, geser) : 0
         if (tertutup > 0 !== e.tertutup > 0) e.gelembung.textContent = e.nama + (tertutup > 0 ? TANDA_LANTAI1 : '')
         e.tertutup = tertutup
         const ada = ringkasan && lantaiTampak(e.p, b) && proyeksi(e.p, b, tanda[n]!, tertutup > 0 ? geser : e.p)

@@ -1,3 +1,4 @@
+import { DASAR } from '../lingkungan'
 import {
   BackSide, BufferAttribute, BufferGeometry, Color, DynamicDrawUsage, Group, InstancedBufferAttribute, InstancedBufferGeometry, InstancedMesh, Matrix4, Mesh,
   MeshBasicMaterial, OctahedronGeometry, type DataTexture, type Material, type MeshStandardMaterial, type WebGLProgramParametersWithUniforms,
@@ -195,7 +196,7 @@ export const buatOrang: PembuatBagian = (alat) => {
     pasangGeometri(w, l, lengkap || badan); alat.hamparan.dispatchEvent(new Event('gambar'))
   })
   muat(ransel, 'ransel', (g) => tempel(g, 17, [-0.215, 0.98, 0]))
-  void muatTeksturGerak(`${import.meta.env?.BASE_URL ?? './'}model/orang-gerak.bin`).then((t) => { if (!t) return; if (!hidup) { t.dispose(); return } gerakAsli = uGerak.value = t; alat.hamparan.dispatchEvent(new Event('gambar')) })
+  void muatTeksturGerak(`${DASAR}model/orang-gerak.bin`).then((t) => { if (!t) return; if (!hidup) { t.dispose(); return } gerakAsli = uGerak.value = t; alat.hamparan.dispatchEvent(new Event('gambar')) })
 
   // Tanda belah ketupat untuk yang menunggu ≥ 20 menit; kulit luarnya menjadi garis tepi gelap
   const gTanda = new OctahedronGeometry(0.175), gTepi = new OctahedronGeometry(0.235), bTanda = new MeshBasicMaterial({ color: '#DB4A36' }), bTepi = new MeshBasicMaterial({ color: '#5A1B12', side: BackSide })

@@ -1,4 +1,4 @@
-import type { KameraAdegan } from './kamera'
+import type { GerakKamera } from './pesan'
 
 const LUNCUR = 170 // ms gerak yang diteruskan sesudah dilepas
 const DIAM = 8 // px sebelum tekanan di atas titik dianggap seretan
@@ -8,7 +8,13 @@ const DIAM = 8 // px sebelum tekanan di atas titik dianggap seretan
  * Layar sentuh: satu jari menggeser; dua jari memperbesar, memutar, dan menggeser.
  * Dipasang di wadah, bukan kanvas: gerak yang dimulai di atas titik bernomor ikut menggerakkan kamera, sedangkan tekanan diam tetap membuka posnya.
  */
-export function pasangSentuh(kanvas: HTMLElement, kamera: KameraAdegan, rasio: () => number, berubah: () => void): () => void {
+export function pasangSentuh(kanvas: HTMLElement, kirim: (gerak: GerakKamera[]) => void): () => void {
+  let antre: GerakKamera[] = []
+  const kamera = {
+    berhenti: () => { antre.push(['berhenti']) }, gaya: (j: 'seret' | 'zoom' | 'luncur') => { antre.push(['gaya', j]) }, geserLayar: (dx: number, dy: number) => { antre.push(['geser', dx, dy]) },
+    putar: (az: number, el: number) => { antre.push(['putar', az, el]) }, perbesar: (kali: number, x?: number, y?: number) => { antre.push(['perbesar', kali, x, y]) },
+  }
+  const berubah = () => { const g = antre; antre = []; kirim(g) }
   const pemutus = new AbortController(), { signal } = pemutus
   const jari = new Map<number, { x: number; y: number }>()
   /** Jari yang turun di atas titik dan belum bergerak: letak mulanya. */
@@ -40,7 +46,7 @@ export function pasangSentuh(kanvas: HTMLElement, kamera: KameraAdegan, rasio: (
     if (tahan) {
       if (Math.hypot(q.x - tahan.x, q.y - tahan.y) < DIAM) return
       // Sejak ditangkap wadah, lepasnya tidak lagi menjadi klik pada titik
-      tertahan.delete(e.pointerId); kanvas.setPointerCapture(e.pointerId); kamera.berhenti(); p.x = q.x; p.y = q.y; lalu = e.timeStamp
+      tertahan.delete(e.pointerId); kanvas.setPointerCapture(e.pointerId); kamera.berhenti(); berubah(); p.x = q.x; p.y = q.y; lalu = e.timeStamp
       return
     }
     const dx = q.x - p.x, dy = q.y - p.y
@@ -48,7 +54,7 @@ export function pasangSentuh(kanvas: HTMLElement, kamera: KameraAdegan, rasio: (
     if (jari.size === 2) {
       const a = dua(); p.x = q.x; p.y = q.y; const b = dua()
       kamera.geserLayar(b.x - a.x, b.y - a.y)
-      kamera.perbesar(b.jarak / a.jarak, rasio(), b.x, b.y)
+      kamera.perbesar(b.jarak / a.jarak, b.x, b.y)
       let d = b.sudut - a.sudut; if (d > Math.PI) d -= 2 * Math.PI; else if (d < -Math.PI) d += 2 * Math.PI
       kamera.putar((d * 180) / Math.PI, 0)
     } else {
@@ -80,14 +86,14 @@ export function pasangSentuh(kanvas: HTMLElement, kamera: KameraAdegan, rasio: (
   kanvas.addEventListener('dblclick', (e) => {
     if (e.target instanceof Element && e.target.closest('button')) return
     const p = letak(e)
-    kamera.gaya('luncur'); kamera.perbesar(1.8, rasio(), p.x, p.y); berubah()
+    kamera.gaya('luncur'); kamera.perbesar(1.8, p.x, p.y); berubah()
   }, { signal })
   kanvas.addEventListener('wheel', (e) => {
     e.preventDefault()
     const d = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY, p = letak(e)
     kamera.gaya('zoom')
     // Cubitan papan sentuh datang sebagai ctrlKey
-    kamera.perbesar(Math.exp(-Math.max(-120, Math.min(120, d)) * (e.ctrlKey ? 0.01 : 0.0018)), rasio(), p.x, p.y); berubah()
+    kamera.perbesar(Math.exp(-Math.max(-120, Math.min(120, d)) * (e.ctrlKey ? 0.01 : 0.0018)), p.x, p.y); berubah()
   }, { passive: false, signal })
   return () => pemutus.abort()
 }

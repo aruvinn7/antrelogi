@@ -1,3 +1,4 @@
+import { lingkungan } from './lingkungan'
 import type { Mutu } from './tipe'
 
 /**
@@ -16,7 +17,7 @@ export const TANGGA: readonly Tangga[] = [
   { rasio: 0.75, mutu: 'rendah', turunLod: 1, jedaMs: 33 },
 ]
 /** HP: tekstur lebih kecil dan tidak pernah memakai LOD0. */
-export const layarKecil = () => typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) <= 820
+export const layarKecil = () => lingkungan().hp
 /** Tangga tempat kalibrasi dijalankan: rasio 1. */
 export const TANGGA_UJI = 3
 /** Batas perkiraan waktu gambar (CPU dan GPU berurutan, ms) untuk menaikkan rasio di atas 1. */

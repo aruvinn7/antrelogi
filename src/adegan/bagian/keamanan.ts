@@ -1,5 +1,6 @@
+import { kanvasBaru, konteks2d } from '../lingkungan'
 import { cerminkan } from '../pantulan'
-import { BufferAttribute, BufferGeometry, CanvasTexture, Color, DynamicDrawUsage, Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, PlaneGeometry, SRGBColorSpace, Vector3 } from 'three'
+import { BufferAttribute, BufferGeometry, CanvasTexture, type Texture, Color, DynamicDrawUsage, Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, PlaneGeometry, SRGBColorSpace, Vector3 } from 'three'
 import type { Material } from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
@@ -230,12 +231,9 @@ function geometriTutup(panjang: number): BufferGeometry {
 }
 
 /** Atlas 5 kolom: angka 1-4 dan tanda larangan. Tanpa kata: tulisan "Tutup" milik label HTML. */
-function teksturRambu(): CanvasTexture | null {
-  if (typeof document === 'undefined') return null
-  const k = document.createElement('canvas')
-  k.width = 640; k.height = 128
-  const c = k.getContext('2d')
-  if (!c) return null
+function teksturRambu(): Texture | null {
+  const k = kanvasBaru(640, 128), c = k && konteks2d(k)
+  if (!k || !c) return null
   c.fillStyle = WARNA.kuning; c.fillRect(0, 0, 512, 128)
   c.fillStyle = '#16232B'; c.font = '800 104px "Overpass Variable", Overpass, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'
   for (let n = 1; n <= 4; n++) c.fillText(String(n), n * 128 - 64, 70)

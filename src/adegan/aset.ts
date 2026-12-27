@@ -2,6 +2,7 @@ import { BufferAttribute, BufferGeometry, Color, Matrix3, Vector3, type Interlea
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
 import { buatAntrean } from './cicil'
+import { DASAR as SITUS } from './lingkungan'
 import type { Aset } from './tipe'
 
 /*
@@ -22,7 +23,7 @@ export interface AsetLod3 extends Aset { geometri(berkas: string, benda: string,
 export type Pengambil = (url: string) => Promise<ArrayBuffer>
 
 const awal = new Map<string, Promise<ArrayBuffer>>()
-const DASAR = `${import.meta.env?.BASE_URL ?? './'}model/`
+const DASAR = `${SITUS}model/`
 /** Mulai mengunduh sebelum adegan dibangun; `buatAset` pertama memakai hasilnya. */
 export function unduhAwal(nama: readonly string[]): void {
   for (const n of nama) { const url = `${DASAR}${n}.glb`, p = ambilJaringan(url); p.catch(() => {}); awal.set(url, p) }

@@ -11,6 +11,8 @@ export interface Gelung {
   /** jarak minimum antarframe, ms; 0 = secepat layar */
   jeda: number
   readonly jumlahGambar: number
+  /** tab di belakang */
+  sembunyi(ya: boolean): void
   tahan(ya: boolean): void
   buang(): void
 }
@@ -35,20 +37,20 @@ export function buatGelung(periksa: (dt: number) => boolean, gambar: (dt: number
     gambarLalu = kini; berurutan = true; jumlah++
     gambar(dt, selang)
   }
-  const tab = () => {
+  const sembunyi = (ya: boolean) => {
     cancelAnimationFrame(id)
     berurutan = false
-    if (!document.hidden) { lalu = performance.now(); sisa = Math.max(sisa, 0.05); id = requestAnimationFrame(putar) }
+    if (!ya) { lalu = performance.now(); sisa = Math.max(sisa, 0.05); id = requestAnimationFrame(putar) }
   }
   const g: Gelung = {
     jeda: 0,
     get jumlahGambar() { return jumlah },
     minta(detik = EKOR) { if (detik > sisa) sisa = detik },
     terlihat(ya) { if (ya && !tampak) sisa = Math.max(sisa, 0.05); tampak = ya },
+    sembunyi,
     tahan(ya) { ditahan = ya; if (!ya) sisa = Math.max(sisa, 0.05) },
-    buang() { cancelAnimationFrame(id); document.removeEventListener('visibilitychange', tab) },
+    buang() { cancelAnimationFrame(id) },
   }
-  document.addEventListener('visibilitychange', tab)
-  tab()
+  sembunyi(false)
   return g
 }

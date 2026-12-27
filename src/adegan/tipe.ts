@@ -39,8 +39,8 @@ export interface Bagian {
   mutu?(m: Mutu): void
   buang(): void
 }
-/** hamparan: elemen HTML di atas kanvas untuk label. pilihPos: sama dengan PropsAdegan.onPilihPos. */
-export interface Alat { hamparan: HTMLElement; pilihPos(pos: Pos): void; renderer: WebGLRenderer; bahan: Bahan; aset: Aset; mutu: Mutu; /** adegan baru tampil setelah janji ini selesai */ tunggu?(p: Promise<unknown>): void }
+/** hamparan: acara 'gambar' meminta satu gambar lagi. */
+export interface Alat { hamparan: EventTarget; renderer: WebGLRenderer; bahan: Bahan; aset: Aset; mutu: Mutu; /** adegan baru tampil setelah janji ini selesai */ tunggu?(p: Promise<unknown>): void }
 export type PembuatBagian = (alat: Alat) => Bagian
 
 /** Pemilik: A3 dan A4. */

@@ -16,30 +16,36 @@ const cek = (benar, pesan) => benar || masalah.push(pesan)
 /** Hasil sudah dihitung untuk rancangan yang tampil. */
 const hasil = (p) => p.locator('.kartu-gulir .awal-kini b').first().filter({ hasText: /\d/ }).waitFor({ timeout: 30000 })
 const browser = await chromium.launch({ channel: 'msedge' })
+/** Layar pertama sudah ada di HTML sebelum halamannya hidup, jadi menunggu teks saja tidak cukup. */
+const buka = async (p, url) => { await p.goto(url); await p.locator('#akar:not([data-prarender]) .aplikasi').waitFor({ state: 'attached' }) }
+/** Adegan digambar di Worker: kode ini dijalankan di sana sebelum isinya. */
+const diPekerja = (k, kode) => k.route(/pekerja-panggung[^/]*\.js/, async (r) => { const j = await r.fetch(); await r.fulfill({ response: j, body: `${kode};${await j.text()}` }) })
 
 async function jalankan(nama) {
   const sentuh = nama !== 'desktop'
   const konteks = await browser.newContext({ viewport: UKURAN[nama], hasTouch: sentuh, isMobile: sentuh })
   if (adegan !== '3d') await konteks.route(/Panggung[^/]*\.(js|tsx)/, (r) => r.abort())
-  const buka = async (hash, siapkan) => {
+  const bukaHash = async (hash, siapkan) => {
     const p = await konteks.newPage()
     const label = `${nama} ${hash || 'awal'}`
     p.on('console', (m) => m.type() === 'error' && !(adegan !== '3d' && /ERR_FAILED|Panggung/.test(m.text())) && masalah.push(`${label}: konsol ${m.text()}`))
     p.on('pageerror', (e) => masalah.push(`${label}: galat ${e.message}`))
-    await p.goto(alamat + hash)
+    await buka(p, alamat + hash)
     await p.locator('h1:visible').first().waitFor()
     await siapkan?.(p)
     await p.waitForTimeout(500)
     const bocor = await p.evaluate(() => [document.documentElement, ...document.querySelectorAll('.kartu-gulir,.metodologi,.gulir-tabel,.dialog[open]')].filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.className || e.tagName))
     if (bocor.length) masalah.push(`${label}: gulir mendatar ${bocor}`)
     if (/NaN|\{\{|undefined|\[\[/.test(await p.evaluate(() => document.body.innerText))) masalah.push(`${label}: teks rusak`)
+    // Angka yang sedang memudar masuk terbaca sebagai kontras rendah
+    await p.evaluate(() => Promise.race([Promise.all(document.getAnimations().filter((x) => x.effect?.getComputedTiming().endTime < 5000).map((x) => x.finished.catch(() => {}))), new Promise((r) => setTimeout(r, 2000))]))
     await p.evaluate(axe)
     const { violations } = await p.evaluate(() => axe.run())
     for (const v of violations) if (['serious', 'critical'].includes(v.impact)) masalah.push(`${label}: axe ${v.id} ${v.nodes.map((n) => n.target).join(' | ')}`)
     return p
   }
   const foto = async (n, hash, siapkan) => {
-    const p = await buka(hash, siapkan)
+    const p = await bukaHash(hash, siapkan)
     await p.screenshot({ path: `${folder}/${nama}-${n}.png` })
     await p.close()
   }
@@ -107,16 +113,17 @@ async function pulih() {
     kasus('berkas terputus', async (p, k) => {
       let putus = true
       await k.route(/Panggung[^/]*\.(js|tsx)/, (r) => (putus ? r.abort() : r.continue()))
-      await p.goto(alamat)
+      await buka(p, alamat)
       await p.getByRole('button', { name: 'Coba lagi' }).waitFor({ timeout: 30000 })
       await kerangka(p, 'berkas terputus')
       await p.screenshot({ path: `${folder}/pulih-berkas.png` })
       putus = false
       await siap(p)
     }),
-    kasus('tanpa WebGL', async (p) => {
+    kasus('tanpa WebGL', async (p, k) => {
+      await diPekerja(k, 'OffscreenCanvas.prototype.getContext = () => null')
       await p.addInitScript(() => { const asli = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (j, ...a) { return /webgl/.test(j) ? null : asli.call(this, j, ...a) } })
-      await p.goto(alamat)
+      await buka(p, alamat)
       await p.getByText(/akselerasi grafis/).waitFor({ timeout: 40000 })
       await p.waitForTimeout(9000)
       await kerangka(p, 'tanpa WebGL')
@@ -124,11 +131,12 @@ async function pulih() {
       await p.screenshot({ path: `${folder}/pulih-webgl.png` })
     }),
   ])
-  await kasus('konteks hilang dua kali', async (p) => {
-    await p.goto(alamat)
+  await kasus('konteks hilang dua kali', async (p, k) => {
+    await diPekerja(k, 'const asli = OffscreenCanvas.prototype.getContext; OffscreenCanvas.prototype.getContext = function (j, ...a) { const g = asli.call(this, j, ...a); if (/webgl/.test(j)) self.__gl = g; return g }')
+    await buka(p, alamat)
     for (let i = 0; i < 2; i++) {
       await siap(p)
-      await p.evaluate(() => { for (const k of document.querySelectorAll('.adegan canvas')) (k.getContext('webgl2'))?.getExtension('WEBGL_lose_context').loseContext() })
+      await p.workers().filter((w) => /pekerja-panggung/.test(w.url())).at(-1).evaluate(() => self.__gl.getExtension('WEBGL_lose_context').loseContext())
       await p.locator('.wadah-adegan[data-mode=memuat]').waitFor({ timeout: 5000 })
       await kerangka(p, 'konteks hilang')
     }
@@ -143,7 +151,7 @@ async function alur() {
   p.on('pageerror', (e) => masalah.push(`alur: galat ${e.message}`))
   const angka = async () => { await p.waitForTimeout(150); await p.waitForFunction(() => !document.querySelector('.kartu [data-redup]'), null, { timeout: 30000 }); return (await p.locator('.kartu-gulir .awal-kini').first().innerText()).replace(/\s+/g, ' ') }
   const di = (pos, isi = '') => cek(p.url().includes(`#simulator${pos}`) && p.url().includes(isi), `alur: seharusnya di simulator${pos} ${isi}, ternyata ${p.url()}`)
-  await p.goto(`${alamat}#simulator`)
+  await buka(p, `${alamat}#simulator`)
   await hasil(p)
   // Titik pos di terminal
   await p.locator('.wadah-adegan').getByRole('button', { name: /Keamanan/ }).or(p.locator('.wadah-adegan').getByRole('link', { name: /Keamanan/ })).first().click()
@@ -202,16 +210,16 @@ async function alur() {
   await p.waitForTimeout(300)
   cek((await jam()) === semula, `alur: jam check-in ${await jam()}, seharusnya kembali ke ${semula}`)
   // A4: akhir tur dan "Ubah sendiri" tidak menimpa rancangan; Urungkan bertahan setelah muat ulang
-  await p.goto(`${alamat}#gate`)
+  await buka(p, `${alamat}#gate`)
   await p.locator('.navigasi-pos').getByRole('link', { name: /Simulator/ }).click()
   await p.waitForTimeout(200)
   di('', 'petugas=676661')
-  await p.goto(`${alamat}#jadwal`)
+  await buka(p, `${alamat}#jadwal`)
   await p.getByRole('link', { name: 'Ubah sendiri' }).click()
   await p.getByRole('link', { name: 'Lanjutkan rancanganku' }).click()
   await p.waitForTimeout(200)
   di('/jadwal', 'petugas=676661')
-  await p.goto(`${alamat}#jadwal`)
+  await buka(p, `${alamat}#jadwal`)
   await p.getByRole('link', { name: 'Ubah sendiri' }).click()
   await p.getByRole('link', { name: 'Pakai contoh ini' }).click()
   await p.waitForTimeout(200)
@@ -228,7 +236,7 @@ async function alur() {
 async function keyboard() {
   const konteks = await browser.newContext({ viewport: UKURAN.desktop, reducedMotion: 'reduce' })
   const p = await konteks.newPage()
-  await p.goto(alamat)
+  await buka(p, alamat)
   await p.locator('.waktu button:not(:disabled)').first().waitFor()
   const jam = () => p.locator('.waktu output').innerText()
   const a = await jam()
@@ -249,8 +257,8 @@ async function keyboard() {
   await p.keyboard.press('Escape')
   await p.waitForTimeout(100)
   if (await p.locator('dialog[open]').count()) masalah.push('keyboard: Esc tidak menutup')
-  await p.goto(`${alamat}#simulator`)
-  await p.goto(`${alamat}#simulator/checkin`)
+  await buka(p, `${alamat}#simulator`)
+  await buka(p, `${alamat}#simulator/checkin`)
   await p.getByRole('button', { name: 'Tambah loket buka' }).click()
   await p.getByRole('button', { name: 'Urungkan' }).click()
   if (!(await p.getByRole('button', { name: 'Urungkan' }).isDisabled())) masalah.push('urungkan tidak menghabiskan riwayat')

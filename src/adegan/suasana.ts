@@ -1,3 +1,4 @@
+import { kanvasBaru, konteks2d } from './lingkungan'
 import { CanvasTexture, ClampToEdgeWrapping, DataTexture, LinearFilter, NoColorSpace, type IUniform, type Texture } from 'three'
 import { denah, TAPAK } from './denah'
 import { ALAS } from './prosedural/terrain'
@@ -47,9 +48,9 @@ export const TITIK_LANDAS: readonly { x: number; z: number; hijau: boolean }[] =
 /** Peta lampu dilihat dari atas, disimpan sebagai akar kuadratnya supaya pinggirnya halus di 8 bit. */
 export function siapkanPetaLampu(): void {
   if (uPetaLampu.value) return
-  if (typeof document === 'undefined') { const t = new DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); t.needsUpdate = true; uPetaLampu.value = t; return }
-  const S = 5, k = document.createElement('canvas'), W = (ALAS.x1 - ALAS.x0) * S, H = (ALAS.z1 - ALAS.z0) * S; k.width = W; k.height = H
-  const g = k.getContext('2d')!
+  const S = 5, W = (ALAS.x1 - ALAS.x0) * S, H = (ALAS.z1 - ALAS.z0) * S, k = kanvasBaru(W, H)
+  if (!k) { const t = new DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); t.needsUpdate = true; uPetaLampu.value = t; return }
+  const g = konteks2d(k)!
   g.fillStyle = '#000'; g.fillRect(0, 0, W, H); g.globalCompositeOperation = 'lighter'
   const px = (x: number) => (x - ALAS.x0) * S, pz = (z: number) => (z - ALAS.z0) * S
   const kolam = (x: number, z: number, r: number, warna: string, kuat: number) => {

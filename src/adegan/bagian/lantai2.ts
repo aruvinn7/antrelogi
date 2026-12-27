@@ -1,6 +1,7 @@
+import { hurufRambu, kanvasBaru, konteks2d } from '../lingkungan'
 import { cerminkan } from '../pantulan'
 import {
-  CanvasTexture, ExtrudeGeometry, Group, InstancedMesh, LinearMipmapLinearFilter, Matrix4, Mesh, MeshBasicMaterial, Path, Quaternion,
+  CanvasTexture, type Texture, ExtrudeGeometry, Group, InstancedMesh, LinearMipmapLinearFilter, Matrix4, Mesh, MeshBasicMaterial, Path, Quaternion,
   Shape, ShapeGeometry, SRGBColorSpace, TorusGeometry, CylinderGeometry, Vector3, BufferGeometry, BufferAttribute, type Material,
 } from 'three'
 import { jam } from '../../konten/format'
@@ -109,18 +110,18 @@ export class Rambu {
     const g = new BufferGeometry()
     g.setAttribute('position', new BufferAttribute(new Float32Array(this.p), 3)); g.setAttribute('uv', new BufferAttribute(new Float32Array(this.u), 2)); g.setAttribute('color', new BufferAttribute(new Float32Array(this.c), 3)); g.setIndex(this.i)
     const m = new MeshBasicMaterial({ vertexColors: true })
-    let hidup = true, tekstur: CanvasTexture | null = null, segar = () => {}
-    if (typeof document !== 'undefined') {
-      const k = document.createElement('canvas'), c = k.getContext('2d')
-      k.width = this.lebar; k.height = this.tinggiKanvas
+    let hidup = true, tekstur: Texture | null = null, segar = () => {}
+    const k = kanvasBaru(this.lebar, this.tinggiKanvas)
+    if (k) {
+      const c = konteks2d(k) as CanvasRenderingContext2D | null
       const lukis = () => { if (!c) return; for (const p of this.petak) { c.save(); c.translate(p.x, p.y); c.beginPath(); c.rect(0, 0, p.w, p.h); c.clip(); p.lukis(c, p.w, p.h); c.restore() } }
       lukis()
       segar = () => { if (hidup && tekstur) { lukis(); tekstur.needsUpdate = true; minta() } }
-      tekstur = new CanvasTexture(k)
+      tekstur = new CanvasTexture(k) as Texture
       tekstur.colorSpace = SRGBColorSpace; tekstur.minFilter = LinearMipmapLinearFilter; tekstur.anisotropy = 4
       m.map = tekstur
       // Gambar ulang sesudah huruf Overpass siap
-      void document.fonts?.load('800 40px "Overpass Variable"').then(() => segar(), () => {})
+      void hurufRambu().then(() => segar())
     }
     const mesh = new Mesh(g, m)
     mesh.name = 'rambu'
