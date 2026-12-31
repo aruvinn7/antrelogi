@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { Panah } from './Teks'
 
 /** Kartu kiri di layar lebar; lembar bawah dua tinggi di layar sempit. */
 export function Lembar({ children, kaki, kelas = '' }: { children: ReactNode | ((perkecil: () => void) => ReactNode); kaki?: ReactNode; kelas?: string }) {
@@ -29,6 +30,12 @@ export function Lembar({ children, kaki, kelas = '' }: { children: ReactNode | (
       <div className="kartu-gulir" ref={isi}>
         {typeof children === 'function' ? children(() => setPenuh(false)) : children}
       </div>
+      {/* Layar sempit: separuh isinya di bawah lipatan, termasuk pelajarannya */}
+      {terpotong ? (
+        <button type="button" className="ke-bawah" aria-label="Gulir ke bawah" onClick={() => isi.current?.scrollBy({ top: isi.current.clientHeight * 0.8, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })}>
+          <Panah d="M10 4v12m-5-5l5 5 5-5" />
+        </button>
+      ) : null}
       {kaki}
     </div>
   )

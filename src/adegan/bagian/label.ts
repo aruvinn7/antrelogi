@@ -139,7 +139,7 @@ export const teksSibuk = (langkah: keyof typeof LANGKAH, persen: number) => `${L
 export const teksAntre = (m: number) => (m > 0 ? `Terlama ${menit(m < 1 ? m : Math.round(m))}` : 'Tidak ada antrean')
 export const teksTertinggal = (n: number) => `Tertinggal ${orang(n)} koper`
 export const teksTerlambat = (n: number) => `Sampai saat gate tutup ${orang(n)} orang`
-export const teksDitolak = (n: number) => `Check-in sudah tutup ${orang(n)} orang`
+export const teksDitolak = (n: number) => `Ditolak, check-in tutup: ${orang(n)} orang`
 /** Jumlah di kondisi awal pada jam yang sama; kosong bila yang diputar memang kondisi awal. */
 export const teksTadinya = (awal: number | null) => (awal === null ? '' : `tadinya ${orang(awal)}`)
 const warnaAntre = (m: number): Warna => (m < 5 ? 'biru' : m < 15 ? 'kuning' : 'koral')

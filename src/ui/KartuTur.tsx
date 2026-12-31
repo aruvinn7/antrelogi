@@ -11,7 +11,7 @@ import { gunakanFokusJudul, Lembar } from './Lembar'
 import { alamatPos, bagikan, tulisTautan } from './tautan'
 import { Batang, Kemajuan, Panah, Teks } from './Teks'
 
-/** Satu titik untuk satu orang terlambat: yang memudar adalah yang tertolong. Jumlahnya dari temuan. */
+/** Satu titik untuk satu orang terlambat: yang biru adalah yang tertolong. Jumlahnya dari temuan. */
 function TitikTerlambat() {
   const [awal, akhir] = naskah.pembuka.angka
   const [n, sisa] = [Math.round(awal!.besar), Math.round(akhir!.besar)]
@@ -20,7 +20,7 @@ function TitikTerlambat() {
       <figcaption>{naskah.pembuka.satuan}</figcaption>
       <div className="terlambat-titik" aria-hidden="true">
         {Array.from({ length: n }, (_, i) => (
-          <span key={i} data-tertolong={i >= sisa ? '' : undefined} style={{ animationDelay: `${600 + (n - i) * 35}ms` }} />
+          <span key={i} data-tertolong={i >= sisa ? '' : undefined} />
         ))}
       </div>
       <dl>
@@ -95,8 +95,9 @@ export function IsiPos({ pos, n }: { pos: PosTur; n: Naskah }) {
         {pos === 'koper' ? (
           <>
             {' '}
-            <button type="button" className="istilah" onClick={() => putarBukti(pos)}>
-              Ulangi
+            <button type="button" className="ulangi" onClick={() => putarBukti(pos)}>
+              <Panah d="M15.5 6.5A6.5 6.5 0 1 0 16.5 11M16 3v4h-4" />
+              Putar ulang
             </button>
           </>
         ) : null}
@@ -213,7 +214,7 @@ function KakiTur({ pos }: { pos: PosTur }) {
           <Panah d="M16 10H4m5-5l-5 5 5 5" />
         </a>
         <p className="kaki-terlambat" aria-live="polite">
-          <span>Terlambat</span>
+          <span><Teks>[[Terlambat|terlambat]]</Teks></span>
           <span className="awal-kini">
             {Math.round(opsi.terlambat) === Math.round(awal) ? null : (
               <>

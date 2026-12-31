@@ -89,7 +89,7 @@ export function buatNaskah(t: Temuan) {
       { nilai: orang(T5.nilai.hanyaJadwal.rata), besar: T5.nilai.hanyaJadwal.rata, label: 'Jadwal petugas diatur', baik: true },
     ],
     catatan: 'Total jam kerja petugas tetap sama, hanya dipindah ke saat ramai.',
-    satuan: `Penumpang terlambat, dari ${orang(T5.nilai.total)} orang`,
+    satuan: `Ketinggalan pesawat, dari ${orang(T5.nilai.total)} orang`,
     adegan: 'Terminal dua lantai yang dibelah dari depan. Di lantai 2, dari kiri ke kanan: pintu masuk, check-in, keamanan, ruang tunggu, lalu pesawat. Koper berjalan di lantai 1 di bawahnya.',
   }
   const pos: Record<PosTur, Naskah> = {
@@ -215,7 +215,7 @@ export function buatNaskah(t: Temuan) {
       nama: 'Koper',
       lantai: 'l1',
       judul: 'Koper lebih lama menunggu daripada bergerak',
-      masalah: `Ikuti koper kuning. Dari loket ke [[kereta|kereta-koper]] hanya ${angkaMenit(T4.nilai.sampaiKeKereta.rata)} menit.`,
+      masalah: `Ikuti koper kuning. Dari loket ke [[kereta koper|kereta-koper]] hanya ${angkaMenit(T4.nilai.sampaiKeKereta.rata)} menit.`,
       coba: {
         ajakan: 'Mana yang menolong?',
         satuan: 'Menit, dari pemiliknya mulai antre sampai koper dimuat',
@@ -248,7 +248,7 @@ export function buatNaskah(t: Temuan) {
       masalah: 'Yang berkumpul di dekat check-in ditolak karena check-in sudah tutup. Ini satu pagi contoh, bukan rata-rata.',
       coba: {
         ajakan: 'Pasang satu per satu',
-        satuan: `Rata-rata terlambat, dari ${orang(T5.nilai.total)} penumpang`,
+        satuan: `Rata-rata ketinggalan pesawat, dari ${orang(T5.nilai.total)} penumpang`,
         angka: [
           { nilai: orang(telat.awal), besar: telat.awal, label: 'Kondisi awal', id: 'awal' },
           { nilai: orang(telat.jadwal), besar: telat.jadwal, label: 'Jadwal petugas baru', id: 'jadwal', baik: true },

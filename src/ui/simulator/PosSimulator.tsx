@@ -156,7 +156,7 @@ function KakiPos({ pos, b }: { pos: PosTur; b: Banding }) {
           <Panah d="M16 10H4m5-5l-5 5 5 5" />
         </a>
         <p className="kaki-terlambat" data-redup={b.usang ? '' : undefined}>
-          <span>Terlambat</span>
+          <span><Teks>[[Terlambat|terlambat]]</Teks></span>
           {b.awal && b.kini ? <AwalKini awal={b.awal.terlambat} kini={b.kini.terlambat} satuan="orang" berubah={b.berubah} /> : <Tunggu />}
         </p>
         <TombolUrungkan ikon />

@@ -33,7 +33,7 @@ export function IsiIkhtisar({ k, b }: { k: Kendali; b: Banding }) {
     >
       <h1 className="judul kecilan" ref={ref} tabIndex={-1}>Rancang terminalmu</h1>
       <section className="utama-hasil" aria-label="Hasil" data-redup={redup ? '' : undefined} aria-busy={b.usang}>
-        <h2>Penumpang terlambat</h2>
+        <h2>Penumpang ketinggalan pesawat</h2>
         <p className="angka-besar">{awal && kini ? <AwalKini awal={awal.terlambat} kini={kini.terlambat} satuan="orang" berubah={b.berubah} /> : <span aria-hidden="true">–</span>}</p>
         <p aria-live="polite" className="sebab">{b.gagal ? null : awal && kini && !redup ? sebab(awal, kini, k, b.berubah) : teksSimulator.menghitung}</p>
         {kini ? <p className="kecil">{teksJamPetugas(k, redup ? null : kini)}</p> : null}

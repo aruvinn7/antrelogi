@@ -115,11 +115,11 @@ export function GrafikJam() {
       <dl className="jejak-keterangan">
         <div style={kunci(WARNA.checkin)}>
           <dt><span className="hanya-lebar">Antre </span>check-in</dt>
-          <dd>{orang(n.checkin)}</dd>
+          <dd>{isi ? orang(n.checkin) : '–'}</dd>
         </div>
         <div style={kunci(WARNA.keamanan)}>
           <dt><span className="hanya-lebar">Antre </span>keamanan</dt>
-          <dd>{orang(n.keamanan)}</dd>
+          <dd>{isi ? orang(n.keamanan) : '–'}</dd>
         </div>
         {isiAwal ? (
           <div className="jejak-tipis">
@@ -137,7 +137,7 @@ export function GrafikJam() {
           aria-valuemin={0}
           aria-valuemax={ujung / 60}
           aria-valuenow={kini / 60}
-          aria-valuetext={`Pukul ${jam(kini)}. Mengantre: ${orang(n.checkin)} orang di check-in, ${orang(n.keamanan)} di keamanan`}
+          aria-valuetext={!isi ? `Pukul ${jam(kini)}` : `Pukul ${jam(kini)}. Mengantre: ${orang(n.checkin)} orang di check-in, ${orang(n.keamanan)} di keamanan`}
           onPointerDown={tekan}
           onPointerMove={gerak}
           onPointerUp={lepas}
